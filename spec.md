@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Versão | 1.9 (partida da calibração: prioridade para prédios pequenos, busca pelo nome do condomínio e filtro antes do scrape, épico 8.16) |
+| Versão | 1.10 (ligação tardia incremental e limite do MCP por conta, épico 8.17) |
 | Responsável de produto | Alexandre Siqueira |
 | Status | pronto para revisão |
 | Data | 21/11/2026 |
@@ -531,7 +531,7 @@ bairros 1 ── N fatores_referencia (bairro_id nulo = geral) ; bairros 1 ─�
 perfis 1 ── N chaves_api
 ```
 
-Índices: `transacoes(sql)`, `transacoes(predio_id, data_transacao)`, `transacoes(bairro_id, data_transacao)`, `unidades(predio_id)`, `unidades(planta_id)`, `plantas(predio_id)`, `vendas_consolidadas(predio_id, data_transacao)`, `vendas_consolidadas(planta_id)`, `anuncios(predio_id)`, `editais_leilao(predio_id)`, `editais_leilao(matricula)`, `predios(bairro_id)`, `predios(logradouro, numero)`, e índice trigram (`pg_trgm`) em `predios.logradouro` para a busca de endereço do MCP (regra 11.5).
+Índices: `transacoes(sql)`, `transacoes(sql) where unidade_id is null`, `unidades(criado_em)` (ligação incremental, 9.2; 8.17), `transacoes(predio_id, data_transacao)`, `transacoes(bairro_id, data_transacao)`, `unidades(predio_id)`, `unidades(planta_id)`, `plantas(predio_id)`, `vendas_consolidadas(predio_id, data_transacao)`, `vendas_consolidadas(planta_id)`, `anuncios(predio_id)`, `editais_leilao(predio_id)`, `editais_leilao(matricula)`, `predios(bairro_id)`, `predios(logradouro, numero)`, e índice trigram (`pg_trgm`) em `predios.logradouro` para a busca de endereço do MCP (regra 11.5).
 
 ### 7.4 Lógica no banco
 
@@ -646,6 +646,7 @@ Critérios de aceite:
 
 ### 8.6 Calibração e fatores de referência
 **Objetivo:** área privativa e selo em cada planta.
+- [ ] (8.17) A ligação tardia das guias (9.2) é incremental: só olha as unidades criadas desde o início da última calibração concluída menos 24 h, e conclui dentro do limite de 8 s do banco.
 - [ ] Joaquim Antunes, 577: a planta de ≈132 m² recebe `area_privativa = 94` (± 2), `fator ≈ 0,71`, selo `calibrada` se houver ≥ 2 evidências concordantes ou `indicativa` com 1.
 - [ ] Plantas sem evidência recebem selo `estimada`, com o fator do grupo mais específico com ≥ 8 plantas (regra 11.10) e faixa de erro preenchida.
 - [ ] Prédio com fatores de plantas divergindo mais que o limite da regra 11.12 entra na fila com `fator_incoerente`.
@@ -721,7 +722,7 @@ Critérios de aceite:
 **9.2 Exceções**
 - Planilha não mudou: a execução conclui com 0 gravadas; a calibração não roda.
 - Download falha: execução `falhou`, e o painel mostra o erro na tela de execuções. Nada é apagado.
-- Guia com SQL inexistente no IPTU (unidade nova): grava com `unidade_id` nulo; quando o IPTU do ano seguinte trouxer o SQL, a calibração liga a guia à unidade.
+- Guia com SQL inexistente no IPTU (unidade nova): grava com `unidade_id` nulo; quando o IPTU do ano seguinte trouxer o SQL, a calibração liga a guia à unidade. A ligação é incremental (8.17): olha só as unidades com `criado_em` desde o início da última calibração concluída menos `LIGACAO_MARGEM_HORAS` (24 h), pelo índice `m2_unidades_criado_em_idx`; sem calibração concluída, varre tudo. A ingestão do ITBI já liga na gravação a guia cujo SQL existe.
 - Prédio sem anúncio nenhum: fica `estimada` pelo fator de referência, com faixa de erro.
 - Pergunta ao MCP sobre endereço fora dos 14 bairros: resposta de "fora da cobertura" (seção 15), não erro.
 
@@ -774,7 +775,7 @@ As telas **[Admin]** ficam em `/painel` (épico 8.11; antes ficavam na raiz). A 
 | 11.20 | Casamento edital → prédio → unidade | Prédio: mesmo critério de endereço da regra 11.8. Unidade, por ordem de força: (1) `matricula` igual à de uma guia do ITBI de uma unidade do prédio → `casado_unidade`; (2) complemento normalizado igual ao de uma unidade do prédio ("APTO 52" = "AP 52" = "APARTAMENTO 52") → `casado_unidade`; (3) senão → `casado_predio`, sem efeito na área (vai para a lista de evidências sem vínculo). Edital de prédio fora dos 14 bairros é descartado | ingestão |
 | 11.21 | Limite de contas novas | No máximo 50 contas de cliente criadas nas últimas 24 h. Acima disso, o login mostra a mensagem da seção 15. Quem já tem conta entra sempre; conta bloqueada não entra | OAuth (8.10) |
 | 11.23 | Teste do site | O "Teste aqui" mostra o prédio e as 3 vendas mais recentes (36 meses), com data, valor e vaga. Uma busca por IP a cada 30 dias: repetir o mesmo prédio não conta e endereço não encontrado não gasta. Turnstile (Cloudflare) contra robôs. O IP nunca é guardado, só o HMAC dele (`m2_testes_site`), apagado depois da janela | site (8.13) |
-| 11.22 | Limite de uso do MCP | Por token OAuth: até 30 chamadas no minuto corrente e 1.000 nas últimas 24 h. A chamada recusada não conta e recebe 429 com o tempo de espera. Chaves do painel não têm limite | MCP (8.10) |
+| 11.22 | Limite de uso do MCP | Por conta de cliente, somando todos os tokens OAuth dela (inclusive os revogados): até 10 chamadas no minuto corrente e 60 nas últimas 24 h, cerca de 20 perguntas ao assistente (8.17, decisão do usuário em 30/11/2026; antes, 30 e 1.000 por token). A chamada recusada não conta e recebe 429 com o tempo de espera. Chaves do painel não têm limite | MCP (8.10) |
 | 11.18 | O que não é automático | A **descontar o valor das vagas inclusas** no preço não é feito no MVP: o m² é devolvido com a informação `vagas_inclusas_area` e o agente decide. Também não há correção monetária dos preços antigos | — |
 
 **Tabela 11.2: bairros, CEPs e grafias aceitas**
@@ -1207,6 +1208,8 @@ O agente de código deve **perguntar em vez de assumir** quando cruzar com estes
 **28.7 Desconto de vagas.** Depende de P2.
 
 **28.8 Plano pago do Firecrawl (backlog; decisão adiada pelo usuário em 26/11/2026).** Hoje, no plano gratuito, a coleta usa 1.000 créditos/mês divididos com o otcb e o Prelo, com teto de 50 créditos por execução semanal em anúncios e em leilões (`FIRECRAWL_MAX_CREDITOS_EXECUCAO`). Com 14 bairros, mais prédios disputam o mesmo teto, e a área privativa (e com ela as medianas de m², 11.10 e 11.17) demora mais para aparecer. O plano Hobby (R$ 106/mês, 5.000 créditos; busca a 2 créditos, página a 1; 1.000 créditos extras por R$ 28) permitiria subir o teto para ~200 por execução e calibrar cerca de quatro vezes mais rápido. Só a variável muda; nenhum código. Gatilho para decidir: quando as medianas por bairro forem prioridade de produto. **Atualização do épico 8.15 (27/11/2026):** a coleta de anúncios passou a ler só o markdown (1 crédito por página) e a extrair os campos com o Claude. O custo caiu de ~23 para ~6 créditos por prédio. No plano gratuito, os 50 créditos semanais passam de ~2 para ~8 prédios por rodada. Com o Hobby e ~4.000 créditos/mês para a coleta (1.000 ficam para outros usos), seriam ~600 a 650 prédios por mês, o que já encosta no teto de 150 prédios por rodada semanal (8.5): os prédios com 50% das vendas (942) em ~1,5 mês, os com 80% (2.696) em ~4,5 meses e todos os 5.763 com venda em ~9 a 10 meses. Para isso, além de `FIRECRAWL_MAX_CREDITOS_EXECUCAO` (~1.000 por rodada semanal), é preciso subir `CLAUDE_MAX_DOCUMENTOS_EXECUCAO` para ~700 (150 prédios × até 5 páginas; o padrão de 150 páginas dá ~35 prédios por rodada). Essa variável hoje vale também para os PDFs de leilão, que usam o Sonnet e custam mais; separar o teto por rotina é uma decisão a tomar junto. **Decisão (27/11/2026):** o usuário assinou o Hobby e pediu os tetos separados. Os anúncios ganharam `ANUNCIO_MAX_CREDITOS_EXECUCAO` = 800 e `ANUNCIO_MAX_PAGINAS_EXECUCAO` = 700. São 3.200 créditos num mês de 4 segundas e 4.000 num de 5. Os leilões continuam em `FIRECRAWL_MAX_CREDITOS_EXECUCAO` = 50 e `CLAUDE_MAX_DOCUMENTOS_EXECUCAO` = 150. Com ~7 créditos por prédio, são ~115 prédios por rodada e ~500 por mês: os prédios com 50% das vendas em ~2 meses e os com 80% em ~5,5 meses. **Partida da calibração (épico 8.16, 29/11/2026):** a 1ª rodada com o Hobby (103 prédios, 409 páginas) rendeu 33 plantas indicativas e 1 calibrada. Os prédios de 4+ plantas, escolhidos pelas vendas, não rendem nada sem fator de referência, e a partida da 11.13 passa a coletar primeiro os de 1 ou 2 plantas até nascerem os fatores (8 calibradas por grupo). Depois disso, com as plantas Estimada, a ordem volta a ser a das vendas.
+
+**Épico 8.17 (30/11/2026): ligação incremental e limite do MCP por conta.** A rodada de 29/11 (129 prédios pelo endereço, 19 buscas pelo nome, 799 créditos) levou as plantas a 61 calibradas, 116 indicativas e 22.933 estimadas, com 5 grupos de fator de referência. A calibração automática, porém, falhava toda vez no 1º passo: a ligação tardia cruzava as ~92 mil guias sem unidade com as ~403 mil unidades e passava dos 8 s. Ela passou a ser incremental (9.2). No mesmo épico, o limite do MCP (11.22) passou a ser por conta, com 60 chamadas por dia e 10 por minuto, para que ninguém multiplique o limite reconectando assistentes nem automatize cópias da base.
 
 ---
 

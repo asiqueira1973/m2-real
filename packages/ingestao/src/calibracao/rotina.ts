@@ -1,6 +1,7 @@
 /**
  * Rotina calibracao (seção 4.4: "ao fim de cada rotina acima"). Recalcula, nesta ordem:
- *  1. ligação tardia das guias às unidades do IPTU (seção 9.2; m2_ligar_transacoes_unidades);
+ *  1. ligação tardia das guias às unidades do IPTU (seção 9.2; m2_ligar_transacoes_unidades),
+ *     incremental desde a última calibração concluída (8.17);
  *  2. recasamento dos anúncios com os fatores da execução anterior (11.8; épico 8.6);
  *  3. área, fator e selo das plantas, fator_predio, fatores de referência e revisões
  *     (11.9, 11.10, 11.11, 11.12; épico 8.6);
@@ -10,10 +11,9 @@
  */
 import type { M2Client } from "@m2-real/db/server";
 import { runRoutine, supabaseExecutionStore } from "../shared/execucao.js";
-import { withRetry } from "../shared/retry.js";
 import { computeCoverage } from "./cobertura.js";
 import { consolidarVendas, marcarForaDaCurva } from "./consolidar.js";
-import { loadManualOutliers, loadPurchaseSlips } from "./dados.js";
+import { linkUnits, loadManualOutliers, loadPurchaseSlips } from "./dados.js";
 import { writeSales } from "./gravacao.js";
 import {
   loadMatchedAds, loadMatchedEditais, loadPlantsAndBuildings, loadReferenceFactors, rematchAds, writeCalibration, writeCoverage,
@@ -27,7 +27,7 @@ import { adEvidence, calibrate } from "./selos.js";
  */
 export async function runCalibration(db: M2Client, agora: () => Date = () => new Date()) {
   return runRoutine(supabaseExecutionStore(db), "calibracao", "calibracao", null, async () => {
-    const ligadas = await withRetry(() => db.rpc("m2_ligar_transacoes_unidades"), "Falha ao ligar guias às unidades (9.2)");
+    const ligadas = await linkUnits(db);
 
     // 8.6: recasamento, selos e fatores.
     const { plantas, predios } = await loadPlantsAndBuildings(db);

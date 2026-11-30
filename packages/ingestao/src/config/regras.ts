@@ -378,11 +378,11 @@ export const MCP_SAUDE_CACHE_MS = 5 * 60 * 1000;
 /** Regra 11.21: contas de cliente novas aceitas nas últimas 24 h (quem já tem conta entra sempre). */
 export const CLIENTES_NOVOS_POR_DIA = 50;
 
-/** Regra 11.22: chamadas ao MCP por token OAuth no minuto corrente. */
-export const MCP_CHAMADAS_POR_MINUTO = 30;
+/** Regra 11.22: chamadas ao MCP por conta (somando os tokens dela) no minuto corrente (8.17, decisão de 30/11/2026). */
+export const MCP_CHAMADAS_POR_MINUTO = 10;
 
-/** Regra 11.22: chamadas ao MCP por token OAuth nas últimas 24 h. */
-export const MCP_CHAMADAS_POR_DIA = 1000;
+/** Regra 11.22: chamadas ao MCP por conta (somando os tokens dela) nas últimas 24 h; ~20 perguntas (8.17, decisão de 30/11/2026). */
+export const MCP_CHAMADAS_POR_DIA = 60;
 
 /** 6.5, passo 4: validade do código de autorização, em segundos (10 min). */
 export const OAUTH_CODIGO_SEGUNDOS = 600;
@@ -453,3 +453,9 @@ export const TURNSTILE_TIMEOUT_MS = 5000;
 
 /** 8.14: guias por chamada de m2_itbi_reatribuir_bairros na carga forçada do ITBI (abaixo do corte de 1.000). */
 export const REATRIBUIR_LOTE = 500;
+
+/**
+ * Seção 9.2 (8.17): a ligação tardia das guias olha só as unidades criadas desde o início da última
+ * calibração concluída menos esta margem, em horas.
+ */
+export const LIGACAO_MARGEM_HORAS = 24;

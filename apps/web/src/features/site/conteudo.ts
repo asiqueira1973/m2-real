@@ -128,7 +128,7 @@ export const CONECTAR = {
 export const FAQ = {
   rotulo: "Perguntas frequentes",
   itens: [
-    { p: "É grátis?", r: `Sim. Cada conta pode fazer até ${MCP_CHAMADAS_POR_MINUTO} consultas por minuto e ${MCP_CHAMADAS_POR_DIA.toLocaleString("pt-BR")} por dia, o bastante para o uso de uma pessoa.` },
+    { p: "É grátis?", r: `Sim. Cada pessoa pode fazer até ${MCP_CHAMADAS_POR_DIA} consultas por dia e ${MCP_CHAMADAS_POR_MINUTO} por minuto, somando todos os assistentes conectados.` },
     { p: "Isso é uma avaliação do imóvel?", r: "Não. São os valores declarados nas vendas registradas na Prefeitura. Eles ajudam a entender o mercado, mas não substituem um laudo." },
     { p: "Vocês veem quem comprou ou vendeu?", r: "Não. O Fechou por Quanto não guarda nome, CPF ou qualquer dado de compradores, vendedores ou proprietários. Da sua conta, guardamos só o e-mail do Google." },
     { p: "Com que frequência os dados mudam?", r: "As vendas entram todo mês, no dia 8. Os anúncios e editais que calibram a área são conferidos toda semana." },
