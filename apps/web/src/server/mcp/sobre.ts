@@ -17,9 +17,10 @@ export const INSTRUCOES_MCP = [
   "Diferencial: as vendas vêm do ITBI, carregado todo mês (dia 8), assim que a Prefeitura publica; não são preços de anúncio.",
   "Todo m² vem com um selo de confiança da área privativa: Confirmada (edital ou revisão), Calibrada (2+ anúncios que concordam),",
   "Indicativa (1 anúncio), Estimada (área do IPTU × fator de prédios parecidos) ou Sem dado.",
-  "Para perguntas sobre o próprio serviço (o que é, bairros, fontes, método, selos, cobertura), chame a ferramenta `sobre`.",
-  "Para um endereço, chame primeiro `buscar_predio` e use o predio_id nas outras ferramentas.",
-  "Sempre informe o selo junto de cada m² e não trate os valores como avaliação.",
+  // Exigência do diretório de conectores: o texto descreve o serviço e as ferramentas, sem dar ordens ao modelo.
+  "A ferramenta `sobre` explica o próprio serviço (o que é, bairros, fontes, método, selos, cobertura).",
+  "A ferramenta `buscar_predio` acha o prédio pelo endereço e devolve o predio_id que as outras ferramentas recebem.",
+  "O selo diz quanto a área privativa é confiável; os valores são os declarados no ITBI e não são avaliação imobiliária.",
 ].join(" ");
 
 /** Selos da regra 11.9, do mais forte ao mais fraco, em linguagem simples. */
@@ -61,20 +62,20 @@ export function aboutPayload(cobertura: readonly CoberturaBairro[], vendaMaisRec
       "Cada venda do ITBI é ligada à unidade; vagas vendidas em guia separada são somadas ao apartamento da mesma data.",
       "O m² privativo é o valor da venda dividido pela área privativa da planta. A área privativa vem de anúncios e editais, e o selo diz de onde veio.",
       "Vendas muito fora da mediana do prédio (ou do bairro) são marcadas como fora da curva e ficam fora das medianas.",
-      "As medianas usam só vendas com selo Estimada ou melhor e sempre vêm com o número de vendas e a distribuição por selo.",
+      "As medianas usam só vendas com selo Estimada ou melhor e vêm com o número de vendas e a distribuição por selo.",
     ],
     selos: SELOS_EXPLICADOS,
     cobertura_atual: cobertura.map((c) => ({ bairro: c.bairro_nome, vendas_24m: c.vendas_24m, pct_cobertura: Number(c.pct_cobertura), calculado_em: c.calculado_em })),
     cobertura_explicada: "pct_cobertura = parte das vendas dos últimos 24 meses do bairro com selo Estimada ou melhor (ou seja, com m² privativo calculado).",
     ferramentas: {
-      buscar_predio: "Acha o prédio pelo endereço (comece por aqui).",
+      buscar_predio: "Acha o prédio pelo endereço; o predio_id dele é a entrada das outras ferramentas.",
       ficha_predio: "Plantas, áreas e selos de um prédio.",
       vendas_predio: "Vendas do prédio com m² privativo e mediana.",
       m2_bairro: "Mediana, p25 e p75 do m² no bairro, com filtro de quartos.",
       comparaveis: "Vendas parecidas no bairro (área ±20%, década ±1).",
       sobre: "Este resumo.",
     },
-    limites: `Cada pessoa pode fazer até ${MCP_CHAMADAS_POR_MINUTO} consultas por minuto e ${MCP_CHAMADAS_POR_DIA} por dia, somando todos os assistentes conectados. Evite repetir consultas.`,
+    limites: `Cada pessoa pode fazer até ${MCP_CHAMADAS_POR_MINUTO} consultas por minuto e ${MCP_CHAMADAS_POR_DIA} por dia, somando todos os assistentes conectados.`,
     avisos: [
       "Os valores são os declarados no ITBI e podem diferir do preço negociado.",
       "Nada aqui é laudo ou avaliação imobiliária.",

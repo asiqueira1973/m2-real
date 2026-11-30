@@ -21,8 +21,9 @@ export const FONTE = "ITBI Prefeitura de SP + IPTU GeoSampa + calibração Fecho
 /** Seção 15: mensagens fixas do MCP. */
 export const MENSAGENS_MCP = {
   foraDaCobertura: `Este endereço não está na base do Fechou por Quanto, que hoje cobre ${listaPorExtenso(NOMES_BAIRROS)}.`,
-  semVendas: "Nenhuma venda registrada neste prédio no período. Use a ferramenta comparaveis para ver vendas parecidas no bairro.",
+  semVendas: "Nenhuma venda registrada neste prédio no período. A ferramenta comparaveis mostra vendas parecidas no bairro.",
   predioNaoEncontrado: "Prédio não encontrado.",
+  semAreaPrivativa: "O prédio ainda não tem área privativa em nenhuma planta. A ferramenta comparaveis aceita uma área privativa de referência (area_privativa).",
 } as const;
 
 /** Os slugs da tabela 11.2 (enum de m2_bairro), da fonte única em @m2-real/ingestao/bairros. */
@@ -34,25 +35,38 @@ export const ESQUEMAS = {
   buscar_predio: z.object({ endereco: z.string().min(MCP_ENDERECO_MIN).max(MCP_ENDERECO_MAX).describe("Endereço livre, ex.: 'Rua Caiubi, 324'") }),
   ficha_predio: z.object({ predio_id: z.uuid().describe("id devolvido por buscar_predio") }),
   vendas_predio: z.object({
-    predio_id: z.uuid(),
+    predio_id: z.uuid().describe("id devolvido por buscar_predio"),
     meses: z.number().int().min(1).max(MCP_VENDAS_MESES_MAX).default(MCP_VENDAS_MESES_PADRAO).describe("Janela em meses (padrão 36)"),
   }),
   m2_bairro: z.object({
-    bairro: z.enum(SLUGS_BAIRROS),
+    bairro: z.enum(SLUGS_BAIRROS).describe("Bairro coberto, em slug (ex.: pinheiros, vila-madalena)"),
     meses: z.number().int().min(1).max(MCP_BAIRRO_MESES_MAX).default(MCP_BAIRRO_MESES_PADRAO).describe("Janela em meses (padrão 24)"),
     quartos: z.number().int().min(0).optional().describe("Só plantas com este número de quartos (quando conhecido)"),
   }),
   comparaveis: z.object({
-    predio_id: z.uuid(),
+    predio_id: z.uuid().describe("id devolvido por buscar_predio"),
     area_privativa: z.number().positive().optional().describe("Área privativa de referência em m²; sem ela, a planta mais comum do prédio"),
-    meses: z.number().int().min(1).max(MCP_VENDAS_MESES_MAX).default(MCP_COMPARAVEIS_MESES_PADRAO),
-    limite: z.number().int().min(1).max(MCP_COMPARAVEIS_LIMITE_MAX).default(MCP_COMPARAVEIS_LIMITE_PADRAO),
+    meses: z.number().int().min(1).max(MCP_VENDAS_MESES_MAX).default(MCP_COMPARAVEIS_MESES_PADRAO).describe("Janela em meses (padrão 24)"),
+    limite: z.number().int().min(1).max(MCP_COMPARAVEIS_LIMITE_MAX).default(MCP_COMPARAVEIS_LIMITE_PADRAO).describe("Máximo de vendas devolvidas (padrão 10)"),
   }),
 } as const;
 
-/** Descrições (em português) que o agente lê. */
+/**
+ * Títulos legíveis das ferramentas: o diretório de conectores do Claude mostra o `title` na ficha
+ * (exigência do envio, 30/11/2026). O nome técnico continua o da 13.2.
+ */
+export const TITULOS: Record<keyof typeof ESQUEMAS, string> = {
+  sobre: "Sobre o Fechou por Quanto",
+  buscar_predio: "Buscar prédio",
+  ficha_predio: "Ficha do prédio",
+  vendas_predio: "Vendas do prédio",
+  m2_bairro: "m² do bairro",
+  comparaveis: "Vendas comparáveis",
+};
+
+/** Descrições (em português) que o agente lê. Descrevem o que a ferramenta faz, sem dar ordens ao modelo (exigência do diretório). */
 export const DESCRICOES: Record<keyof typeof ESQUEMAS, string> = {
-  sobre: "O que é o Fechou por Quanto: frequência de atualização (ITBI mensal) e a venda mais recente da base, bairros cobertos, fontes de dados, como o m² é calculado, o que significam os selos e a cobertura atual de cada bairro. Use para perguntas sobre o próprio serviço.",
+  sobre: "O que é o Fechou por Quanto: frequência de atualização (ITBI mensal) e a venda mais recente da base, bairros cobertos, fontes de dados, como o m² é calculado, o que significam os selos e a cobertura atual de cada bairro. Serve para perguntas sobre o próprio serviço.",
   buscar_predio: "Acha até 5 prédios dos bairros cobertos pelo endereço (similaridade de texto + número).",
   ficha_predio: "Ficha do prédio: plantas com área IPTU, área privativa, fator e selo de confiança, e se as vagas têm cadastro próprio.",
   vendas_predio: "Vendas reais (ITBI) do prédio na janela, com m² privativo e selo de cada uma, e a mediana do m² (regra 11.17).",
@@ -113,7 +127,7 @@ export async function runTool<K extends keyof typeof ESQUEMAS>(db: M2Client, nom
       const r = await comparableCandidates(db, x.predio_id, x.area_privativa ?? null, x.meses, MCP_COMPARAVEIS_FAIXA_AREA);
       if (!r) return { mensagem: MENSAGENS_MCP.predioNaoEncontrado, ...base };
       if (r.areaRef === null) {
-        return { predio_id: x.predio_id, vendas: [], mensagem: "O prédio ainda não tem área privativa em nenhuma planta. Informe area_privativa.", ...base };
+        return { predio_id: x.predio_id, vendas: [], mensagem: MENSAGENS_MCP.semAreaPrivativa, ...base };
       }
       const vendas = pickComparables(r.candidatas, r.areaRef, decade(r.predio.ano_construcao), r.predio.logradouro, x.predio_id, x.limite);
       return {

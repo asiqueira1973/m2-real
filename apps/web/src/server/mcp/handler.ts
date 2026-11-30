@@ -9,16 +9,19 @@ import { createMcpHandler } from "mcp-handler";
 import { after } from "next/server";
 import { toolCalls, track } from "@/server/eventos/visao";
 import { bearerFrom, isToolCall, tooManyRequests, touchKey, unauthorized, verifyCredential, type Credencial } from "./auth";
-import { DESCRICOES, ESQUEMAS, runTool } from "./ferramentas";
+import { DESCRICOES, ESQUEMAS, runTool, TITULOS } from "./ferramentas";
 import { withSealLabels } from "./rotulos";
 import { INSTRUCOES_MCP } from "./sobre";
 
 const mcp = createMcpHandler(
   (server) => {
-    // O registro é o mesmo para as 5; a união dos schemas não cabe na sobrecarga tipada do SDK.
+    // O registro é o mesmo para as 6; a união dos schemas não cabe na sobrecarga tipada do SDK.
     const registrar = server.registerTool.bind(server) as unknown as (nome: string, config: object, cb: (entrada: never) => Promise<unknown>) => void;
     for (const nome of Object.keys(ESQUEMAS) as (keyof typeof ESQUEMAS)[]) {
-      registrar(nome, { title: nome, description: DESCRICOES[nome], inputSchema: ESQUEMAS[nome], annotations: { readOnlyHint: true } }, async (entrada) => {
+      // Diretório de conectores (30/11/2026): título legível e as três dicas em toda ferramenta, num lugar só. Todas só leem
+      // a base do Fechou por Quanto (nada é gravado nem buscado fora dela); o teste de tools/list falha se alguma faltar.
+      const annotations = { title: TITULOS[nome], readOnlyHint: true, destructiveHint: false, openWorldHint: false };
+      registrar(nome, { title: TITULOS[nome], description: DESCRICOES[nome], inputSchema: ESQUEMAS[nome], annotations }, async (entrada) => {
         const resposta = withSealLabels(await runTool(createServiceClient(), nome, entrada)); // seção 15: rótulos dos selos
         return { content: [{ type: "text" as const, text: JSON.stringify(resposta, null, 2) }] };
       });

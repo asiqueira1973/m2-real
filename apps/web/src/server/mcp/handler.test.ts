@@ -71,6 +71,22 @@ describe("mcpHandler (6.3; 11.22)", () => {
     expect((await mcpHandler(pedido("fpq_mcp_cheio", TOOLS_LIST))).status).toBe(200);
     expect(rpc).not.toHaveBeenCalled();
   });
+  it("diretório de conectores: tools/list com título legível, dicas de só leitura, campos descritos e sem anyOf/oneOf/nullable", async () => {
+    token = { id: "t", m2_clientes: { bloqueado_em: null } };
+    const r = await mcpHandler(pedido("fpq_mcp_valido", TOOLS_LIST));
+    const texto = await r.text();
+    // A resposta vem em JSON ou em SSE (linha "data: {...}"), conforme o transporte.
+    const json = JSON.parse(texto.trim().startsWith("{") ? texto : texto.split("\n").find((l) => l.startsWith("data: "))!.slice(6));
+    const ferramentas = json.result.tools as { name: string; title?: string; annotations?: Record<string, unknown>; inputSchema: { properties?: Record<string, { description?: string }> } }[];
+    expect(ferramentas.map((f) => f.name).sort()).toEqual(["buscar_predio", "comparaveis", "ficha_predio", "m2_bairro", "sobre", "vendas_predio"]);
+    for (const f of ferramentas) {
+      expect(f.title, f.name).toBeTruthy();
+      expect(f.title, f.name).not.toBe(f.name);
+      expect(f.annotations, f.name).toMatchObject({ title: f.title, readOnlyHint: true, destructiveHint: false, openWorldHint: false });
+      for (const [campo, def] of Object.entries(f.inputSchema.properties ?? {})) expect(def.description, `${f.name}.${campo}`).toBeTruthy();
+      expect(JSON.stringify(f.inputSchema), f.name).not.toMatch(/"(anyOf|oneOf|nullable)"/);
+    }
+  });
   it("chave do painel ativa passa e grava o último uso depois da resposta", async () => {
     chave = { id: "k", ativa: true };
     expect((await mcpHandler(pedido("chave-do-painel"))).status).toBe(200);
