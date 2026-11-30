@@ -608,7 +608,7 @@ isOneToOne: false
 { Args: { "ano": number,"execucao_id": string,"hashes": (string)[] }; Returns: number
                            },
 "m2_ligar_transacoes_unidades":
-{ Args: Record<PropertyKey, never>; Returns: number
+{ Args: { "p_desde"?: string }; Returns: number
                            },
 "m2_listar_predios":
 { Args: { "bairro": number,"busca": string,"deslocamento": number,"janela_meses": number,"limite": number,"selo": Database["public"]['Enums']["m2_selo_area"],"so_revisao": boolean }; Returns: {

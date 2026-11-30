@@ -3,6 +3,7 @@
  * 1.000 linhas: o PostgREST corta respostas maiores em silêncio (max_rows; pegadinha do CLAUDE.md).
  */
 import type { M2Client } from "@m2-real/db/server";
+import { LIGACAO_MARGEM_HORAS } from "../config/regras.js";
 import { withRetry, type RetryOptions } from "../shared/retry.js";
 import type { GuiaCompraVenda, Selo } from "./consolidar.js";
 
@@ -124,4 +125,30 @@ export async function loadManualOutliers(db: M2Client, retry: RetryOptions = {})
     retry,
   );
   return new Map(linhas.map((l) => [l.transacao_apartamento_id, l.fora_da_curva]));
+}
+
+/**
+ * Início da ligação tardia incremental (seção 9.2; épico 8.17).
+ * Recebe: cliente do banco. Devolve: ISO do início da última calibração concluída menos
+ * LIGACAO_MARGEM_HORAS, ou nulo se nunca houve calibração concluída (varredura completa).
+ * Só conta a concluída: uma calibração que falhou não avança o marco.
+ */
+export async function linkSince(db: M2Client): Promise<string | null> {
+  const data = await withRetry<{ iniciada_em: string } | null>(
+    () => db.from("m2_execucoes_ingestao").select("iniciada_em").eq("rotina", "calibracao").eq("status", "concluida")
+      .order("iniciada_em", { ascending: false }).limit(1).maybeSingle(),
+    "Falha ao ler a última calibração concluída",
+  );
+  if (!data) return null;
+  return new Date(Date.parse(data.iniciada_em) - LIGACAO_MARGEM_HORAS * 3_600_000).toISOString();
+}
+
+/**
+ * Ligação tardia das guias às unidades (seção 9.2), incremental desde linkSince (épico 8.17).
+ * Recebe: cliente do banco. Devolve: quantas guias foram ligadas.
+ */
+export async function linkUnits(db: M2Client): Promise<number> {
+  const desde = await linkSince(db);
+  // Sem calibração concluída, omite p_desde: o padrão nulo da função faz a varredura completa.
+  return withRetry(() => db.rpc("m2_ligar_transacoes_unidades", { p_desde: desde ?? undefined }), "Falha ao ligar guias às unidades (9.2)");
 }

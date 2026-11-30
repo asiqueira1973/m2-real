@@ -1,6 +1,6 @@
 -- Épico 8.10: OAuth do MCP e contas de cliente (seções 6.3, 6.4, 6.5; regras 11.21 e 11.22).
 begin;
-select plan(33);
+select plan(34);
 
 -- Admin para as funções do painel.
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000004a1', 'admin-oauth@m2.test');
@@ -71,6 +71,10 @@ insert into public.m2_uso_mcp (token_id, janela, chamadas) values ('00000000-000
 select is((select permitido from public.m2_usa_token_mcp('tok-d2', 1000, 52)), false, '8.17 (11.22): uso de token revogado da conta continua contando nas 24 h');
 select is((select permitido from public.m2_usa_token_mcp('tok-d2', 1000, 53)), true, '8.17 (11.22): abaixo do teto da conta, passa');
 select is((select permitido from public.m2_usa_token_mcp('tok-ok', 1000, 100)), false, '8.17 (11.22): a conta de sub-1 segue no próprio teto');
+select public.m2_entra_cliente('sub-4', 'd@m2.test', 1000);
+insert into public.m2_tokens_mcp (id, cliente_id, prefixo, hash_token) values
+  ('00000000-0000-0000-0000-0000000004d4', (select id from public.m2_clientes where google_sub = 'sub-4'), 'fpq_mcp_g', 'tok-d4');
+select is((select permitido from public.m2_usa_token_mcp('tok-d4', 2, 52)), true, '8.17 (11.22): outra conta passa enquanto sub-3 está no teto');
 
 -- ---------------------------------------------------------------- bloqueio pelo admin (seção 5)
 set local role authenticated;

@@ -74,7 +74,7 @@ export function aboutPayload(cobertura: readonly CoberturaBairro[], vendaMaisRec
       comparaveis: "Vendas parecidas no bairro (área ±20%, década ±1).",
       sobre: "Este resumo.",
     },
-    limites: `Cada conta conectada pode fazer até ${MCP_CHAMADAS_POR_MINUTO} consultas por minuto e ${MCP_CHAMADAS_POR_DIA} por dia.`,
+    limites: `Cada pessoa pode fazer até ${MCP_CHAMADAS_POR_MINUTO} consultas por minuto e ${MCP_CHAMADAS_POR_DIA} por dia, somando todos os assistentes conectados. Evite repetir consultas.`,
     avisos: [
       "Os valores são os declarados no ITBI e podem diferir do preço negociado.",
       "Nada aqui é laudo ou avaliação imobiliária.",

@@ -795,26 +795,32 @@ $$;
 ALTER FUNCTION "public"."m2_itbi_substituir_ano"("ano" integer, "execucao_id" "uuid", "hashes" "text"[]) OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."m2_ligar_transacoes_unidades"() RETURNS integer
+CREATE OR REPLACE FUNCTION "public"."m2_ligar_transacoes_unidades"("p_desde" timestamp with time zone DEFAULT NULL::timestamp with time zone) RETURNS integer
     LANGUAGE "plpgsql"
     SET "search_path" TO ''
     AS $$
 declare
   v_ligadas integer;
 begin
-  update public.m2_transacoes t
-     set unidade_id = u.id,
-         predio_id  = u.predio_id
-    from public.m2_unidades u
-   where t.unidade_id is null
-     and u.sql = t.sql;
+  if p_desde is null then
+    update public.m2_transacoes t
+       set unidade_id = u.id, predio_id = u.predio_id
+      from public.m2_unidades u
+     where t.unidade_id is null and u.sql = t.sql;
+  else
+    -- Dois ramos (e não "p_desde is null or ..."): assim o plano usa o índice de criado_em.
+    update public.m2_transacoes t
+       set unidade_id = u.id, predio_id = u.predio_id
+      from public.m2_unidades u
+     where u.criado_em >= p_desde and t.unidade_id is null and u.sql = t.sql;
+  end if;
   get diagnostics v_ligadas = row_count;
   return v_ligadas;
 end;
 $$;
 
 
-ALTER FUNCTION "public"."m2_ligar_transacoes_unidades"() OWNER TO "postgres";
+ALTER FUNCTION "public"."m2_ligar_transacoes_unidades"("p_desde" timestamp with time zone) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."m2_listar_predios"("bairro" integer, "selo" "public"."m2_selo_area", "so_revisao" boolean, "busca" "text", "janela_meses" integer, "limite" integer, "deslocamento" integer) RETURNS TABLE("id" "uuid", "logradouro" "text", "numero" integer, "bairro_id" smallint, "bairro_nome" "text", "ano_construcao" smallint, "total_unidades" integer, "qtd_plantas" integer, "pior_selo" "public"."m2_selo_area", "vendas_janela" integer, "revisao_pendente" boolean, "total" bigint)
@@ -1168,24 +1174,26 @@ CREATE OR REPLACE FUNCTION "public"."m2_usa_token_mcp"("p_hash" "text", "p_por_m
     AS $$
 declare
   v_token uuid;
+  v_cliente uuid;
   v_minuto timestamptz := date_trunc('minute', now());
   v_no_minuto integer;
   v_no_dia integer;
   v_mais_antiga timestamptz;
 begin
-  select t.id into v_token
+  select t.id, t.cliente_id into v_token, v_cliente
     from public.m2_tokens_mcp t join public.m2_clientes c on c.id = t.cliente_id
    where t.hash_token = p_hash and t.revogado_em is null and c.bloqueado_em is null;
   if v_token is null then
     return;
   end if;
-  perform pg_advisory_xact_lock(hashtext(v_token::text));
+  perform pg_advisory_xact_lock(hashtext(v_cliente::text));
+  -- 11.22: o uso é da conta: soma todos os tokens dela (m2_tokens_mcp_cliente_idx).
   select coalesce(sum(u.chamadas) filter (where u.janela = v_minuto), 0),
          coalesce(sum(u.chamadas), 0),
          min(u.janela)
     into v_no_minuto, v_no_dia, v_mais_antiga
-    from public.m2_uso_mcp u
-   where u.token_id = v_token and u.janela > now() - interval '24 hours';
+    from public.m2_uso_mcp u join public.m2_tokens_mcp t on t.id = u.token_id
+   where t.cliente_id = v_cliente and u.janela > now() - interval '24 hours';
   if v_no_dia >= p_por_dia then
     -- Libera quando a janela mais antiga das últimas 24 h sair da conta.
     return query select v_token, false, greatest(1, ceil(extract(epoch from (v_mais_antiga + interval '24 hours' + interval '1 minute' - now())))::integer);
@@ -1810,6 +1818,10 @@ CREATE INDEX "m2_transacoes_unidade_idx" ON "public"."m2_transacoes" USING "btre
 
 
 
+CREATE INDEX "m2_unidades_criado_em_idx" ON "public"."m2_unidades" USING "btree" ("criado_em");
+
+
+
 CREATE INDEX "m2_unidades_planta_idx" ON "public"."m2_unidades" USING "btree" ("planta_id");
 
 
@@ -2283,8 +2295,8 @@ GRANT ALL ON FUNCTION "public"."m2_itbi_substituir_ano"("ano" integer, "execucao
 
 
 
-REVOKE ALL ON FUNCTION "public"."m2_ligar_transacoes_unidades"() FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."m2_ligar_transacoes_unidades"() TO "service_role";
+REVOKE ALL ON FUNCTION "public"."m2_ligar_transacoes_unidades"("p_desde" timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_ligar_transacoes_unidades"("p_desde" timestamp with time zone) TO "service_role";
 
 
 

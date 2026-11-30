@@ -127,6 +127,12 @@ describe("6.3 e 11.22: credencial do MCP", () => {
     expect(await verifyCredential(db([]), `${MCP_TOKEN_PREFIX}x`)).toBeNull();
     expect(await verifyCredential(db([], { id: "k", ativa: true }), "chave-do-painel")).toEqual({ tipo: "chave", id: "k" });
   });
+  it("8.17 (11.22): manda ao banco os limites por conta, 10 por minuto e 60 por dia", async () => {
+    const args: unknown[] = [];
+    const banco = { rpc: async (_f: string, a: unknown) => { args.push(a); return { data: [{ token_id: "t", permitido: true, espera_s: 0 }], error: null }; } } as never;
+    await verifyCredential(banco, `${MCP_TOKEN_PREFIX}x`);
+    expect(args[0]).toMatchObject({ p_por_minuto: 10, p_por_dia: 60 });
+  });
   it("401 aponta os metadados do recurso; 429 com Retry-After e a mensagem da seção 15", async () => {
     expect(unauthorized().headers.get("WWW-Authenticate")).toContain('resource_metadata="https://fechouporquanto.com.br/.well-known/oauth-protected-resource"');
     const r = tooManyRequests(42);
