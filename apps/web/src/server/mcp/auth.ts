@@ -42,14 +42,42 @@ export type Credencial =
   | { tipo: "token"; id: string; permitido: boolean; esperaS: number };
 
 /**
- * Confere a credencial. Token OAuth: confere, aplica o limite (11.22), conta a chamada e grava
- * ultimo_uso_em numa ida ao banco (m2_usa_token_mcp). Chave: verifyKey.
- * Recebe: cliente service role e a credencial. Devolve: a credencial válida ou nulo.
+ * Regra 11.22: só a chamada de ferramenta (tools/call) conta no limite. As mensagens de protocolo
+ * (initialize, notifications/*, tools/list, ping…) não contam: cada conexão de um assistente manda
+ * várias delas, e contá-las esgotava as 60 por dia sem nenhuma pergunta.
+ * Recebe: o corpo JSON-RPC já lido (mensagem ou lote). Devolve: true se houver algum tools/call.
  */
-export async function verifyCredential(db: M2Client, valor: string): Promise<Credencial | null> {
+export function isToolCall(corpo: unknown): boolean {
+  const itens = Array.isArray(corpo) ? corpo : [corpo];
+  return itens.some((m) => (m as { method?: unknown } | null)?.method === "tools/call");
+}
+
+/**
+ * Confere o token OAuth sem contar uso (mensagens de protocolo, regra 11.22): existe, não revogado
+ * e conta não bloqueada (6.3). Recebe: cliente service role e o token. Devolve: o id ou nulo.
+ */
+async function checkToken(db: M2Client, valor: string): Promise<string | null> {
+  const { data, error } = await db.from("m2_tokens_mcp").select("id, m2_clientes!inner(bloqueado_em)")
+    .eq("hash_token", hashKey(valor)).is("revogado_em", null).maybeSingle();
+  if (error) throw new Error(`Falha ao conferir o token: ${error.message}`);
+  const linha = data as { id: string; m2_clientes: { bloqueado_em: string | null } | null } | null;
+  return linha && linha.m2_clientes && !linha.m2_clientes.bloqueado_em ? linha.id : null;
+}
+
+/**
+ * Confere a credencial. Token OAuth com `contar` (tools/call): confere, aplica o limite (11.22),
+ * conta a chamada e grava ultimo_uso_em numa ida ao banco (m2_usa_token_mcp). Sem `contar`
+ * (protocolo): só confere o token (checkToken). Chave: verifyKey.
+ * Recebe: cliente service role, a credencial e se a chamada conta. Devolve: a credencial válida ou nulo.
+ */
+export async function verifyCredential(db: M2Client, valor: string, contar = true): Promise<Credencial | null> {
   if (!valor.startsWith(MCP_TOKEN_PREFIX)) {
     const id = await verifyKey(db, valor);
     return id ? { tipo: "chave", id } : null;
+  }
+  if (!contar) {
+    const id = await checkToken(db, valor);
+    return id ? { tipo: "token", id, permitido: true, esperaS: 0 } : null;
   }
   const { data, error } = await db.rpc("m2_usa_token_mcp", { p_hash: hashKey(valor), p_por_minuto: MCP_CHAMADAS_POR_MINUTO, p_por_dia: MCP_CHAMADAS_POR_DIA });
   if (error) throw new Error(`Falha ao conferir o token: ${error.message}`);
