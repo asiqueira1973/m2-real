@@ -3,7 +3,7 @@
 -- Bug (8.17, produção): mesmo com o índice, cruzar as ~92 mil guias com as ~403 mil unidades a cada
 -- calibração estourava os 8 s. A ligação passa a ser incremental: só unidades criadas desde p_desde.
 begin;
-select plan(6);
+select plan(7);
 select has_index('public', 'm2_transacoes', 'm2_transacoes_sql_sem_unidade_idx', 'índice parcial de sql nas guias sem unidade (9.2)');
 select has_index('public', 'm2_unidades', 'm2_unidades_criado_em_idx', '8.17: índice de criado_em das unidades (ligação incremental)');
 select has_function('public', 'm2_ligar_transacoes_unidades', array['timestamp with time zone'], '8.17: ligação recebe p_desde');
@@ -23,8 +23,9 @@ insert into public.m2_transacoes (id, hash_linha, execucao_id, sql, bairro_id, o
 
 select is(public.m2_ligar_transacoes_unidades(now() - interval '1 day'), 1, '8.17: com p_desde, liga só a guia da unidade nova');
 select is((select unidade_id from public.m2_transacoes where id = '00000000-0000-0000-0000-000000001671'), null, '8.17: a guia da unidade antiga fica para a varredura completa');
-select ok(public.m2_ligar_transacoes_unidades(null) >= 1
-      and (select unidade_id from public.m2_transacoes where id = '00000000-0000-0000-0000-000000001671') = '00000000-0000-0000-0000-0000000016b1',
-  '8.17: com p_desde nulo, varredura completa (banco novo)');
+-- Em comandos separados: dentro de um mesmo comando, a subconsulta não vê o que a função gravou.
+select ok(public.m2_ligar_transacoes_unidades(null) >= 1, '8.17: com p_desde nulo, varredura completa (banco novo)');
+select is((select unidade_id from public.m2_transacoes where id = '00000000-0000-0000-0000-000000001671'),
+  '00000000-0000-0000-0000-0000000016b1'::uuid, '8.17: a varredura completa liga a guia da unidade antiga');
 select * from finish();
 rollback;
