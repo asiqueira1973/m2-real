@@ -36,7 +36,7 @@ describe("allowlist de domínios (critério do 8.5: só domínios da allowlist s
 
   it("a busca carrega o filtro de sites", () => {
     expect(siteFilter()).toBe("(site:lopes.com.br OR site:quintoandar.com.br OR site:loft.com.br)");
-    expect(searchQuery({ id: "p", logradouro: "RUA JOAQUIM ANTUNES", numero: 577, bairro: "Pinheiros" }))
+    expect(searchQuery({ id: "p", logradouro: "RUA JOAQUIM ANTUNES", numero: 577, numeros: [577], bairro: "Pinheiros" }))
       .toBe('"Joaquim Antunes, 577" Pinheiros São Paulo (site:lopes.com.br OR site:quintoandar.com.br OR site:loft.com.br)');
   });
 });
@@ -149,7 +149,8 @@ describe("cliente do Firecrawl: teto de créditos e tentativas (seções 12 e 17
 
 // Bug da 1ª rodada real com teto (22/11/2026): "11 páginas raspadas, 10 gravadas, 0 descartadas".
 // A página era contada antes do scrape; quando o teto parava a rodada naquela chamada, ficava
-// contada sem ter sido raspada. Raspada = scrape feito: lidas = gravadas + descartadas depois do scrape.
+// contada sem ter sido raspada. Raspada = scrape feito: lidas = páginas raspadas (os descartes antes do
+// scrape, como allowlist e o filtro do 8.16, entram só em "descartadas").
 import { AnthropicError, APIError } from "@anthropic-ai/sdk";
 import { ANUNCIO_MARKDOWN_MAX_CARACTERES } from "../config/regras.js";
 import { lerAnuncio, trimMarkdown, type LeitorClaude } from "./leitor.js";
@@ -163,7 +164,12 @@ const fakeDb = (aoConcluir: (r: { linhasLidas: number; linhasGravadas: number; l
     const encadear = () => q;
     Object.assign(q, {
       select: encadear, eq: encadear, gte: encadear, in: encadear, ilike: encadear, not: encadear, limit: encadear, order: encadear, upsert: encadear, lt: encadear,
-      update: (linha: Record<string, unknown>) => { if (t === "m2_predios" && "ultima_coleta_em" in linha) atualizados.push(t); return q; },
+      range: encadear,
+      update: (linha: Record<string, unknown>) => {
+        if (t === "m2_predios" && "ultima_coleta_em" in linha) atualizados.push(t);
+        if (t === "m2_predios" && "busca_nome_em" in linha) atualizados.push("m2_predios.busca_nome_em");
+        return q;
+      },
       insert: () => ({ select: () => ({ single: async () => ({ data: { id: "e1" }, error: null }) }) }),
       maybeSingle: async () => ({ data: { id: "p1", logradouro: "RUA X", numero: 1, bairro: { nome: "Pinheiros" }, casado_manual: false }, error: null }),
       single: async () => ({ data: { fator_predio: null }, error: null }),
@@ -429,5 +435,139 @@ describe("épico 8.15: fixtures reais no caminho markdown → Claude → checage
     const pagina = fixture("anuncio-area-total-e-util.md");
     const claude = fakeClaude(() => ({ stop_reason: "end_turn", parsed_output: { ...LOPES_MONDRIAN, tipo_pagina: "anuncio", area_privativa_m2: 132, area_privativa_min_m2: null, area_privativa_max_m2: null } }));
     expect(checkTotalArea(await lerAnuncio(claude, pagina), pagina)?.area_privativa).toBe(87);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Épico 8.16: partida da calibração (regra 11.13) e filtro antes do scrape (8.5).
+// ---------------------------------------------------------------------------
+import { scrapeFilter, urlKey } from "./dominios.js";
+
+/**
+ * Banco falso com dados por tabela: `paginas` responde às leituras paginadas (.range) e `listas` às
+ * leituras diretas (await da consulta). Reaproveita o fakeDb do 8.15 para o resto.
+ */
+const fakeDbCom = (paginas: Record<string, unknown[]>, listas: Record<string, unknown[]> = {}, atualizados: string[] = []) => {
+  const base = fakeDb(() => {}, atualizados);
+  return {
+    ...base,
+    from: (t: string) => {
+      const q = base.from(t as never) as unknown as Record<string, unknown>;
+      q.range = async () => ({ data: paginas[t] ?? [], error: null });
+      if (t in listas) q.then = (ok: (v: unknown) => void) => ok({ data: listas[t], error: null });
+      return q;
+    },
+  } as unknown as Parameters<typeof runAdsCollection>[0];
+};
+
+describe("regra 11.13 com a partida do 8.16", () => {
+  it("bônus ×10 só para prédio de 1 ou 2 plantas não especiais cujo grupo não tem fator de referência", () => {
+    expect(collectionPriority(10, ["sem_dado"], { qtdPlantas: 1, emPartida: true })).toBe(400);
+    expect(collectionPriority(10, ["indicativa"], { qtdPlantas: 2, emPartida: true })).toBe(200);
+    expect(collectionPriority(10, ["sem_dado"], { qtdPlantas: 3, emPartida: true })).toBe(40);
+    expect(collectionPriority(10, ["sem_dado"], { qtdPlantas: 0, emPartida: true })).toBe(40);
+    expect(collectionPriority(10, ["sem_dado"], { qtdPlantas: 1, emPartida: false })).toBe(40); // com fator, volta à 11.13
+    expect(collectionPriority(10, ["calibrada"], { qtdPlantas: 1, emPartida: true })).toBe(0);
+  });
+  it("na partida, o prédio pequeno passa à frente de um grande com mais vendas", () => {
+    const pequeno = collectionPriority(3, ["sem_dado"], { qtdPlantas: 1, emPartida: true });
+    const grande = collectionPriority(20, ["sem_dado"], { qtdPlantas: 6, emPartida: true });
+    expect(pickBuildings([{ id: "g", prioridade: grande, ultimaColetaEm: null }, { id: "p", prioridade: pequeno, ultimaColetaEm: null }], new Date())).toEqual(["p", "g"]);
+  });
+});
+
+describe("8.16: filtro antes do scrape (sem crédito)", () => {
+  const urimonduba = { logradouro: "RUA URIMONDUBA", numeros: [111] };
+  const mondrian = { logradouro: "RUA JOAQUIM ANTUNES", numeros: [577] };
+  const nada = new Set<string>();
+  it("página de busca/listagem é descartada", () => {
+    expect(scrapeFilter("https://www.lopes.com.br/busca/venda/br/sp/sao-paulo/bela-vista/rua-barata-ribeiro/tipo/apartamento", mondrian, nada)).toBe("listagem");
+  });
+  it("prédio vizinho (mesma rua, outro número) é descartado; número do prédio passa", () => {
+    expect(scrapeFilter("https://www.quintoandar.com.br/condominio/rua-urimonduba-120-itaim-bibi-sao-paulo-p6js87qq0k", urimonduba, nada)).toBe("vizinho");
+    expect(scrapeFilter("https://www.quintoandar.com.br/condominio/rua-urimonduba-120-itaim-bibi-sao-paulo-p6js87qq0k", { ...urimonduba, numeros: [111, 120] }, nada)).toBeNull();
+    expect(scrapeFilter("https://www.lopes.com.br/condominios/sp/sao-paulo/pinheiros/REC37887/condominio-edificio-mondrian-r-joaquim-antunes-577", mondrian, nada)).toBeNull();
+    expect(scrapeFilter("https://www.lopes.com.br/condominios/sp/sao-paulo/pinheiros/REC1/condominio-x-r-joaquim-antunes-611", mondrian, nada)).toBe("vizinho");
+  });
+  it("caminho sem número da rua passa (não dá para saber)", () => {
+    expect(scrapeFilter("https://loft.com.br/condominio/edificio-mondrian-pinheiros-sao-paulo-sp/5cjqkz", mondrian, nada)).toBeNull();
+  });
+  it("página já raspada é descartada, ignorando www, barra final, query e maiúsculas", () => {
+    const conhecidas = new Set([urlKey("https://www.quintoandar.com.br/condominio/x/")!]);
+    expect(scrapeFilter("https://quintoandar.com.br/condominio/X?utm=1", mondrian, conhecidas)).toBe("conhecida");
+    expect(scrapeFilter("https://quintoandar.com.br/condominio/y", mondrian, conhecidas)).toBeNull();
+  });
+});
+
+describe("8.16 no fluxo da coleta", () => {
+  it("URL já raspada (lida do banco) não gasta crédito nem chama o Claude", async () => {
+    const corpos: unknown[] = [];
+    const chamadas: unknown[] = [];
+    const fc = fakeFirecrawl(100, LOPES, corpos);
+    const db = fakeDbCom({ m2_anuncios: [{ id: "a1", url: LOPES[0] }] });
+    await runAdsCollection(db, { apiKey: "k", firecrawl: fc, claude: fakeClaude(saidaMondrian, chamadas), predio: "001-001-01-1" });
+    expect(corpos).toHaveLength(2);
+    expect(chamadas).toHaveLength(2);
+    expect(fc.creditosUsados()).toBe(2 + 2);
+  });
+
+  it("a mesma página que volta na busca de outro prédio da rodada não é raspada de novo", async () => {
+    const corpos: unknown[] = [];
+    const fc = fakeFirecrawl(100, LOPES, corpos);
+    const db = fakeDbCom({
+      m2_vendas_consolidadas: [{ id: "v1", predio_id: "p1" }, { id: "v2", predio_id: "p2" }],
+      m2_predios: ["p1", "p2"].map((id) => ({ id, logradouro: "RUA X", numero: 1, numeros_imovel: [1], ultima_coleta_em: null, busca_nome_em: null, bairro_id: 1, ano_construcao: 1990, vagas_cadastro_proprio: false, bairro: { nome: "Pinheiros" } })),
+    });
+    await runAdsCollection(db, { apiKey: "k", firecrawl: fc, claude: fakeClaude(saidaMondrian) });
+    expect(corpos).toHaveLength(3); // as 3 páginas, uma vez só
+    expect(fc.creditosUsados()).toBe(2 + 3 + 2); // 2 buscas + 3 páginas
+  });
+
+  it("prédio com planta indicativa: busca pelo nome do condomínio uma vez só, marcando busca_nome_em", async () => {
+    const buscas: string[] = [];
+    const fc = createFirecrawl({
+      apiKey: "k", maxCreditos: 100, esperar: async () => {},
+      fetch: async (url, init) => {
+        if (String(url).endsWith("/search")) {
+          buscas.push((JSON.parse(String(init?.body)) as { query: string }).query);
+          return new Response(JSON.stringify({ creditsUsed: 2, data: { web: [{ url: "https://loft.com.br/condominio/edificio-mondrian-pinheiros-sao-paulo-sp/novo" }] } }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ data: { markdown: "Área útil 95 m²", metadata: { creditsUsed: 1 } } }), { status: 200 });
+      },
+    });
+    const predio = (buscaNomeEm: string | null) => ({
+      id: "p1", logradouro: "RUA JOAQUIM ANTUNES", numero: 577, numeros_imovel: [577], ultima_coleta_em: new Date().toISOString(),
+      busca_nome_em: buscaNomeEm, bairro_id: 1, ano_construcao: 1990, vagas_cadastro_proprio: false, bairro: { nome: "Pinheiros" },
+    });
+    const paginas = (buscaNomeEm: string | null) => ({
+      m2_vendas_consolidadas: [{ id: "v1", predio_id: "p1" }],
+      m2_plantas: [{ id: "pl1", predio_id: "p1", selo: "indicativa", especial: false }],
+      m2_predios: [predio(buscaNomeEm)],
+    });
+    const nomes = { m2_anuncios: [
+      { predio_id: "p1", nome_condominio: "Condomínio Edifício Mondrian" },
+      { predio_id: "p1", nome_condominio: "Condomínio Edifício Mondrian" },
+      { predio_id: "p1", nome_condominio: "Mondrian" },
+    ] };
+    const atualizados: string[] = [];
+    await runAdsCollection(fakeDbCom({ ...paginas(null), ...nomes }, {}, atualizados), { apiKey: "k", firecrawl: fc, claude: fakeClaude(saidaMondrian) });
+    expect(buscas).toEqual(['"Condomínio Edifício Mondrian" Pinheiros São Paulo (site:lopes.com.br OR site:quintoandar.com.br OR site:loft.com.br)']);
+    expect(atualizados).toEqual(["m2_predios.busca_nome_em"]); // ultima_coleta_em não muda (a recoleta por endereço segue a 11.13)
+
+    // Rodada seguinte: busca_nome_em preenchida e coleta recente → nenhuma busca.
+    await runAdsCollection(fakeDbCom({ ...paginas(new Date().toISOString()), ...nomes }), { apiKey: "k", firecrawl: fc, claude: fakeClaude(saidaMondrian) });
+    expect(buscas).toHaveLength(1);
+  });
+
+  it("prédio com planta indicativa sem nome de condomínio conhecido não gasta busca", async () => {
+    const buscas: unknown[] = [];
+    const fc = fakeFirecrawl(100, LOPES, buscas);
+    const db = fakeDbCom({
+      m2_vendas_consolidadas: [{ id: "v1", predio_id: "p1" }],
+      m2_plantas: [{ id: "pl1", predio_id: "p1", selo: "indicativa", especial: false }],
+      m2_predios: [{ id: "p1", logradouro: "RUA X", numero: 1, numeros_imovel: [1], ultima_coleta_em: new Date().toISOString(), busca_nome_em: null, bairro_id: 1, ano_construcao: 1990, vagas_cadastro_proprio: false, bairro: { nome: "Pinheiros" } }],
+    }, { m2_anuncios: [] });
+    await runAdsCollection(db, { apiKey: "k", firecrawl: fc, claude: fakeClaude(saidaMondrian) });
+    expect(fc.creditosUsados()).toBe(0);
   });
 });
