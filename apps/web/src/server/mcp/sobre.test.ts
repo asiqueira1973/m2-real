@@ -20,7 +20,7 @@ function banco() {
 }
 
 describe("ferramenta sobre", () => {
-  it("sem entrada; descrição diz para usar em perguntas sobre o serviço", () => {
+  it("sem entrada; descrição diz que serve para perguntas sobre o serviço", () => {
     expect(ESQUEMAS.sobre.safeParse({}).success).toBe(true);
     expect(DESCRICOES.sobre).toMatch(/próprio serviço/);
   });
@@ -34,12 +34,12 @@ describe("ferramenta sobre", () => {
     expect((r.selos as { selo: string }[]).map((s) => s.selo)).toEqual(["Confirmada", "Calibrada", "Indicativa", "Estimada", "Sem dado"]);
     expect(r.cobertura_atual).toEqual([{ bairro: "Pinheiros", vendas_24m: 2100, pct_cobertura: 0.4, calculado_em: "2026-11-22T10:00:00Z" }]);
     expect(r).toMatchObject({ fonte: FONTE, dados_desatualizados: false });
-    // 8.17 (11.22): o limite é por pessoa, somando os assistentes conectados: 10/min e 60/dia.
-    expect(r.limites).toBe("Cada pessoa pode fazer até 10 consultas por minuto e 60 por dia, somando todos os assistentes conectados. Evite repetir consultas.");
+    // 11.22: o limite é por pessoa, somando os assistentes conectados: 30/min (diretório, 30/11/2026) e 60/dia.
+    expect(r.limites).toBe("Cada pessoa pode fazer até 30 consultas por minuto e 60 por dia, somando todos os assistentes conectados.");
     // Os rótulos da seção 15 não alteram os nomes já legíveis dos selos.
     expect((withSealLabels(r) as typeof r).selos).toEqual(r.selos);
   });
-  it("instruções do servidor citam os bairros cobertos e mandam usar sobre e buscar_predio", () => {
+  it("instruções do servidor citam os bairros cobertos e as ferramentas sobre e buscar_predio", () => {
     for (const b of BAIRROS_COBERTOS) expect(INSTRUCOES_MCP).toContain(b);
     expect(INSTRUCOES_MCP).toMatch(/`sobre`/);
     expect(INSTRUCOES_MCP).toMatch(/`buscar_predio`/);
