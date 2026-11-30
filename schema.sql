@@ -1422,11 +1422,16 @@ CREATE TABLE IF NOT EXISTS "public"."m2_predios" (
     "exercicio_iptu" smallint NOT NULL,
     "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
     "atualizado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "numeros_imovel" integer[] DEFAULT '{}'::integer[] NOT NULL
+    "numeros_imovel" integer[] DEFAULT '{}'::integer[] NOT NULL,
+    "busca_nome_em" timestamp with time zone
 );
 
 
 ALTER TABLE "public"."m2_predios" OWNER TO "postgres";
+
+
+COMMENT ON COLUMN "public"."m2_predios"."busca_nome_em" IS 'Épico 8.16 / regra 11.13: quando a coleta fez a busca pelo nome do condomínio (uma vez por prédio com planta indicativa).';
+
 
 
 CREATE TABLE IF NOT EXISTS "public"."m2_testes_site" (

@@ -8,14 +8,14 @@
  */
 import Anthropic, { AnthropicError } from "@anthropic-ai/sdk";
 import type { M2Client } from "@m2-real/db/server";
-import { CASAMENTO_SIMILARIDADE_MINIMA, ANUNCIO_MAX_PAGINAS_PADRAO, COLETA_RESULTADOS_POR_PREDIO, FIRECRAWL_MAX_CREDITOS_PADRAO, PRIORIDADE_JANELA_MESES } from "../config/regras.js";
+import { ANUNCIO_MAX_PAGINAS_PADRAO, CASAMENTO_SIMILARIDADE_MINIMA, COLETA_MAX_BUSCAS_NOME, COLETA_MAX_PREDIOS, COLETA_RECOLETA_DIAS, COLETA_RESULTADOS_POR_PREDIO, FIRECRAWL_MAX_CREDITOS_PADRAO, LOTE_IN_IDS, PRIORIDADE_JANELA_MESES } from "../config/regras.js";
 import { fetchAllPages } from "../calibracao/dados.js";
 import { decadeOf, groupFor, type FatorReferencia } from "../calibracao/fatores.js";
 import { loadReferenceFactors } from "../calibracao/plantas.js";
 import { runRoutine, supabaseExecutionStore } from "../shared/execucao.js";
 import { withRetry, type RetryOptions } from "../shared/retry.js";
 import { casarAnuncio, type Casamento, type PlantaDoPredio } from "./casamento.js";
-import { allowedDomain, siteFilter } from "./dominios.js";
+import { allowedDomain, scrapeFilter, siteFilter, urlKey } from "./dominios.js";
 import { CAMPOS_EXTRAIDOS, checkTotalArea, type AnuncioExtraido } from "./extracao.js";
 import { createFirecrawl, ErroFirecrawl, TetoDeCreditos, type Firecrawl } from "./firecrawl.js";
 import { isDiscardableReadError, lerAnuncio, type LeitorClaude } from "./leitor.js";
@@ -45,7 +45,11 @@ interface PredioAlvo {
   id: string;
   logradouro: string;
   numero: number | null;
+  /** Números do prédio no IPTU (numero e numeros_imovel), para o filtro de vizinhos (8.16). */
+  numeros: number[];
   bairro: string;
+  /** Épico 8.16: preenchido na busca dirigida pelo nome do condomínio (prédio com planta indicativa). */
+  nomeCondominio?: string;
 }
 
 /**
@@ -89,6 +93,14 @@ export function searchQuery(p: PredioAlvo): string {
 }
 
 /**
+ * Texto da busca dirigida (épico 8.16; regra 11.13): "<nome do condomínio>" <bairro> São Paulo + filtro
+ * de sites. Usada uma vez por prédio com planta indicativa, para achar a 2ª evidência da planta.
+ */
+export function nameQuery(p: { nomeCondominio: string; bairro: string }): string {
+  return `"${p.nomeCondominio.replace(/"/g, "")}" ${p.bairro} São Paulo ${siteFilter()}`;
+}
+
+/**
  * Executa a coleta. Recebe: cliente service role e opções. Devolve: id da execução e contagens.
  */
 export async function runAdsCollection(db: M2Client, opts: ColetaOptions) {
@@ -100,30 +112,40 @@ export async function runAdsCollection(db: M2Client, opts: ColetaOptions) {
   const leitor = (): LeitorClaude => (claude ??= new Anthropic({ apiKey: opts.anthropicApiKey }));
 
   return runRoutine(supabaseExecutionStore(db), "coleta-anuncios", "anuncio", null, async (exec) => {
-    const alvos = opts.predio ? await buildingByKey(db, opts.predio) : await prioritizedBuildings(db, agora());
-    // 11.10: fatores de referência lidos na primeira vez que um anúncio precisar, uma vez por execução.
+    // 11.10: fatores de referência lidos uma vez por execução (prioridade de partida e casamento).
     let lidos: Promise<FatorReferencia[]> | null = null;
     const fatores = () => (lidos ??= loadReferenceFactors(db));
+    // 8.16: buscas pelo nome do condomínio primeiro (2ª evidência de plantas indicativas), depois os endereços.
+    const alvos = opts.predio ? await buildingByKey(db, opts.predio) : await prioritizedBuildings(db, agora(), await fatores());
+    // 8.16: páginas raspadas nos últimos COLETA_RECOLETA_DIAS não são raspadas de novo (nem nesta rodada).
+    const conhecidas = await loadKnownUrls(db, agora());
     let paginas = 0;
     let gravados = 0;
     let descartados = 0;
+    let filtradas = 0;
     let concluidos = 0;
     let pulados = 0;
+    let buscasNome = 0;
     let parouNoTeto = false;
     let parouNoTetoClaude = false;
 
     for (const alvo of alvos) {
       try {
         if (paginas >= maxDocumentos) throw new TetoDeDocumentos(); // seção 17: nem a busca é paga
-        const resultados = await fc.buscar(searchQuery(alvo), COLETA_RESULTADOS_POR_PREDIO);
+        const query = alvo.nomeCondominio ? nameQuery({ nomeCondominio: alvo.nomeCondominio, bairro: alvo.bairro }) : searchQuery(alvo);
+        const resultados = await fc.buscar(query, COLETA_RESULTADOS_POR_PREDIO);
         for (const r of resultados) {
           const dominio = allowedDomain(r.url);
           if (!dominio) { descartados++; continue; } // fora da allowlist: nunca é raspado
+          // 8.16: listagem, prédio vizinho ou página já raspada saem antes do scrape (sem crédito).
+          if (scrapeFilter(r.url, alvo, conhecidas)) { descartados++; filtradas++; continue; }
           // Seção 17: no teto de páginas do Claude a rodada para como no teto de créditos (o prédio
           // fica sem ultima_coleta_em e volta na próxima).
           if (paginas >= maxDocumentos) throw new TetoDeDocumentos();
           const markdown = await fc.lerMarkdown(r.url); // 8.15: só o markdown, 1 crédito
           paginas++; // só conta depois do scrape: se o teto parar a rodada aqui, a página não foi raspada
+          const chave = urlKey(r.url);
+          if (chave) conhecidas.add(chave);
           let extraido: AnuncioExtraido | null;
           try {
             extraido = await lerAnuncio(leitor(), markdown);
@@ -141,11 +163,12 @@ export async function runAdsCollection(db: M2Client, opts: ColetaOptions) {
           if ((await saveAd(db, buildAnuncioRow(r.url, dominio, exec.id, anuncio, casamento, agora()))) === "gravado") gravados++;
           else descartados++; // regra 11.11: anúncio casado à mão fica como o admin deixou
         }
-        await withRetry(
-          () => db.from("m2_predios").update({ ultima_coleta_em: agora().toISOString() }).eq("id", alvo.id),
-          "Falha ao atualizar ultima_coleta_em",
-        );
-        concluidos++;
+        // 11.13: a busca por endereço marca ultima_coleta_em; a busca pelo nome (8.16) marca busca_nome_em,
+        // para rodar uma vez só por prédio.
+        const coluna = alvo.nomeCondominio ? { busca_nome_em: agora().toISOString() } : { ultima_coleta_em: agora().toISOString() };
+        await withRetry(() => db.from("m2_predios").update(coluna).eq("id", alvo.id), "Falha ao marcar a coleta do prédio");
+        if (alvo.nomeCondominio) buscasNome++;
+        else concluidos++;
       } catch (erro) {
         if (erro instanceof TetoDeCreditos) { parouNoTeto = true; break; }
         if (erro instanceof TetoDeDocumentos) { parouNoTetoClaude = true; break; }
@@ -158,8 +181,10 @@ export async function runAdsCollection(db: M2Client, opts: ColetaOptions) {
       }
     }
 
+    const porNome = alvos.filter((a) => a.nomeCondominio).length;
     console.log(
-      `Coleta de anúncios: ${concluidos} de ${alvos.length} prédios coletados, ${pulados} pulados por erro da API; ` +
+      `Coleta de anúncios: ${concluidos} de ${alvos.length - porNome} prédios coletados pelo endereço e ${buscasNome} de ${porNome} buscas pelo nome do condomínio; ` +
+        `${pulados} pulados por erro da API; ${filtradas} páginas filtradas antes do scrape; ` +
         `${paginas} páginas raspadas e lidas pelo Claude (teto ${maxDocumentos}${parouNoTetoClaude ? ", parou no teto" : ""}), ` +
         `${gravados} gravadas, ${descartados} descartadas; ` +
         `créditos do Firecrawl: ${fc.creditosUsados()} de ${maxCreditos}${parouNoTeto ? " (parou no teto)" : ""}.`,
@@ -171,47 +196,133 @@ export async function runAdsCollection(db: M2Client, opts: ColetaOptions) {
 /** Teto ANUNCIO_MAX_PAGINAS_EXECUCAO atingido (seção 17): a rodada para e conclui. */
 class TetoDeDocumentos extends Error {}
 
+/** Números do prédio no IPTU, sem repetição (numero e numeros_imovel). */
+function buildingNumbers(numero: number | null, numerosImovel: number[] | null): number[] {
+  return [...new Set([...(numero !== null ? [numero] : []), ...(numerosImovel ?? [])])];
+}
+
 /** Prédio pela chave (opção --predio). */
 async function buildingByKey(db: M2Client, chave: string): Promise<PredioAlvo[]> {
-  const { data, error } = await db.from("m2_predios").select("id, logradouro, numero, bairro:m2_bairros(nome)").eq("chave_predio", chave).maybeSingle();
+  const { data, error } = await db.from("m2_predios").select("id, logradouro, numero, numeros_imovel, bairro:m2_bairros(nome)").eq("chave_predio", chave).maybeSingle();
   if (error || !data) throw new Error(`Prédio ${chave} não encontrado.`);
-  return [{ id: data.id, logradouro: data.logradouro, numero: data.numero, bairro: (data.bairro as unknown as { nome: string }).nome }];
+  return [{
+    id: data.id, logradouro: data.logradouro, numero: data.numero, numeros: buildingNumbers(data.numero, data.numeros_imovel),
+    bairro: (data.bairro as unknown as { nome: string }).nome,
+  }];
 }
 
 /**
- * Regra 11.13: recalcula prioridade_coleta de todos os prédios e devolve os da rodada.
- * Recebe: cliente e o instante. Devolve: prédios escolhidos, do mais prioritário.
+ * Épico 8.16: URLs já raspadas nos últimos COLETA_RECOLETA_DIAS (chaves de urlKey), para o filtro
+ * antes do scrape. Leitura paginada (o max_rows do PostgREST corta em silêncio).
+ * Recebe: cliente e o instante. Devolve: o conjunto de chaves (a rotina acrescenta as desta rodada).
  */
-async function prioritizedBuildings(db: M2Client, agora: Date): Promise<PredioAlvo[]> {
+async function loadKnownUrls(db: M2Client, agora: Date): Promise<Set<string>> {
+  const desde = new Date(agora.getTime() - COLETA_RECOLETA_DIAS * 86_400_000).toISOString();
+  const linhas = await fetchAllPages<{ id: string; url: string }>(
+    (de, ate) => db.from("m2_anuncios").select("id, url").gte("coletado_em", desde).order("id").range(de, ate),
+    "Falha ao ler páginas já raspadas",
+  );
+  return new Set(linhas.map((l) => urlKey(l.url)).filter((k): k is string => k !== null));
+}
+
+/**
+ * Regra 11.13: recalcula prioridade_coleta de todos os prédios e devolve os alvos da rodada.
+ * Épico 8.16: (a) partida — prédio com até PARTIDA_MAX_PLANTAS plantas não especiais cujo grupo não tem
+ * fator de referência ganha o bônus; (b) prédios com planta indicativa e busca_nome_em nula entram
+ * primeiro, uma vez, com a busca pelo nome do condomínio (até COLETA_MAX_BUSCAS_NOME).
+ * Recebe: cliente, o instante e os fatores de referência. Devolve: buscas pelo nome e depois os
+ * prédios escolhidos pelo endereço, do mais prioritário.
+ */
+async function prioritizedBuildings(db: M2Client, agora: Date, fatores: readonly FatorReferencia[]): Promise<PredioAlvo[]> {
   const desde = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth() - PRIORIDADE_JANELA_MESES, agora.getUTCDate())).toISOString().slice(0, 10);
   const vendas = await fetchAllPages<{ id: string; predio_id: string }>(
     (de, ate) => db.from("m2_vendas_consolidadas").select("id, predio_id").gte("data_transacao", desde).order("id").range(de, ate),
     "Falha ao ler vendas para a prioridade",
   );
-  const plantas = await fetchAllPages<{ id: string; predio_id: string; selo: SeloPlanta }>(
-    (de, ate) => db.from("m2_plantas").select("id, predio_id, selo").order("id").range(de, ate),
+  const plantas = await fetchAllPages<{ id: string; predio_id: string; selo: SeloPlanta; especial: boolean }>(
+    (de, ate) => db.from("m2_plantas").select("id, predio_id, selo, especial").order("id").range(de, ate),
     "Falha ao ler plantas para a prioridade",
   );
-  const predios = await fetchAllPages<{ id: string; logradouro: string; numero: number | null; ultima_coleta_em: string | null; bairro: { nome: string } }>(
-    (de, ate) => db.from("m2_predios").select("id, logradouro, numero, ultima_coleta_em, bairro:m2_bairros(nome)").order("id").range(de, ate) as never,
+  type PredioLido = {
+    id: string; logradouro: string; numero: number | null; numeros_imovel: number[] | null; ultima_coleta_em: string | null;
+    busca_nome_em: string | null; bairro_id: number; ano_construcao: number | null; vagas_cadastro_proprio: boolean; bairro: { nome: string };
+  };
+  const predios = await fetchAllPages<PredioLido>(
+    (de, ate) => db.from("m2_predios")
+      .select("id, logradouro, numero, numeros_imovel, ultima_coleta_em, busca_nome_em, bairro_id, ano_construcao, vagas_cadastro_proprio, bairro:m2_bairros(nome)")
+      .order("id").range(de, ate) as never,
     "Falha ao ler prédios",
   );
   const nVendas = new Map<string, number>();
   for (const v of vendas) nVendas.set(v.predio_id, (nVendas.get(v.predio_id) ?? 0) + 1);
   const selos = new Map<string, SeloPlanta[]>();
-  for (const p of plantas) selos.set(p.predio_id, [...(selos.get(p.predio_id) ?? []), p.selo]);
+  const normais = new Map<string, number>();
+  for (const p of plantas) {
+    selos.set(p.predio_id, [...(selos.get(p.predio_id) ?? []), p.selo]);
+    if (!p.especial) normais.set(p.predio_id, (normais.get(p.predio_id) ?? 0) + 1);
+  }
 
-  const prioridades = predios.map((p) => collectionPriority(nVendas.get(p.id) ?? 0, selos.get(p.id) ?? []));
+  const prioridades = predios.map((p) => collectionPriority(nVendas.get(p.id) ?? 0, selos.get(p.id) ?? [], {
+    qtdPlantas: normais.get(p.id) ?? 0,
+    // 11.13 (8.16): partida = o grupo do prédio (11.10) ainda não tem fator de referência.
+    emPartida: groupFor(fatores, p.bairro_id, decadeOf(p.ano_construcao), p.vagas_cadastro_proprio) === null,
+  }));
   await withRetry(
     () => db.rpc("m2_atualizar_prioridades", { ids: predios.map((p) => p.id), prioridades }),
     "Falha ao gravar prioridade_coleta (11.13)",
   );
-  const escolhidos = new Set(pickBuildings(predios.map((p, i) => ({ id: p.id, prioridade: prioridades[i]!, ultimaColetaEm: p.ultima_coleta_em })), agora));
-  const ordem = new Map([...escolhidos].map((id, i) => [id, i]));
-  return predios
-    .filter((p) => escolhidos.has(p.id))
-    .sort((a, b) => ordem.get(a.id)! - ordem.get(b.id)!)
-    .map((p) => ({ id: p.id, logradouro: p.logradouro, numero: p.numero, bairro: p.bairro.nome }));
+  const alvo = (p: PredioLido): PredioAlvo => ({
+    id: p.id, logradouro: p.logradouro, numero: p.numero, numeros: buildingNumbers(p.numero, p.numeros_imovel), bairro: p.bairro.nome,
+  });
+
+  // (b) 8.16: busca pelo nome, uma vez por prédio com planta indicativa, dos de maior prioridade. O
+  // filtro por nome conhecido vem antes do corte em COLETA_MAX_BUSCAS_NOME: prédio sem nome não ocupa vaga.
+  const indice = new Map(predios.map((p, i) => [p.id, i]));
+  const candidatosNome = predios
+    .filter((p) => p.busca_nome_em === null && (selos.get(p.id) ?? []).includes("indicativa"))
+    .sort((a, b) => prioridades[indice.get(b.id)!]! - prioridades[indice.get(a.id)!]! || a.id.localeCompare(b.id));
+  const nomes = await condoNames(db, candidatosNome.map((p) => p.id));
+  const porNome = candidatosNome
+    .filter((p) => nomes.has(p.id))
+    .slice(0, COLETA_MAX_BUSCAS_NOME)
+    .map((p) => ({ ...alvo(p), nomeCondominio: nomes.get(p.id)! }));
+
+  // A busca pelo nome não tira vaga da busca por endereço: escolhe a mais e completa os 150 da 11.13.
+  const jaPorNome = new Set(porNome.map((p) => p.id));
+  const escolhidos = pickBuildings(
+    predios.map((p, i) => ({ id: p.id, prioridade: prioridades[i]!, ultimaColetaEm: p.ultima_coleta_em })), agora, COLETA_MAX_PREDIOS + porNome.length,
+  );
+  const porEndereco = escolhidos.filter((id) => !jaPorNome.has(id)).slice(0, COLETA_MAX_PREDIOS).map((id) => alvo(predios[indice.get(id)!]!));
+  return [...porNome, ...porEndereco];
+}
+
+/**
+ * Épico 8.16: nome do condomínio mais frequente entre as páginas já casadas com cada prédio.
+ * Recebe: cliente e ids. O .in() vai na URL (LOTE_IN_IDS por chamada) e cada lote é lido paginado,
+ * porque o max_rows do PostgREST corta em silêncio. Devolve: prédio → nome (sem nome conhecido fica de fora).
+ */
+async function condoNames(db: M2Client, ids: readonly string[]): Promise<Map<string, string>> {
+  const contagem = new Map<string, Map<string, number>>();
+  for (let i = 0; i < ids.length; i += LOTE_IN_IDS) {
+    const lote = ids.slice(i, i + LOTE_IN_IDS);
+    const linhas = await fetchAllPages<{ id: string; predio_id: string | null; nome_condominio: string | null }>(
+      (de, ate) => db.from("m2_anuncios").select("id, predio_id, nome_condominio").in("predio_id", lote).not("nome_condominio", "is", null).order("id").range(de, ate),
+      "Falha ao ler nomes de condomínio",
+    );
+    for (const l of linhas) {
+      const nome = l.nome_condominio?.trim();
+      if (!nome || !l.predio_id) continue;
+      const porNome = contagem.get(l.predio_id) ?? new Map<string, number>();
+      porNome.set(nome, (porNome.get(nome) ?? 0) + 1);
+      contagem.set(l.predio_id, porNome);
+    }
+  }
+  const nomes = new Map<string, string>();
+  for (const [predio, porNome] of contagem) {
+    const [nome] = [...porNome].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]!;
+    nomes.set(predio, nome);
+  }
+  return nomes;
 }
 
 /**

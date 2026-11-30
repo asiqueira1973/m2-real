@@ -168,6 +168,28 @@ export const PRIORIDADE_PESO_SELO = {
   confirmada: 0,
 } as const;
 
+/**
+ * Épico 8.16 / regra 11.13 (partida): enquanto o prédio não tem fator de referência no seu grupo
+ * (11.10), prédios com até 2 plantas não especiais têm a prioridade multiplicada pelo bônus. Neles o
+ * casamento (11.8) não depende de fator: 1 planta casa direto e 2 plantas casam a faixa.
+ */
+export const PARTIDA_MAX_PLANTAS = 2;
+
+/** Épico 8.16 / regra 11.13 (partida): multiplicador da prioridade dos prédios pequenos. */
+export const PRIORIDADE_BONUS_PARTIDA = 10;
+
+/**
+ * Épico 8.16 / regra 11.13: no máximo 50 buscas pelo nome do condomínio por rodada (uma por prédio
+ * com planta indicativa, para achar a 2ª evidência que calibra a planta).
+ */
+export const COLETA_MAX_BUSCAS_NOME = 50;
+
+/** Limite técnico: ids por chamada com .in() (vai na URL do PostgREST; acima de ~100 dá "URI too long"). */
+export const LOTE_IN_IDS = 100;
+
+/** Épico 8.16 / seção 8.5: trechos de URL de páginas de busca/listagem, descartadas antes do scrape. */
+export const ANUNCIO_PATHS_LISTAGEM = ["/busca/"] as const;
+
 /** Épico 8.5: até 5 resultados da busca são raspados por prédio. */
 export const COLETA_RESULTADOS_POR_PREDIO = 5;
 
