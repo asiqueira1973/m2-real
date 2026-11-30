@@ -19,8 +19,10 @@ A pessoa pergunta ao seu assistente de IA (Claude, ChatGPT ou Grok). Ele consult
 - "Quanto valia a vaga de garagem nas últimas vendas da Rua João Ramalho, 586?" → `vendas_predio` (campo `valor_vagas`)
 - "Quais foram as vendas mais recentes no prédio da Rua Iguatemi, 150?" → `vendas_predio`
 - "O que é o Fechou por Quanto e quais bairros ele cobre?" → `sobre`
+- "Qual o m² mediano dos apartamentos vendidos em Campo Belo nos últimos dois anos?" → `m2_bairro`
+- "Quais vendas parecidas com o prédio da Rua Caiubi, 324 aconteceram em Perdizes?" → `buscar_predio`, depois `comparaveis`
 
-As medianas de bairro (`m2_bairro`) e os comparáveis (`comparaveis`) dependem do m² privativo, que ainda está sendo calibrado. Eles passam a responder quando houver fator de referência (regra 11.10).
+As medianas de bairro (`m2_bairro`) e os comparáveis (`comparaveis`) usam só vendas com m² privativo (selo Estimada ou melhor). Para o diretório de conectores do Claude, veja [`docs/CONECTOR.md`](docs/CONECTOR.md).
 
 ### Chamando o MCP direto (scripts e testes)
 O MCP é stateless e fala JSON-RPC por HTTP, em `POST /mcp`. Ele aceita duas credenciais:

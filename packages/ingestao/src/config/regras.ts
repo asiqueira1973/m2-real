@@ -378,8 +378,11 @@ export const MCP_SAUDE_CACHE_MS = 5 * 60 * 1000;
 /** Regra 11.21: contas de cliente novas aceitas nas últimas 24 h (quem já tem conta entra sempre). */
 export const CLIENTES_NOVOS_POR_DIA = 50;
 
-/** Regra 11.22: chamadas ao MCP por conta (somando os tokens dela) no minuto corrente (8.17, decisão de 30/11/2026). */
-export const MCP_CHAMADAS_POR_MINUTO = 10;
+/**
+ * Regra 11.22: chamadas ao MCP por conta (somando os tokens dela) no minuto corrente. Era 10 (8.17); passou a 30 em
+ * 30/11/2026 (decisão do usuário) para que o teste do revisor do diretório de conectores não caia no limite numa rajada.
+ */
+export const MCP_CHAMADAS_POR_MINUTO = 30;
 
 /** Regra 11.22: chamadas ao MCP por conta (somando os tokens dela) nas últimas 24 h; ~20 perguntas (8.17, decisão de 30/11/2026). */
 export const MCP_CHAMADAS_POR_DIA = 60;
