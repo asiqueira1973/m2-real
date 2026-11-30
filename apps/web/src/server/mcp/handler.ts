@@ -2,13 +2,13 @@
  * Servidor MCP do Fechou por Quanto (seções 6.3 e 13.2; épico 8.9). SÓ SERVIDOR: usa a credencial de
  * serviço (fica em src/server/, como manda o CLAUDE.md; a rota só reexporta). Stateless (mcp-handler 2.x).
  * Exige Authorization: Bearer <chave ou token OAuth> (401 com a mensagem da seção 15; 429 no limite
- * da regra 11.22).
+ * da regra 11.22, que só conta tools/call).
  */
 import { createServiceClient } from "@m2-real/db/server";
 import { createMcpHandler } from "mcp-handler";
 import { after } from "next/server";
 import { toolCalls, track } from "@/server/eventos/visao";
-import { bearerFrom, tooManyRequests, touchKey, unauthorized, verifyCredential, type Credencial } from "./auth";
+import { bearerFrom, isToolCall, tooManyRequests, touchKey, unauthorized, verifyCredential, type Credencial } from "./auth";
 import { DESCRICOES, ESQUEMAS, runTool } from "./ferramentas";
 import { withSealLabels } from "./rotulos";
 import { INSTRUCOES_MCP } from "./sobre";
@@ -35,12 +35,14 @@ const mcp = createMcpHandler(
 export async function mcpHandler(request: Request): Promise<Response> {
   const valor = bearerFrom(request.headers.get("authorization"));
   const db = createServiceClient();
-  const credencial = valor ? await verifyCredential(db, valor) : null;
+  const corpo = request.method === "POST" ? await request.clone().json().catch(() => null) : null;
+  // Regra 11.22: só tools/call conta no limite; o protocolo (initialize, tools/list…) só confere o token.
+  const credencial = valor ? await verifyCredential(db, valor, isToolCall(corpo)) : null;
   if (!credencial) return unauthorized();
   if (credencial.tipo === "token" && !credencial.permitido) return tooManyRequests(credencial.esperaS);
   if (credencial.tipo === "chave") after(() => touchKey(db, credencial.id));
   // Seção 21: um evento por ferramenta chamada (só o nome da ferramenta; nunca os argumentos).
-  for (const ferramenta of toolCalls(await request.clone().json().catch(() => null))) {
+  for (const ferramenta of toolCalls(corpo)) {
     track("fechou_por_quanto_pergunta", async () => {
       const q = await whoCalled(db, credencial);
       if (!q) return null;
