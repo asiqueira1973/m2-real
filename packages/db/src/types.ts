@@ -613,6 +613,11 @@ isOneToOne: false
 "m2_ligar_transacoes_unidades":
 { Args: { "p_desde"?: string }; Returns: number
                            },
+"m2_ligar_transacoes_unidades_lote":
+{ Args: { "p_cursor_criado_em"?: string,"p_cursor_id"?: string,"p_desde"?: string,"p_limite": number }; Returns: {
+              "cursor_criado_em": string,"cursor_id": string,"ligadas": number,"processadas": number
+            }[]
+                           },
 "m2_listar_predios":
 { Args: { "bairro": number,"busca": string,"deslocamento": number,"janela_meses": number,"limite": number,"selo": Database["public"]['Enums']["m2_selo_area"],"so_revisao": boolean }; Returns: {
               "ano_construcao": number,"bairro_id": number,"bairro_nome": string,"id": string,"logradouro": string,"numero": number,"pior_selo": Database["public"]['Enums']["m2_selo_area"],"qtd_plantas": number,"revisao_pendente": boolean,"total": number,"total_unidades": number,"vendas_janela": number

@@ -477,3 +477,10 @@ export const REATRIBUIR_LOTE = 500;
  * calibração concluída menos esta margem, em horas.
  */
 export const LIGACAO_MARGEM_HORAS = 24;
+
+/**
+ * Seção 9.2 (8.17.1): unidades olhadas por chamada da ligação tardia (m2_ligar_transacoes_unidades_lote).
+ * Medido na nuvem em 30/11/2026: 5.000 unidades levaram 2,1 s com o cache frio; 2.000 deixam folga
+ * para o dobro sob carga, longe dos 8 s do PostgREST.
+ */
+export const LIGACAO_LOTE_UNIDADES = 2000;
