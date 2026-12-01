@@ -3,7 +3,7 @@
  * 1.000 linhas: o PostgREST corta respostas maiores em silêncio (max_rows; pegadinha do CLAUDE.md).
  */
 import type { M2Client } from "@m2-real/db/server";
-import { LIGACAO_MARGEM_HORAS } from "../config/regras.js";
+import { LIGACAO_LOTE_UNIDADES, LIGACAO_MARGEM_HORAS } from "../config/regras.js";
 import { withRetry, type RetryOptions } from "../shared/retry.js";
 import type { GuiaCompraVenda, Selo } from "./consolidar.js";
 
@@ -143,12 +143,40 @@ export async function linkSince(db: M2Client): Promise<string | null> {
   return new Date(Date.parse(data.iniciada_em) - LIGACAO_MARGEM_HORAS * 3_600_000).toISOString();
 }
 
+/** Uma chamada da ligação em lotes: unidades olhadas, guias ligadas e a última unidade do lote. */
+interface LoteLigacao {
+  processadas: number;
+  ligadas: number;
+  cursor_criado_em: string | null;
+  cursor_id: string | null;
+}
+
 /**
- * Ligação tardia das guias às unidades (seção 9.2), incremental desde linkSince (épico 8.17).
- * Recebe: cliente do banco. Devolve: quantas guias foram ligadas.
+ * Ligação tardia das guias às unidades (seção 9.2), incremental desde linkSince (8.17) e em lotes de
+ * LIGACAO_LOTE_UNIDADES unidades (8.17.1): uma carga do IPTU com dezenas de milhares de unidades novas
+ * numa chamada só passava dos 8 s do PostgREST.
+ * Recebe: cliente do banco e opções de retry. Devolve: quantas guias foram ligadas, somando os lotes.
  */
-export async function linkUnits(db: M2Client): Promise<number> {
+export async function linkUnits(db: M2Client, { retry = {} }: { retry?: RetryOptions } = {}): Promise<number> {
   const desde = await linkSince(db);
-  // Sem calibração concluída, omite p_desde: o padrão nulo da função faz a varredura completa.
-  return withRetry(() => db.rpc("m2_ligar_transacoes_unidades", { p_desde: desde ?? undefined }), "Falha ao ligar guias às unidades (9.2)");
+  let ligadas = 0;
+  let cursor: { criadoEm: string; id: string } | null = null;
+  for (;;) {
+    // Sem calibração concluída, omite p_desde: o padrão nulo da função varre todas as unidades.
+    // O cursor volta ao banco como o texto que veio dele (microssegundos): Date cortaria para ms.
+    const args: { p_limite: number; p_desde?: string; p_cursor_criado_em?: string; p_cursor_id?: string } = { p_limite: LIGACAO_LOTE_UNIDADES };
+    if (desde) args.p_desde = desde;
+    if (cursor) Object.assign(args, { p_cursor_criado_em: cursor.criadoEm, p_cursor_id: cursor.id });
+    // Cada lote é idempotente: repetir com o mesmo cursor não religa nada.
+    const linhas = await withRetry<LoteLigacao[]>(
+      () => db.rpc("m2_ligar_transacoes_unidades_lote", args),
+      "Falha ao ligar guias às unidades (9.2)",
+      retry,
+    );
+    const lote = linhas[0];
+    if (!lote) return ligadas;
+    ligadas += lote.ligadas;
+    if (lote.processadas < LIGACAO_LOTE_UNIDADES || !lote.cursor_criado_em || !lote.cursor_id) return ligadas;
+    cursor = { criadoEm: lote.cursor_criado_em, id: lote.cursor_id };
+  }
 }
