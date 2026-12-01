@@ -1,8 +1,8 @@
-# Fechou por Quanto: base de preço real por prédio e planta (14 bairros de São Paulo)
+# Fechou por Quanto: base de preço real por prédio e planta (16 bairros de São Paulo)
 
 | Campo | Valor |
 |---|---|
-| Versão | 1.11 (categorias de conta do MCP, épico 8.18) |
+| Versão | 1.12 (República e Santa Cecília, épico 8.19; categorias de conta do MCP, épico 8.18) |
 | Responsável de produto | Alexandre Siqueira |
 | Status | pronto para revisão |
 | Data | 21/11/2026 |
@@ -30,7 +30,7 @@ As seções são numeradas e a numeração é estável. O prompt de implementaç
 
 ## 1. Visão e problema
 
-O Fechou por Quanto é uma base de dados de preço real de apartamentos, organizada por **prédio e planta**, para 14 bairros de São Paulo: Perdizes, Pinheiros, Pompeia, Vila Madalena, Alto de Pinheiros, Alto da Lapa, Higienópolis, Jardins, Cerqueira César e Itaim Bibi (zona oeste e centro expandido, desde o MVP) e Moema, Vila Nova Conceição, Brooklin e Campo Belo (zona sul, desde o épico 8.14). Ela é consultada por agentes de IA via MCP e conferida num painel web interno.
+O Fechou por Quanto é uma base de dados de preço real de apartamentos, organizada por **prédio e planta**, para 16 bairros de São Paulo: Perdizes, Pinheiros, Pompeia, Vila Madalena, Alto de Pinheiros, Alto da Lapa, Higienópolis, Jardins, Cerqueira César e Itaim Bibi (zona oeste e centro expandido, desde o MVP) e Moema, Vila Nova Conceição, Brooklin e Campo Belo (zona sul, desde o épico 8.14) e República e Santa Cecília (centro, desde o épico 8.19). Ela é consultada por agentes de IA via MCP e conferida num painel web interno.
 
 **O problema.** O preço de venda é público: a prefeitura publica todo mês as guias de ITBI. Esse número sozinho, porém, não serve para comparar imóveis, por três motivos:
 - a área da guia é a área construída do IPTU, que inclui áreas comuns e às vezes as vagas (de 1,4 a 1,9 vez a área privativa, nos casos testados);
@@ -45,7 +45,7 @@ O m² ingênuo sai até 30% errado. O que vale dinheiro é a base que converte c
 - não é portal de anúncios nem buscador de imóveis à venda;
 - não é avaliador automático com laudo (não emite valor de um imóvel específico);
 - não é ferramenta para o público final no MVP: não tem cadastro aberto nem cobrança;
-- não cobre a cidade inteira nem casas, lojas ou salas no MVP, só apartamentos residenciais nos 14 bairros.
+- não cobre a cidade inteira nem casas, lojas ou salas no MVP, só apartamentos residenciais nos 16 bairros.
 
 ---
 
@@ -64,8 +64,8 @@ O m² ingênuo sai até 30% errado. O que vale dinheiro é a base que converte c
 
 | # | Item |
 |---|---|
-| D1 | Ingestão do ITBI da cidade de São Paulo (planilhas anuais/mensais), de 2021 até o mês mais recente publicado, filtrada para os 14 bairros |
-| D2 | Ingestão da base do IPTU (GeoSampa, emissão geral mais recente) filtrada para os 14 bairros |
+| D1 | Ingestão do ITBI da cidade de São Paulo (planilhas anuais/mensais), de 2021 até o mês mais recente publicado, filtrada para os 16 bairros |
+| D2 | Ingestão da base do IPTU (GeoSampa, emissão geral mais recente) filtrada para os 16 bairros |
 | D3 | Montagem automática de prédios, unidades e plantas a partir do IPTU |
 | D4 | Atribuição de bairro às guias, com inferência por CEP e por quadra |
 | D5 | Consolidação de vendas (apartamento + vagas vendidas em guias separadas) |
@@ -76,7 +76,7 @@ O m² ingênuo sai até 30% errado. O que vale dinheiro é a base que converte c
 | D10 | Servidor MCP somente leitura com 5 ferramentas (seção 13.2) |
 | D11 | Painel web de conferência para um perfil admin (seção 10) |
 | D12 | Indicador de cobertura por bairro: % das vendas com área "calibrada" ou "confirmada" |
-| D13 | Coleta de editais de leilão (páginas e PDFs de edital, laudo e matrícula) dos 14 bairros, extraindo só área privativa, área total, vagas, matrícula, unidade e valor de avaliação, como gabarito oficial gratuito da área (épico 8.5.1) |
+| D13 | Coleta de editais de leilão (páginas e PDFs de edital, laudo e matrícula) dos 16 bairros, extraindo só área privativa, área total, vagas, matrícula, unidade e valor de avaliação, como gabarito oficial gratuito da área (épico 8.5.1) |
 
 ### Fora
 
@@ -84,7 +84,7 @@ O m² ingênuo sai até 30% errado. O que vale dinheiro é a base que converte c
 |---|---|---|
 | Dados do cartório (ONR, matrícula online) | Adiado (28.2) | Tem custo por consulta; decisão de orçamento pendente (pergunta P1) |
 | Modelo estatístico (regressão) do fator | Adiado para v2 (28.3) | O MVP usa mediana por grupo (regra 11.10); o modelo precisa de massa de prédios calibrados primeiro |
-| Outras cidades e bairros | Adiado (28.4) | Primeiro validar cobertura ≥ 70% nos 14 bairros |
+| Outras cidades e bairros | Adiado (28.4) | Primeiro validar cobertura ≥ 70% nos 16 bairros |
 | Venda/cobrança do MCP | Adiado (28.5) | Depende da validação da tese. O acesso externo gratuito, com cadastro e limites, entrou no 8.10 |
 | Casas, lojas, salas comerciais, terrenos | Descartado no MVP | Foco em apartamento residencial; as guias ficam armazenadas, mas não são analisadas |
 | Confirmação por moradores/síndicos | Descartado | Não é automatizável (princípio 2) |
@@ -125,7 +125,7 @@ Vercel ┌───────────────────────�
 | Linguagem | TypeScript em tudo (ingestão, painel, MCP) | Decisão do usuário: uma linguagem só | Python para ETL (mais natural para dados, mas duas linguagens) |
 | Runtime da ingestão | Node.js 20+ executado com `tsx`, em **GitHub Actions** agendado | Arquivos de 50–300 MB e processamento de minutos; Actions não tem o limite de tempo das funções serverless | Vercel Functions ou Supabase Edge Functions (limites de tempo e memória) |
 | Leitura de XLSX | `exceljs` no modo streaming (`stream.xlsx.WorkbookReader`) | A planilha do ITBI tem ~230 mil linhas e ~47 MB; ler tudo em memória é arriscado | SheetJS carregando o arquivo inteiro |
-| Leitura de CSV do IPTU | `csv-parse` em stream, filtrando por CEP antes de gravar | A base inteira tem milhões de linhas; só os 14 bairros interessam | Carregar tudo no banco e filtrar depois (estouraria o plano gratuito) |
+| Leitura de CSV do IPTU | `csv-parse` em stream, filtrando por CEP antes de gravar | A base inteira tem milhões de linhas; só os 16 bairros interessam | Carregar tudo no banco e filtrar depois (estouraria o plano gratuito) |
 | Banco | Supabase (Postgres 15+), projeto próprio | Stack padrão do usuário; RLS, Auth e Storage num lugar só | — |
 | Painel + MCP | Um app Next.js (App Router) na Vercel | Um deploy só; o usuário já hospeda apps pagos na Vercel | Dois apps separados |
 | MCP | `mcp-handler@^2` + `@modelcontextprotocol/server@^2` + `zod@^4` em `app/api/mcp/route.ts` | mcp-handler 2.x serve o protocolo stateless de 2026-07-28 e o Streamable HTTP de 2025 num único handler, sem Redis | `mcp-handler` 1.x / SDK 1.x |
@@ -165,7 +165,7 @@ Dois perfis: **admin** (pessoa, no painel) e **cliente MCP** (pessoa que conecta
 
 | Ação | Admin (painel) | Cliente MCP | Pipeline (service role) |
 |---|---|---|---|
-| Ver prédios, plantas, unidades, vendas, anúncios | ✅ todos os 14 bairros | ✅ só pelas 5 ferramentas da 13.2, somente leitura | ✅ |
+| Ver prédios, plantas, unidades, vendas, anúncios | ✅ todos os 16 bairros | ✅ só pelas 5 ferramentas da 13.2, somente leitura | ✅ |
 | Confirmar área privativa de uma planta (revisão manual) | ✅ qualquer planta | ❌ | ❌ (o pipeline nunca sobrescreve um selo `confirmada`, regra 11.11) |
 | Casar ou descasar anúncio com prédio/planta | ✅ qualquer anúncio | ❌ | ✅ automático |
 | Casar ou descasar edital de leilão com prédio/unidade | ✅ qualquer edital | ❌ | ✅ automático |
@@ -253,7 +253,7 @@ Convenção: tabelas, colunas, enums, funções, triggers e políticas em **port
 
 ### 7.2 Tabelas
 
-**`bairros`**: os 14 bairros cobertos.
+**`bairros`**: os 16 bairros cobertos.
 
 | Coluna | Tipo | Nulo | Default | Observação |
 |---|---|---|---|---|
@@ -342,7 +342,7 @@ Convenção: tabelas, colunas, enums, funções, triggers e políticas em **port
 | `revisao_pendente` | boolean | não | false | |
 | `motivo_revisao` | motivo_revisao | sim | | nulo quando não há revisão pendente |
 
-**`transacoes`**: uma linha por guia de ITBI dos 14 bairros (todas as naturezas e usos).
+**`transacoes`**: uma linha por guia de ITBI dos 16 bairros (todas as naturezas e usos).
 
 | Coluna | Tipo | Nulo | Default | Observação |
 |---|---|---|---|---|
@@ -425,7 +425,7 @@ Convenção: tabelas, colunas, enums, funções, triggers e políticas em **port
 | `casado_manual` | boolean | não | false | admin definiu o vínculo; o pipeline não altera (regra 11.11) |
 | `coletado_em` | timestamptz | não | now() | |
 
-**`editais_leilao`**: edital de leilão (judicial ou extrajudicial) de uma unidade dos 14 bairros, só com os campos extraídos. O PDF não é guardado.
+**`editais_leilao`**: edital de leilão (judicial ou extrajudicial) de uma unidade dos 16 bairros, só com os campos extraídos. O PDF não é guardado.
 
 | Coluna | Tipo | Nulo | Default | Observação |
 |---|---|---|---|---|
@@ -475,7 +475,7 @@ Convenção: tabelas, colunas, enums, funções, triggers e políticas em **port
 | Coluna | Tipo | Nulo | Default | Observação |
 |---|---|---|---|---|
 | `id` | uuid | não | `gen_random_uuid()` | pk |
-| `bairro_id` | smallint | sim | | nulo = grupo da cidade toda (os 14 bairros) |
+| `bairro_id` | smallint | sim | | nulo = grupo da cidade toda (os 16 bairros) |
 | `decada_construcao` | smallint | sim | | 1960, 1970…; nulo = todas |
 | `vagas_cadastro_proprio` | boolean | não | | |
 | `fator_mediano` | numeric(5,3) | não | | |
@@ -562,7 +562,7 @@ As rotinas pesadas (montar plantas, consolidar vendas, calibrar, calcular cobert
 
 ### 7.6 Seed
 
-- Os 14 bairros em `bairros`, com os prefixos de CEP e padrões de nome da tabela 11.2.
+- Os 16 bairros em `bairros`, com os prefixos de CEP e padrões de nome da tabela 11.2.
 - Primeiro admin (6.2).
 
 ### 7.7 Trade-offs declarados
@@ -589,12 +589,12 @@ Ordem de implementação: 8.0 → 8.9.
 - [ ] Teste de RLS: um usuário autenticado sem perfil recebe 0 linhas em `predios`; um admin recebe as linhas; `anon` recebe 0 linhas.
 - [ ] `confirmar_area_planta` chamada por não-admin gera erro; por admin com observação vazia gera erro.
 - [ ] Advisors do Supabase (security + performance) sem alerta crítico.
-- [ ] Seed dos 14 bairros aplicado.
+- [ ] Seed dos 16 bairros aplicado.
 
 ### 8.2 Ingestão do IPTU e montagem de prédios
-**Objetivo:** estrutura de prédios, unidades e plantas dos 14 bairros.
+**Objetivo:** estrutura de prédios, unidades e plantas dos 16 bairros.
 
-Fluxo: localizar o arquivo da emissão geral → baixar (ou ler do Storage, se enviado manualmente para `brutos/iptu/<ano>.csv`) → gravar o bruto no Storage → ler em stream → filtrar por prefixo de CEP dos 14 bairros → montar prédios e unidades (regras 11.3, 11.4, 11.6, 11.7) → agrupar plantas (regra 11.7) → registrar a execução.
+Fluxo: localizar o arquivo da emissão geral → baixar (ou ler do Storage, se enviado manualmente para `brutos/iptu/<ano>.csv`) → gravar o bruto no Storage → ler em stream → filtrar por prefixo de CEP dos 16 bairros → montar prédios e unidades (regras 11.3, 11.4, 11.6, 11.7) → agrupar plantas (regra 11.7) → registrar a execução.
 - [ ] Nomes de colunas conferidos contra o `Dicionario_dados_IPTU.xlsx` e registrados em `packages/ingestao/src/iptu/colunas.ts` (resolve PV3).
 - [ ] Prédios de teste existem com os valores esperados: Rua Joaquim Antunes, 577 (Pinheiros), com unidades de apartamento de área construída ≈ 132 m² e vagas com cadastro próprio (`vagas_cadastro_proprio = true`); Rua Caiubi, 324 (Perdizes), com unidades de área ≈ 169 m² e `vagas_cadastro_proprio = false`.
 - [ ] Rodar duas vezes o mesmo arquivo não duplica nenhuma linha.
@@ -602,9 +602,9 @@ Fluxo: localizar o arquivo da emissão geral → baixar (ou ler do Storage, se e
 - [ ] Se o download falhar, a execução fica `falhou` com mensagem, e a rotina aceita o arquivo pelo caminho do Storage.
 
 ### 8.3 Ingestão do ITBI
-**Objetivo:** guias de 2021 até o mês mais recente nos 14 bairros.
+**Objetivo:** guias de 2021 até o mês mais recente nos 16 bairros.
 
-Fluxo: abrir a página de dados do ITBI da Fazenda → listar os links .xlsx → para cada ano (2021+), baixar → calcular o hash → pular se for igual ao da última execução concluída daquele ano → ler em stream as 12 abas mensais (ignorar LEGENDA, EXPLICAÇÕES e tabelas auxiliares) → atribuir bairro (regra 11.2) → descartar guias fora dos 14 bairros → gravar (regra 11.1) → ligar a `unidades`/`predios` pelo SQL → marcar unidade sem cadastro próprio (regra 11.14).
+Fluxo: abrir a página de dados do ITBI da Fazenda → listar os links .xlsx → para cada ano (2021+), baixar → calcular o hash → pular se for igual ao da última execução concluída daquele ano → ler em stream as 12 abas mensais (ignorar LEGENDA, EXPLICAÇÕES e tabelas auxiliares) → atribuir bairro (regra 11.2) → descartar guias fora dos 16 bairros → gravar (regra 11.1) → ligar a `unidades`/`predios` pelo SQL → marcar unidade sem cadastro próprio (regra 11.14).
 - [ ] Planilha de 2025: 13.289 ± 2% guias nos 10 bairros originais (antes do 8.14), 11.355 ± 2% de compra e venda (valores medidos na análise de 20/11/2026).
 - [ ] Guias da Joaquim Antunes, 577 em 2025: 6 (3 apartamentos e 3 vagas), com os valores da tabela de teste T1 (seção 22).
 - [ ] Planilha de mesmo hash não gera nova execução de gravação (a execução registra "sem mudança" e conclui com 0 linhas gravadas).
@@ -642,7 +642,7 @@ Fluxo:
 7. Casar com prédio e unidade (regra 11.20).
 
 Critérios de aceite:
-- [ ] Teste de extração com o laudo público do apto 52 da Rua Canário, 906 (Indianópolis, fora dos 14 bairros, usado só como fixture de extração): área privativa = 184,32 m² e vagas = 2.
+- [ ] Teste de extração com o laudo público do apto 52 da Rua Canário, 906 (Indianópolis, fora dos 16 bairros, usado só como fixture de extração): área privativa = 184,32 m² e vagas = 2.
 - [ ] Nenhum nome, CPF, CNPJ, estado civil ou endereço de pessoa chega ao insert: um teste confere as chaves do objeto, e outro, com PDF de exemplo, verifica que a resposta da API passa pelo filtro de campos.
 - [ ] Nenhum PDF é gravado em disco nem no Storage (teste do módulo: o buffer não é persistido).
 - [ ] Edital cuja matrícula bate com a `matricula` de uma guia do ITBI da mesma unidade casa com `casado_unidade`.
@@ -682,6 +682,11 @@ Critérios de aceite:
 - [ ] `vendas_predio` da Joaquim Antunes, 577 devolve as 3 vendas de 2025 com `valor_total`, `m2_privativo` e `selo_area`.
 - [ ] Toda resposta com m² traz o selo e a área usada (princípio 1).
 - [ ] Teste de cliente com `node scripts/test-client.mjs` contra o deploy de preview passa.
+
+### 8.19 República e Santa Cecília
+- [ ] República (com Vila Buarque e o "CENTRO" dos CEPs da República) e Santa Cecília (com Campos Elíseos) cadastrados (tabela 11.2), na fonte única `config/bairros.ts`, testada contra o seed; os CEPs da Sé ficam fora.
+- [ ] IPTU 2026 e ITBI 2021+ (com `forcar`) recarregados na nuvem; calibração concluída; prédios e vendas dos dois bairros registrados no plano, com o antes e o depois de Higienópolis e Cerqueira César.
+- [ ] Site, `sobre`, MCP e textos falam em 16 bairros; a grade de bairros do site tem 8 colunas no desktop.
 
 ### 8.18 Categorias de conta do MCP
 - [ ] Toda conta nova nasce Básico; o limite (11.22) é o da categoria: Básico 60/24 h, Pro 600/24 h, ambos 30/min; Admin sem limite, com o uso registrado.
@@ -735,7 +740,7 @@ Critérios de aceite:
 - Download falha: execução `falhou`, e o painel mostra o erro na tela de execuções. Nada é apagado.
 - Guia com SQL inexistente no IPTU (unidade nova): grava com `unidade_id` nulo; quando o IPTU do ano seguinte trouxer o SQL, a calibração liga a guia à unidade. A ligação é incremental (8.17): olha só as unidades com `criado_em` desde o início da última calibração concluída menos `LIGACAO_MARGEM_HORAS` (24 h), pelo índice `m2_unidades_criado_em_idx`; sem calibração concluída, varre tudo. A ingestão do ITBI já liga na gravação a guia cujo SQL existe.
 - Prédio sem anúncio nenhum: fica `estimada` pelo fator de referência, com faixa de erro.
-- Pergunta ao MCP sobre endereço fora dos 14 bairros: resposta de "fora da cobertura" (seção 15), não erro.
+- Pergunta ao MCP sobre endereço fora dos 16 bairros: resposta de "fora da cobertura" (seção 15), não erro.
 
 ---
 
@@ -756,7 +761,7 @@ As telas **[Admin]** ficam em `/painel` (épico 8.11; antes ficavam na raiz). A 
 | [Cliente MCP] Entrar | "Entrar com Google" e mensagens de erro (8.10) | — | entrar | — | `clientes` (servidor) |
 | [Cliente MCP] Autorizar conexão | nome do cliente, o que pode e não pode, host de volta, conta | — | permitir; cancelar; usar outra conta | `oauth_clientes` | `oauth_codigos` (servidor) |
 | [Público] Privacidade e Termos | texto legal (8.10) | — | — | — | — |
-| [Público] Site (`/`) | o que é, o problema, como funciona, atualização mensal com a venda mais recente, selos, perguntas de exemplo, os 14 bairros com vendas em 24 meses, "Teste aqui" (8.13, regra 11.23), resumo de como conectar, perguntas frequentes; rodapé "Um produto DabLab" (8.11) | — | copiar pergunta; ir para Conectar | `cobertura_atual()`, `vendas_consolidadas` (data mais recente), `execucoes_ingestao` (última conferência do ITBI), pelo servidor | — |
+| [Público] Site (`/`) | o que é, o problema, como funciona, atualização mensal com a venda mais recente, selos, perguntas de exemplo, os 16 bairros com vendas em 24 meses, "Teste aqui" (8.13, regra 11.23), resumo de como conectar, perguntas frequentes; rodapé "Um produto DabLab" (8.11) | — | copiar pergunta; ir para Conectar | `cobertura_atual()`, `vendas_consolidadas` (data mais recente), `execucoes_ingestao` (última conferência do ITBI), pelo servidor | — |
 | [Público] Conectar (`/conectar`) | endereço do MCP com botão de copiar e passo a passo do Claude, do ChatGPT e do Grok em abas (8.10/8.11) | assistente | copiar endereço | — | — |
 
 ---
@@ -783,7 +788,7 @@ As telas **[Admin]** ficam em `/painel` (épico 8.11; antes ficavam na raiz). A 
 | 11.16 | Venda fora da curva | Com ≥ 3 vendas do prédio nos 36 meses: fora se `m2_privativo` < 0,6 × ou > 1,6 × a mediana do prédio. Com menos: usar a mediana do bairro no mesmo selo. Vendas com `valor_declarado` < 0,5 × o valor venal de referência também são marcadas. Ficam fora das medianas devolvidas pelo MCP, mas aparecem na lista de vendas com a marca | ingestão |
 | 11.17 | Medianas do MCP | m² mediano de prédio ou bairro = mediana de `m2_privativo` das vendas de compra e venda não fora da curva, com selo ≥ `estimada`, na janela pedida (padrão 24 meses). Sempre devolver junto: n de vendas, distribuição por selo e se há vagas inclusas na área | MCP |
 | 11.19 | Alvos da coleta de leilões | (a) Prédios com guia do ITBI de natureza "4.Arrematação" ou "17.Resolução da alienação fiduciária" nos últimos 36 meses; (b) os 100 prédios de maior `prioridade_coleta` (regra 11.13) sem nenhuma planta `confirmada`. Cada prédio é buscado no máximo uma vez a cada 180 dias (`ultima_coleta_leilao_em`) | ingestão |
-| 11.20 | Casamento edital → prédio → unidade | Prédio: mesmo critério de endereço da regra 11.8. Unidade, por ordem de força: (1) `matricula` igual à de uma guia do ITBI de uma unidade do prédio → `casado_unidade`; (2) complemento normalizado igual ao de uma unidade do prédio ("APTO 52" = "AP 52" = "APARTAMENTO 52") → `casado_unidade`; (3) senão → `casado_predio`, sem efeito na área (vai para a lista de evidências sem vínculo). Edital de prédio fora dos 14 bairros é descartado | ingestão |
+| 11.20 | Casamento edital → prédio → unidade | Prédio: mesmo critério de endereço da regra 11.8. Unidade, por ordem de força: (1) `matricula` igual à de uma guia do ITBI de uma unidade do prédio → `casado_unidade`; (2) complemento normalizado igual ao de uma unidade do prédio ("APTO 52" = "AP 52" = "APARTAMENTO 52") → `casado_unidade`; (3) senão → `casado_predio`, sem efeito na área (vai para a lista de evidências sem vínculo). Edital de prédio fora dos 16 bairros é descartado | ingestão |
 | 11.21 | Limite de contas novas | No máximo 50 contas de cliente criadas nas últimas 24 h. Acima disso, o login mostra a mensagem da seção 15. Quem já tem conta entra sempre; conta bloqueada não entra | OAuth (8.10) |
 | 11.23 | Teste do site | O "Teste aqui" mostra o prédio e as 3 vendas mais recentes (36 meses), com data, valor e vaga. Uma busca por IP a cada 30 dias: repetir o mesmo prédio não conta e endereço não encontrado não gasta. Turnstile (Cloudflare) contra robôs. O IP nunca é guardado, só o HMAC dele (`m2_testes_site`), apagado depois da janela | site (8.13) |
 | 11.22 | Limite de uso do MCP | Por conta de cliente, somando todos os tokens OAuth dela (inclusive os revogados), conforme a categoria (8.18, decisão do usuário em 30/11/2026): **Básico** até 30 chamadas no minuto corrente e 60 nas últimas 24 h, cerca de 20 perguntas ao assistente; **Pro** até 30 no minuto e 600 em 24 h; **Admin** sem limite (o uso continua registrado). Histórico do Básico (8.17, decisão do usuário em 30/11/2026; antes, 30 e 1.000 por token; o limite por minuto foi de 10 para 30 no mesmo dia, para o teste do revisor do diretório de conectores não cair no limite numa rajada). Só conta a chamada de ferramenta (`tools/call`): mensagens de protocolo (`initialize`, `notifications/*`, `tools/list`, `ping`) só conferem o token, para que conectar um assistente não gaste o limite (correção de 30/11/2026). A chamada recusada não conta e recebe 429 com o tempo de espera. Chaves do painel não têm limite | MCP (8.10) |
@@ -807,6 +812,8 @@ As telas **[Admin]** ficam em `/painel` (épico 8.11; antes ficavam na raiz). A 
 | Vila Nova Conceição (8.14) | 04505, 04507 a 04513, 04535, 04537, 04543, 04545 | `^(VILA\|VL\.?) NOVA CONCEICAO$` |
 | Brooklin (8.14) | 04555 a 04571, 04575, 04576, 04578, 04580 a 04583, 04601, 04602, 04610, 04620 a 04623, 04634, 04702 a 04705, 04707, 04710 | `^BROOKLIN( PAULISTA\| NOVO\| VELHO\| PAULISTA NOVO\| PTA\.?( NOVO)?)?$` |
 | Campo Belo (8.14) | 04601 a 04603, 04605 a 04620, 04624, 04625 | `^CAMPO BELO$` |
+| República (8.19; inclui Vila Buarque e, só nestes CEPs, o "CENTRO" do IPTU) | 01035, 01037, 01038, 01041 a 01048, 01219 a 01226 | `^(REPUBLICA\|(VILA\|VL\.?) BUARQUE\|CENTRO)$` |
+| Santa Cecília (8.19; inclui Campos Elíseos) | 01150, 01201 a 01206, 01211, 01214 a 01219, 01221 a 01233, 01238 | `^((SANTA\|STA\.?) CECILIA\|CAMPOS EL[IY]S[EI]OS)$` |
 
 ---
 
@@ -846,7 +853,7 @@ Autenticação: token OAuth (6.5), com os limites da regra 11.22, ou chave de AP
 
 | Ferramenta | Entrada (zod) | Saída |
 |---|---|---|
-| `sobre` (acréscimo de 23/11/2026) | `{}` | o que é o serviço, os 14 bairros, as fontes, o método, os 5 selos explicados, a cobertura atual por bairro, as ferramentas, os limites e os avisos; o servidor também manda um resumo no campo `instructions` do initialize |
+| `sobre` (acréscimo de 23/11/2026) | `{}` | o que é o serviço, os 16 bairros, as fontes, o método, os 5 selos explicados, a cobertura atual por bairro, as ferramentas, os limites e os avisos; o servidor também manda um resumo no campo `instructions` do initialize |
 | `buscar_predio` | `{ endereco: string (3–200) }` | até 5 `{ predio_id, endereco, bairro, ano_construcao, total_unidades, similaridade }`; vazio + mensagem "fora da cobertura" se nada casar |
 | `ficha_predio` | `{ predio_id: uuid }` | prédio + plantas `{ area_iptu, area_privativa, fator, selo, fonte_area, faixa_erro_pct, vagas_inclusas, quartos, qtd_unidades, especial }` + `vagas_cadastro_proprio` |
 | `vendas_predio` | `{ predio_id: uuid, meses?: int 1–120 = 36 }` | lista `{ data, unidade, valor_total, valor_apartamento, valor_vagas, area_privativa, selo_area, m2_privativo, m2_iptu, vagas_inclusas_area, fora_da_curva }` + mediana (regra 11.17) |
@@ -923,7 +930,7 @@ Português claro, sem jargão. Mensagens fixas:
 | Situação | Texto |
 |---|---|
 | MCP sem chave/chave inválida | "Chave de API inválida ou revogada." |
-| MCP fora da cobertura | "Este endereço não está na base do Fechou por Quanto, que hoje cobre Perdizes, Pompeia, Pinheiros, Vila Madalena, Alto de Pinheiros, Alto da Lapa, Higienópolis, Jardins, Cerqueira César, Itaim Bibi, Moema, Vila Nova Conceição, Brooklin e Campo Belo." (a lista sai de `packages/ingestao/src/config/bairros.ts`) |
+| MCP fora da cobertura | "Este endereço não está na base do Fechou por Quanto, que hoje cobre Perdizes, Pompeia, Pinheiros, Vila Madalena, Alto de Pinheiros, Alto da Lapa, Higienópolis, Jardins, Cerqueira César, Itaim Bibi, Moema, Vila Nova Conceição, Brooklin, Campo Belo, República e Santa Cecília." (a lista sai de `packages/ingestao/src/config/bairros.ts`) |
 | MCP prédio sem vendas no período | "Nenhuma venda registrada neste prédio no período. A ferramenta comparaveis mostra vendas parecidas no bairro." (antes "Use a ferramenta comparaveis…"; o diretório de conectores do Claude reprova textos que dão ordens ao modelo, 30/11/2026) |
 | Painel sem perfil | "Acesso não autorizado. Fale com o administrador do Fechou por Quanto." |
 | Lista vazia de revisão | "Nada para revisar agora." |
@@ -1074,10 +1081,10 @@ Regra: toda mudança de schema, regra ou tela atualiza este documento no mesmo c
 | Métrica | Alvo | Prazo |
 |---|---|---|
 | Cobertura (vendas dos últimos 24 meses com área `calibrada` ou `confirmada`) em Pinheiros, Itaim Bibi e Jardins | ≥ 70% | 3 meses após o épico 8.6 |
-| Cobertura nos 14 bairros, somados | ≥ 55% | 3 meses após o épico 8.6 |
+| Cobertura nos 16 bairros, somados | ≥ 55% | 3 meses após o épico 8.6 |
 | Erro da área calibrada por anúncios contra o gabarito dos editais de leilão (plantas que têm os dois) | mediana ≤ 3% | a cada calibração |
-| Plantas com selo `confirmada` vindo de edital | ≥ 150 nos 14 bairros | 6 meses após o épico 8.5.1 |
-| Respostas do MCP que devolvem m² com selo `estimada` ou melhor | ≥ 90% das consultas sobre prédios dos 14 bairros | 3 meses após o épico 8.9 |
+| Plantas com selo `confirmada` vindo de edital | ≥ 150 nos 16 bairros | 6 meses após o épico 8.5.1 |
+| Respostas do MCP que devolvem m² com selo `estimada` ou melhor | ≥ 90% das consultas sobre prédios dos 16 bairros | 3 meses após o épico 8.9 |
 
 **Eventos de produto (épico 8.12; decisão do usuário em 23/11/2026).** Vão para o Visão de Produto, o produto de analytics da DabLab (`POST {VISAO_INGEST_URL}` com `x-api-key: VISAO_API_KEY`), depois da resposta e sem nunca atrasá-la. Sem essas variáveis, nada é enviado.
 
@@ -1184,7 +1191,7 @@ O agente de código deve **perguntar em vez de assumir** quando cruzar com estes
 - [ ] Advisors do Supabase rodados após a última DDL, sem alerta crítico.
 - [ ] Guardrails do Anexo B instalados e cada hook testado uma vez.
 - [ ] Os 5 workflows rodando no GitHub Actions, com uma execução concluída de cada.
-- [ ] Indicador de cobertura calculado para os 14 bairros.
+- [ ] Indicador de cobertura calculado para os 16 bairros.
 - [ ] MCP conectado a um Claude e respondendo às 5 ferramentas.
 - [ ] `plans/` com o plano aprovado de cada épico, consistente com o código.
 - [ ] `DOCUMENTACAO-TECNICA.md` gerado e conferido; `CLAUDE.md` e `README.md` em dia; `schema.sql` atualizado.
@@ -1218,11 +1225,13 @@ O agente de código deve **perguntar em vez de assumir** quando cruzar com estes
 
 **28.7 Desconto de vagas.** Depende de P2.
 
-**28.8 Plano pago do Firecrawl (backlog; decisão adiada pelo usuário em 26/11/2026).** Hoje, no plano gratuito, a coleta usa 1.000 créditos/mês divididos com o otcb e o Prelo, com teto de 50 créditos por execução semanal em anúncios e em leilões (`FIRECRAWL_MAX_CREDITOS_EXECUCAO`). Com 14 bairros, mais prédios disputam o mesmo teto, e a área privativa (e com ela as medianas de m², 11.10 e 11.17) demora mais para aparecer. O plano Hobby (R$ 106/mês, 5.000 créditos; busca a 2 créditos, página a 1; 1.000 créditos extras por R$ 28) permitiria subir o teto para ~200 por execução e calibrar cerca de quatro vezes mais rápido. Só a variável muda; nenhum código. Gatilho para decidir: quando as medianas por bairro forem prioridade de produto. **Atualização do épico 8.15 (27/11/2026):** a coleta de anúncios passou a ler só o markdown (1 crédito por página) e a extrair os campos com o Claude. O custo caiu de ~23 para ~6 créditos por prédio. No plano gratuito, os 50 créditos semanais passam de ~2 para ~8 prédios por rodada. Com o Hobby e ~4.000 créditos/mês para a coleta (1.000 ficam para outros usos), seriam ~600 a 650 prédios por mês, o que já encosta no teto de 150 prédios por rodada semanal (8.5): os prédios com 50% das vendas (942) em ~1,5 mês, os com 80% (2.696) em ~4,5 meses e todos os 5.763 com venda em ~9 a 10 meses. Para isso, além de `FIRECRAWL_MAX_CREDITOS_EXECUCAO` (~1.000 por rodada semanal), é preciso subir `CLAUDE_MAX_DOCUMENTOS_EXECUCAO` para ~700 (150 prédios × até 5 páginas; o padrão de 150 páginas dá ~35 prédios por rodada). Essa variável hoje vale também para os PDFs de leilão, que usam o Sonnet e custam mais; separar o teto por rotina é uma decisão a tomar junto. **Decisão (27/11/2026):** o usuário assinou o Hobby e pediu os tetos separados. Os anúncios ganharam `ANUNCIO_MAX_CREDITOS_EXECUCAO` = 800 e `ANUNCIO_MAX_PAGINAS_EXECUCAO` = 700. São 3.200 créditos num mês de 4 segundas e 4.000 num de 5. Os leilões continuam em `FIRECRAWL_MAX_CREDITOS_EXECUCAO` = 50 e `CLAUDE_MAX_DOCUMENTOS_EXECUCAO` = 150. Com ~7 créditos por prédio, são ~115 prédios por rodada e ~500 por mês: os prédios com 50% das vendas em ~2 meses e os com 80% em ~5,5 meses. **Partida da calibração (épico 8.16, 29/11/2026):** a 1ª rodada com o Hobby (103 prédios, 409 páginas) rendeu 33 plantas indicativas e 1 calibrada. Os prédios de 4+ plantas, escolhidos pelas vendas, não rendem nada sem fator de referência, e a partida da 11.13 passa a coletar primeiro os de 1 ou 2 plantas até nascerem os fatores (8 calibradas por grupo). Depois disso, com as plantas Estimada, a ordem volta a ser a das vendas.
+**28.8 Plano pago do Firecrawl (backlog; decisão adiada pelo usuário em 26/11/2026).** Hoje, no plano gratuito, a coleta usa 1.000 créditos/mês divididos com o otcb e o Prelo, com teto de 50 créditos por execução semanal em anúncios e em leilões (`FIRECRAWL_MAX_CREDITOS_EXECUCAO`). Com 16 bairros, mais prédios disputam o mesmo teto, e a área privativa (e com ela as medianas de m², 11.10 e 11.17) demora mais para aparecer. O plano Hobby (R$ 106/mês, 5.000 créditos; busca a 2 créditos, página a 1; 1.000 créditos extras por R$ 28) permitiria subir o teto para ~200 por execução e calibrar cerca de quatro vezes mais rápido. Só a variável muda; nenhum código. Gatilho para decidir: quando as medianas por bairro forem prioridade de produto. **Atualização do épico 8.15 (27/11/2026):** a coleta de anúncios passou a ler só o markdown (1 crédito por página) e a extrair os campos com o Claude. O custo caiu de ~23 para ~6 créditos por prédio. No plano gratuito, os 50 créditos semanais passam de ~2 para ~8 prédios por rodada. Com o Hobby e ~4.000 créditos/mês para a coleta (1.000 ficam para outros usos), seriam ~600 a 650 prédios por mês, o que já encosta no teto de 150 prédios por rodada semanal (8.5): os prédios com 50% das vendas (942) em ~1,5 mês, os com 80% (2.696) em ~4,5 meses e todos os 5.763 com venda em ~9 a 10 meses. Para isso, além de `FIRECRAWL_MAX_CREDITOS_EXECUCAO` (~1.000 por rodada semanal), é preciso subir `CLAUDE_MAX_DOCUMENTOS_EXECUCAO` para ~700 (150 prédios × até 5 páginas; o padrão de 150 páginas dá ~35 prédios por rodada). Essa variável hoje vale também para os PDFs de leilão, que usam o Sonnet e custam mais; separar o teto por rotina é uma decisão a tomar junto. **Decisão (27/11/2026):** o usuário assinou o Hobby e pediu os tetos separados. Os anúncios ganharam `ANUNCIO_MAX_CREDITOS_EXECUCAO` = 800 e `ANUNCIO_MAX_PAGINAS_EXECUCAO` = 700. São 3.200 créditos num mês de 4 segundas e 4.000 num de 5. Os leilões continuam em `FIRECRAWL_MAX_CREDITOS_EXECUCAO` = 50 e `CLAUDE_MAX_DOCUMENTOS_EXECUCAO` = 150. Com ~7 créditos por prédio, são ~115 prédios por rodada e ~500 por mês: os prédios com 50% das vendas em ~2 meses e os com 80% em ~5,5 meses. **Partida da calibração (épico 8.16, 29/11/2026):** a 1ª rodada com o Hobby (103 prédios, 409 páginas) rendeu 33 plantas indicativas e 1 calibrada. Os prédios de 4+ plantas, escolhidos pelas vendas, não rendem nada sem fator de referência, e a partida da 11.13 passa a coletar primeiro os de 1 ou 2 plantas até nascerem os fatores (8 calibradas por grupo). Depois disso, com as plantas Estimada, a ordem volta a ser a das vendas.
 
 **Épico 8.17 (30/11/2026): ligação incremental e limite do MCP por conta.** A rodada de 29/11 (129 prédios pelo endereço, 19 buscas pelo nome, 799 créditos) levou as plantas a 61 calibradas, 116 indicativas e 22.933 estimadas, com 5 grupos de fator de referência. A calibração automática, porém, falhava toda vez no 1º passo: a ligação tardia cruzava as ~92 mil guias sem unidade com as ~403 mil unidades e passava dos 8 s. Ela passou a ser incremental (9.2). No mesmo épico, o limite do MCP (11.22) passou a ser por conta, com 60 chamadas por dia e 10 por minuto, para que ninguém multiplique o limite reconectando assistentes nem automatize cópias da base.
 
 **Épico 8.18 (30/11/2026): categorias de conta do MCP.** A pedido do usuário, as contas de cliente MCP ganharam categoria: Básico (padrão, 60 chamadas por dia), Pro (600 por dia, concedido pelo admin no painel, sem pagamento por enquanto) e Admin (sem limite, só a conta do responsável de produto). O limite por minuto é 30 nas duas categorias com teto. O Pro não é anunciado no site.
+
+**Épico 8.19 (30/11/2026): República e Santa Cecília.** A pedido do usuário, a cobertura passou a 16 bairros. Por decisão dele, Vila Buarque entra como República e Campos Elíseos como Santa Cecília. Como o IPTU chama quase todo o centro de "CENTRO", essa grafia conta como República só nos CEPs em que os nomes República/Vila Buarque superam os da Sé, da Luz e de Santa Efigênia; o resto fica fora.
 
 ---
 

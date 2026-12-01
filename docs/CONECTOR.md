@@ -1,6 +1,6 @@
 # Fechou por Quanto: conector MCP
 
-O Fechou por Quanto mostra por quanto os apartamentos foram realmente vendidos em 14 bairros de São Paulo, prédio a prédio, a partir do ITBI da Prefeitura. O m² é calculado sobre a área privativa, e cada valor vem com um selo que diz de onde veio essa área.
+O Fechou por Quanto mostra por quanto os apartamentos foram realmente vendidos em 16 bairros de São Paulo, prédio a prédio, a partir do ITBI da Prefeitura. O m² é calculado sobre a área privativa, e cada valor vem com um selo que diz de onde veio essa área.
 
 ## Endereço
 
