@@ -471,6 +471,10 @@ describe("regra 11.13 com a partida do 8.16", () => {
     expect(collectionPriority(10, ["sem_dado"], { qtdPlantas: 1, emPartida: false })).toBe(40); // com fator, volta à 11.13
     expect(collectionPriority(10, ["calibrada"], { qtdPlantas: 1, emPartida: true })).toBe(0);
   });
+  it("11.13 (01/12/2026): a rodada leva até 250 prédios", () => {
+    const candidatos = Array.from({ length: 300 }, (_, i) => ({ id: `p${String(i).padStart(3, "0")}`, prioridade: 300 - i, ultimaColetaEm: null }));
+    expect(pickBuildings(candidatos, new Date())).toHaveLength(250);
+  });
   it("na partida, o prédio pequeno passa à frente de um grande com mais vendas", () => {
     const pequeno = collectionPriority(3, ["sem_dado"], { qtdPlantas: 1, emPartida: true });
     const grande = collectionPriority(20, ["sem_dado"], { qtdPlantas: 6, emPartida: true });
