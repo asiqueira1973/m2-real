@@ -5,6 +5,7 @@
  */
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { mensagemErroTrocaSenha } from "@/lib/senha";
 import { createSessionClient } from "@/lib/supabase/servidor";
 
 /** Tamanho mínimo da senha nova. Escolha técnica (o spec não fixa), acima do mínimo do Supabase (6). */
@@ -49,7 +50,8 @@ export async function redefinirSenha(_: EstadoForm, form: FormData): Promise<Est
   if (senha !== confirmacao) return { erro: "As senhas não conferem." };
   const supabase = await createSessionClient();
   const { error } = await supabase.auth.updateUser({ password: senha });
-  if (error) return { erro: "Não foi possível trocar a senha. Peça um link novo." };
+  // O motivo vem no code do Supabase (ex.: same_password); sem ele, a pessoa achava que o link estava quebrado.
+  if (error) return { erro: mensagemErroTrocaSenha(error) };
   redirect("/painel");
 }
 
