@@ -37,9 +37,11 @@ function banco(tabelas: Record<string, unknown[]>, situacao: string) {
   const consulta = (t: string) => {
     const q: Record<string, unknown> = {};
     const fim = { data: tabelas[t] ?? [], error: null };
-    for (const m of ["select", "eq", "gte", "lte", "not", "order", "limit", "in"]) q[m] = () => q;
+    let naoNulo: string | null = null;
+    for (const m of ["select", "eq", "gte", "lte", "order", "limit", "in"]) q[m] = () => q;
+    q.not = (col: string) => { naoNulo = col; return q; }; // .not(col, "is", null), como no banco
     q.range = async () => fim;
-    q.maybeSingle = async () => ({ data: (tabelas[t] ?? [])[0] ?? null, error: null });
+    q.maybeSingle = async () => ({ data: (tabelas[t] ?? []).find((l) => !naoNulo || (l as Record<string, unknown>)[naoNulo] != null) ?? null, error: null });
     q.single = async () => ({ data: (tabelas[t] ?? [])[0] ?? null, error: null });
     q.then = (ok: (v: unknown) => void) => ok(fim);
     return q;
@@ -86,5 +88,21 @@ describe("11.24: vendas_predio e ficha_predio põem o prédio na fila", () => {
     const r = await runTool(db, "ficha_predio", { predio_id: "p" }, { tokenId: "t1" });
     expect(rpc).not.toHaveBeenCalledWith("m2_enfileira_calibracao", expect.anything());
     expect(r).not.toHaveProperty("calibracao");
+  });
+
+  it("comparaveis põe na fila o prédio de referência", async () => {
+    resetHealthCache();
+    const { db, rpc } = banco({ m2_execucoes_ingestao: execucoes, m2_predios: [predio], m2_plantas: [planta("estimada")], m2_vendas_consolidadas: [] }, "na_fila");
+    const r = await runTool(db, "comparaveis", { predio_id: "p", meses: 24, limite: 10 }, { tokenId: "t1" });
+    expect(rpc).toHaveBeenCalledWith("m2_enfileira_calibracao", expect.objectContaining({ p_predio: "p" }));
+    expect(r.calibracao).toEqual({ situacao: "na_fila", mensagem: MENSAGENS_MCP.calibracaoNaFila });
+  });
+  it("comparaveis com prédio sem área privativa em nenhuma planta (só sem_dado) também põe na fila", async () => {
+    resetHealthCache();
+    const { db, rpc } = banco({ m2_execucoes_ingestao: execucoes, m2_predios: [predio], m2_plantas: [{ ...planta("sem_dado"), area_privativa: null }] }, "na_fila");
+    const r = await runTool(db, "comparaveis", { predio_id: "p", meses: 24, limite: 10 }, { tokenId: "t1" });
+    expect(r.mensagem).toBe(MENSAGENS_MCP.semAreaPrivativa);
+    expect(rpc).toHaveBeenCalledWith("m2_enfileira_calibracao", expect.objectContaining({ p_predio: "p" }));
+    expect(r.calibracao).toEqual({ situacao: "na_fila", mensagem: MENSAGENS_MCP.calibracaoNaFila });
   });
 });

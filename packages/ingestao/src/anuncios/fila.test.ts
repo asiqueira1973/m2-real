@@ -14,7 +14,7 @@ describe("11.24: orçamento de créditos da fila", () => {
 
 /** Banco falso: devolve as linhas por tabela e registra os updates (tabela, valores, ids). */
 function banco(tabelas: { execucoes?: unknown[]; fila?: unknown[]; predios?: unknown[] }) {
-  const updates: { tabela: string; valores: Record<string, unknown>; ids: string[] }[] = [];
+  const updates: { tabela: string; valores: Record<string, unknown>; ids: string[]; filtroStatus?: string; antesDe?: string }[] = [];
   const dados: Record<string, unknown[]> = {
     m2_execucoes_ingestao: tabelas.execucoes ?? [],
     m2_fila_calibracao: tabelas.fila ?? [],
@@ -25,11 +25,12 @@ function banco(tabelas: { execucoes?: unknown[]; fila?: unknown[]; predios?: unk
     for (const m of ["select", "eq", "gte", "order", "limit", "in"]) consulta[m] = () => consulta;
     consulta.then = (ok: (v: unknown) => void) => ok({ data: dados[tabela] ?? [], error: null });
     consulta.update = (valores: Record<string, unknown>) => {
-      const u = { tabela, valores, ids: [] as string[] };
+      const u: (typeof updates)[number] = { tabela, valores, ids: [] as string[] };
       updates.push(u);
       const filtro: Record<string, unknown> = {};
       filtro.in = (_col: string, ids: string[]) => { u.ids = ids; return filtro; };
-      filtro.eq = (_col: string, id: string) => { u.ids = [id]; return filtro; };
+      filtro.eq = (col: string, v: string) => { if (col === "status") u.filtroStatus = v; else u.ids = [v]; return filtro; };
+      filtro.lt = (_col: string, v: string) => { u.antesDe = v; return filtro; };
       filtro.then = (ok: (v: unknown) => void) => ok({ error: null });
       return filtro;
     };
@@ -74,6 +75,14 @@ describe("11.24: rotina coleta-fila", () => {
     expect(fila[0]).toMatchObject({ valores: { status: "coletando" }, ids: ["p1", "p2"] });
     expect(fila).toContainEqual(expect.objectContaining({ valores: expect.objectContaining({ status: "coletado", execucao_id: "exec-1" }), ids: ["p1"] }));
     expect(fila).toContainEqual(expect.objectContaining({ valores: { status: "na_fila" }, ids: ["p2"] }));
+  });
+
+  it("prédio preso em 'coletando' por execução que morreu (timeout, runner cancelado) volta para a fila no início", async () => {
+    const { db, updates } = banco({ execucoes: [], fila: [] });
+    await runQueueCollection(db, { ...base, coletar: vi.fn() as never });
+    const volta = updates.find((u) => u.tabela === "m2_fila_calibracao" && u.filtroStatus === "coletando");
+    expect(volta).toMatchObject({ valores: { status: "na_fila" } });
+    expect(Date.parse(volta!.antesDe!)).toBeLessThan(AGORA.getTime());
   });
 
   it("se a coleta falhar, os prédios voltam para a fila e o erro sobe", async () => {

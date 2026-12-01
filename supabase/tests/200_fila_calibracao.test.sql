@@ -2,7 +2,7 @@
 -- m2_enfileira_calibracao(prédio, token, máximo por conta em 24 h, dias de recoleta) põe o prédio na
 -- fila uma vez só; não enfileira prédio coletado há pouco; respeita o limite por conta; sem token, não entra.
 begin;
-select plan(12);
+select plan(14);
 
 insert into public.m2_predios (id, chave_predio, setor, quadra, numero_condominio, bairro_id, logradouro, numero, cep, exercicio_iptu, ultima_coleta_em) values
   ('00000000-0000-0000-0000-0000000020a1', '999-920-01-1', '999', '920', '01-1', (select id from public.m2_bairros where slug = 'pinheiros'), 'RUA FILA', 1, '05415011', 2099, null),
@@ -41,7 +41,14 @@ update public.m2_fila_calibracao set status = 'coletado', coletado_em = now() - 
 select is(public.m2_enfileira_calibracao('00000000-0000-0000-0000-0000000020a1', '00000000-0000-0000-0000-0000000020d1', 5, 90), 'na_fila',
   '11.24: coletado há mais de 90 dias volta para a fila');
 
+-- Leitura só do admin (6.4): usuário logado que não é admin não vê a fila (RLS); anon nem chega à tabela (grants).
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000020f9","role":"authenticated"}', true);
+select is((select count(*)::int from public.m2_fila_calibracao), 0, '8.20: quem não é admin não lê a fila');
+reset role;
+
 set local role anon;
+select throws_ok($$select count(*) from public.m2_fila_calibracao$$, '42501', null, '8.20: anon não lê a fila');
 select throws_ok($$select public.m2_enfileira_calibracao('00000000-0000-0000-0000-0000000020a1', null, 2, 90)$$,
   '42501', null, '8.20: só o service role chama a função');
 
