@@ -20,3 +20,10 @@ As páginas de condomínio do QuintoAndar trazem só a faixa de área ("de 60 a 
 
 ## Como medir
 Comparar a próxima rodada com as de 30/11: plantas casadas com área exata por crédito, e plantas que mudam de Estimada para Indicativa ou Calibrada. Se Loft e Lopes não absorverem os créditos (poucos resultados por busca), rever `COLETA_RESULTADOS_POR_PREDIO` ou o teto de prédios.
+
+## Attria entra (01/12/2026, PR separado)
+Teste com 4 prédios conhecidos (Caiubi 324, João Ramalho 586, Joaquim Antunes 577, Iguatemi 150), buscando fora de Lopes, Loft e QuintoAndar:
+- **Attria** (imobiliária): página de condomínio (`/condominio/…`) com endereço e número, e páginas de imóvel (`/imovel/…`) com área útil exata. Apareceu em 2 dos 4. Entra em `ANUNCIO_DOMINIOS`; as listagens dela (`/condominios/`, `/venda/`, `/aluguel/`) saem antes do scrape (`ANUNCIO_PATHS_LISTAGEM`, agora comparado com host + caminho).
+- **DreamCasa**: a busca só devolve listagens (rua inteira, paginação), com vários prédios por página; a extração lê uma página como um imóvel só. Fica de fora.
+- **Coelho da Fonseca**: não mostra o endereço, só o nome do condomínio. Fica de fora.
+- **Chaves na Mão**: a fonte mais rica (endereço com número e área útil em cada anúncio, nos 4 prédios), mas é portal de classificados, a mesma categoria que o spec descartou (seção 0, ZAP/VivaReal/OLX). Decisão do usuário pendente.
