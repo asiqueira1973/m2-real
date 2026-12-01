@@ -46,7 +46,7 @@ Perdizes, Pompeia, Pinheiros, Vila Madalena, Alto de Pinheiros, Alto da Lapa, Hi
 
 ## Limites de uso
 
-Por conta, somando todos os assistentes conectados: até 30 consultas por minuto e 60 por dia (janela móvel de 24 h) na conta padrão. Só a chamada de ferramenta conta; conectar o assistente não gasta o limite. Acima disso, a resposta é 429 com o tempo de espera.
+Por conta, somando todos os assistentes conectados: até 30 consultas por minuto e 60 por dia (janela móvel de 24 h). Só a chamada de ferramenta conta; conectar o assistente não gasta o limite. Acima disso, a resposta é 429 com o tempo de espera.
 
 ## Dados
 
