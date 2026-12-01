@@ -27,3 +27,15 @@ Teste com 4 prédios conhecidos (Caiubi 324, João Ramalho 586, Joaquim Antunes 
 - **DreamCasa**: a busca só devolve listagens (rua inteira, paginação), com vários prédios por página; a extração lê uma página como um imóvel só. Fica de fora.
 - **Coelho da Fonseca**: não mostra o endereço, só o nome do condomínio. Fica de fora.
 - **Chaves na Mão**: a fonte mais rica (endereço com número e área útil em cada anúncio, nos 4 prédios), mas é portal de classificados, a mesma categoria que o spec descartou (seção 0, ZAP/VivaReal/OLX). Decisão do usuário pendente.
+
+## Medição da 1ª rodada (01/12/2026, 18:50 UTC) e teto de 250 prédios
+| Site | Páginas | Casadas a uma planta, com área exata |
+|---|---|---|
+| attria.com.br | 43 | 12 (28%) |
+| loft.com.br | 154 | 19 (12%) |
+| lopes.com.br | 98 | 10 (10%) |
+| **Total** | **295** | **41 (14%)** (30/11: 81 de 854, 9,5%, em duas rodadas) |
+
+O aproveitamento por página subiu, mas o volume por rodada ficou igual (~40): a rodada leu menos páginas e ficou abaixo do teto de créditos. O limite passou a ser o número de prédios, e `COLETA_MAX_PREDIOS` subiu de 150 para 250 (decisão do usuário). Plantas: 90 calibradas e 188 indicativas depois da rodada (eram 76 e 168 na manhã de 01/12).
+
+**Chaves na Mão (01/12/2026):** fica de fora por decisão do usuário. Os termos de uso proíbem coletar dados de forma automatizada; o MCP oficial deles (`/api/mcp/`) devolve só bairro, sem rua e número.

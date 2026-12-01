@@ -16,7 +16,8 @@ jobs:
   anuncios:
     runs-on: ubuntu-latest
     # Plano Hobby (27/11/2026): ~115 prédios por rodada a ~35 s cada (~70 min) + calibração. 60 min cortava a rodada.
-    timeout-minutes: 150
+    # 01/12/2026: até 250 prédios por rodada (11.13); a de 01/12 levou 55 min. Folga para ~250 × 35 s + calibração.
+    timeout-minutes: 210
     env:
       NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

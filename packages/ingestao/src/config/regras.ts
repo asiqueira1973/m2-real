@@ -150,8 +150,11 @@ export const FORA_CURVA_VENAL_FRACAO = 0.5;
 // Épico 8.5 — coleta de anúncios (regras 11.8, 11.13; seções 12 e 17; assunção A4).
 // ---------------------------------------------------------------------------
 
-/** Regra 11.13: coletar no máximo os 150 prédios de maior prioridade por rodada. */
-export const COLETA_MAX_PREDIOS = 150;
+/**
+ * Regra 11.13: coletar no máximo os 250 prédios de maior prioridade por rodada. Era 150; subiu em 01/12/2026 (decisão do
+ * usuário): sem o QuintoAndar, a rodada de 01/12 leu 295 páginas e ficou bem abaixo do teto de créditos.
+ */
+export const COLETA_MAX_PREDIOS = 250;
 
 /** Regra 11.13: prédio coletado não é recoletado antes de 90 dias. */
 export const COLETA_RECOLETA_DIAS = 90;

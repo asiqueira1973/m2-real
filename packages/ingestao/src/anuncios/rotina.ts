@@ -1,6 +1,6 @@
 /**
  * Rotina coleta-anuncios (seção 4.4; épico 8.5).
- * Fluxo: prioridade (11.13) → até 150 prédios → busca restrita à allowlist → até 5 páginas por
+ * Fluxo: prioridade (11.13) → até COLETA_MAX_PREDIOS prédios → busca restrita à allowlist → até 5 páginas por
  * prédio lidas só em markdown (1 crédito; épico 8.15) → campos da 13.3 extraídos pelo Claude →
  * allowlist de campos → casamento (11.8) → gravação → ultima_coleta_em. Para de ler páginas no
  * teto ANUNCIO_MAX_PAGINAS_EXECUCAO (seção 17). Para no teto de créditos e conclui (seção 17); prédio com erro de API é pulado
