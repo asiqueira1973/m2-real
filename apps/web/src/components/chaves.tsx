@@ -8,6 +8,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NOME_CHAVE_MAX, NOME_CHAVE_MIN } from "@/lib/chaves-regras";
+import { CATEGORIAS_PAINEL, type Categoria, ROTULO_CATEGORIA } from "@/lib/categoria";
 
 export function CriarChave() {
   const router = useRouter();
@@ -78,6 +79,33 @@ export function BloquearConta({ id, bloqueada }: { id: string; bloqueada: boolea
             if (r.status === 204) { setErro(null); router.refresh(); } else setErro((await r.json().catch(() => null))?.erro ?? `Erro ${r.status}`);
           });
         }}>{pendente ? "…" : bloqueada ? "Desbloquear" : "Bloquear"}</button>
+      {erro && <span role="alert" className="text-xs text-destructive">{erro}</span>}
+    </span>
+  );
+}
+
+/**
+ * Categoria da conta (seção 5; regra 11.22; épico 8.18). Recebe: id e categoria atual. Básico/Pro viram
+ * um seletor que chama POST /api/clientes/[id]/categoria; Admin só aparece (não muda pelo painel).
+ */
+export function CategoriaConta({ id, categoria }: { id: string; categoria: Categoria }) {
+  const router = useRouter();
+  const [pendente, iniciar] = useTransition();
+  const [erro, setErro] = useState<string | null>(null);
+  if (categoria === "admin") return <span className="font-medium">{ROTULO_CATEGORIA.admin}</span>;
+  return (
+    <span className="inline-flex flex-col">
+      <select aria-label="Categoria da conta" value={categoria} disabled={pendente}
+        className="rounded-md border bg-background px-2 py-1 text-xs disabled:opacity-50"
+        onChange={(e) => {
+          const nova = e.target.value;
+          iniciar(async () => {
+            const r = await fetch(`/api/clientes/${id}/categoria`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ categoria: nova }) });
+            if (r.status === 204) { setErro(null); router.refresh(); } else setErro((await r.json().catch(() => null))?.erro ?? `Erro ${r.status}`);
+          });
+        }}>
+        {CATEGORIAS_PAINEL.map((c) => <option key={c} value={c}>{ROTULO_CATEGORIA[c]}</option>)}
+      </select>
       {erro && <span role="alert" className="text-xs text-destructive">{erro}</span>}
     </span>
   );

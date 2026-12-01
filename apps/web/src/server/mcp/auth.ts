@@ -1,12 +1,13 @@
 /**
  * Autenticação do MCP (seção 6.3): Authorization: Bearer <credencial>. Duas credenciais (8.10):
- *  - token OAuth `fpq_mcp_…` (m2_tokens_mcp), com o limite de chamadas da regra 11.22;
+ *  - token OAuth `fpq_mcp_…` (m2_tokens_mcp), com o limite de chamadas da regra 11.22, que depende
+ *    da categoria da conta (8.18: Básico, Pro; Admin sem limite);
  *  - chave do painel (m2_chaves_api ativa), sem limite (é do admin).
  * Só o hash SHA-256 é guardado. O 401 aponta os metadados do recurso (RFC 9728), que é o que faz
  * o cliente MCP abrir o fluxo OAuth sozinho. SÓ SERVIDOR.
  */
 import type { M2Client } from "@m2-real/db";
-import { MCP_CHAMADAS_POR_DIA, MCP_CHAMADAS_POR_MINUTO } from "@m2-real/ingestao/regras";
+import { MCP_CHAMADAS_POR_DIA, MCP_CHAMADAS_POR_MINUTO, MCP_PRO_CHAMADAS_POR_DIA, MCP_PRO_CHAMADAS_POR_MINUTO } from "@m2-real/ingestao/regras";
 import { hashKey } from "@/lib/chaves";
 import { limiteAtingido } from "@/server/oauth/mensagens";
 import { corsHeaders, MCP_TOKEN_PREFIX, resourceMetadataUrl } from "@/server/oauth/server";
@@ -65,7 +66,8 @@ async function checkToken(db: M2Client, valor: string): Promise<string | null> {
 }
 
 /**
- * Confere a credencial. Token OAuth com `contar` (tools/call): confere, aplica o limite (11.22),
+ * Confere a credencial. Token OAuth com `contar` (tools/call): confere, aplica o limite (11.22) da
+ * categoria da conta (8.18),
  * conta a chamada e grava ultimo_uso_em numa ida ao banco (m2_usa_token_mcp). Sem `contar`
  * (protocolo): só confere o token (checkToken). Chave: verifyKey.
  * Recebe: cliente service role, a credencial e se a chamada conta. Devolve: a credencial válida ou nulo.
@@ -79,7 +81,12 @@ export async function verifyCredential(db: M2Client, valor: string, contar = tru
     const id = await checkToken(db, valor);
     return id ? { tipo: "token", id, permitido: true, esperaS: 0 } : null;
   }
-  const { data, error } = await db.rpc("m2_usa_token_mcp", { p_hash: hashKey(valor), p_por_minuto: MCP_CHAMADAS_POR_MINUTO, p_por_dia: MCP_CHAMADAS_POR_DIA });
+  // 8.18: o banco escolhe o teto pela categoria da conta; os números ficam em regras.ts.
+  const { data, error } = await db.rpc("m2_usa_token_mcp", {
+    p_hash: hashKey(valor),
+    p_por_minuto_basico: MCP_CHAMADAS_POR_MINUTO, p_por_dia_basico: MCP_CHAMADAS_POR_DIA,
+    p_por_minuto_pro: MCP_PRO_CHAMADAS_POR_MINUTO, p_por_dia_pro: MCP_PRO_CHAMADAS_POR_DIA,
+  });
   if (error) throw new Error(`Falha ao conferir o token: ${error.message}`);
   const linha = data?.[0];
   return linha ? { tipo: "token", id: linha.token_id, permitido: linha.permitido, esperaS: linha.espera_s } : null;

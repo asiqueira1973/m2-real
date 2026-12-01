@@ -379,13 +379,19 @@ export const MCP_SAUDE_CACHE_MS = 5 * 60 * 1000;
 export const CLIENTES_NOVOS_POR_DIA = 50;
 
 /**
- * Regra 11.22: chamadas ao MCP por conta (somando os tokens dela) no minuto corrente. Era 10 (8.17); passou a 30 em
+ * Regra 11.22: chamadas ao MCP por conta Básico (somando os tokens dela) no minuto corrente. Era 10 (8.17); passou a 30 em
  * 30/11/2026 (decisão do usuário) para que o teste do revisor do diretório de conectores não caia no limite numa rajada.
  */
 export const MCP_CHAMADAS_POR_MINUTO = 30;
 
-/** Regra 11.22: chamadas ao MCP por conta (somando os tokens dela) nas últimas 24 h; ~20 perguntas (8.17, decisão de 30/11/2026). */
+/** Regra 11.22: chamadas ao MCP por conta Básico (somando os tokens dela) nas últimas 24 h; ~20 perguntas (8.17, decisão de 30/11/2026). */
 export const MCP_CHAMADAS_POR_DIA = 60;
+
+/** Regra 11.22 e épico 8.18: chamadas ao MCP por conta Pro nas últimas 24 h (decisão do usuário, 30/11/2026). O Básico usa MCP_CHAMADAS_POR_DIA; o Admin não tem limite. */
+export const MCP_PRO_CHAMADAS_POR_DIA = 600;
+
+/** Regra 11.22 e épico 8.18: chamadas ao MCP por conta Pro no minuto corrente; igual ao Básico (decisão de 30/11/2026). */
+export const MCP_PRO_CHAMADAS_POR_MINUTO = 30;
 
 /** 6.5, passo 4: validade do código de autorização, em segundos (10 min). */
 export const OAUTH_CODIGO_SEGUNDOS = 600;

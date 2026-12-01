@@ -23,6 +23,16 @@ COMMENT ON SCHEMA "public" IS 'standard public schema';
 
 
 
+CREATE TYPE "public"."m2_categoria_cliente" AS ENUM (
+    'basico',
+    'pro',
+    'admin'
+);
+
+
+ALTER TYPE "public"."m2_categoria_cliente" OWNER TO "postgres";
+
+
 CREATE TYPE "public"."m2_finalidade_anuncio" AS ENUM (
     'venda',
     'aluguel'
@@ -487,7 +497,7 @@ $$;
 ALTER FUNCTION "public"."m2_casar_edital"("edital_id" "uuid", "predio_id" "uuid", "unidade_id" "uuid") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."m2_clientes_mcp"("limite" integer, "deslocamento" integer) RETURNS TABLE("id" "uuid", "email" "text", "criado_em" timestamp with time zone, "bloqueado_em" timestamp with time zone, "ultimo_uso_em" timestamp with time zone, "chamadas_24h" integer, "tokens_ativos" integer, "total" integer)
+CREATE OR REPLACE FUNCTION "public"."m2_clientes_mcp"("limite" integer, "deslocamento" integer) RETURNS TABLE("id" "uuid", "email" "text", "criado_em" timestamp with time zone, "bloqueado_em" timestamp with time zone, "ultimo_uso_em" timestamp with time zone, "chamadas_24h" integer, "tokens_ativos" integer, "total" integer, "categoria" "public"."m2_categoria_cliente")
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO ''
     AS $$
@@ -503,7 +513,8 @@ CREATE OR REPLACE FUNCTION "public"."m2_clientes_mcp"("limite" integer, "desloca
          coalesce((select sum(u.chamadas)::integer from public.m2_uso_mcp u join public.m2_tokens_mcp t on t.id = u.token_id
                     where t.cliente_id = p.id and u.janela > now() - interval '24 hours'), 0),
          (select count(*)::integer from public.m2_tokens_mcp t where t.cliente_id = p.id and t.revogado_em is null),
-         p.total
+         p.total,
+         p.categoria
     from pagina p
    order by p.criado_em desc, p.id;
 $$;
@@ -629,6 +640,28 @@ $_$;
 
 
 ALTER FUNCTION "public"."m2_cria_codigo_oauth"("p_codigo_hash" "text", "p_oauth_cliente_id" "uuid", "p_cliente_id" "uuid", "p_redirect_uri" "text", "p_code_challenge" "text", "p_validade_s" integer) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."m2_define_categoria_cliente"("p_cliente_id" "uuid", "p_categoria" "public"."m2_categoria_cliente") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  if not (select public.m2_eh_admin()) then
+    raise exception 'acesso_negado';
+  end if;
+  if p_categoria not in ('basico', 'pro') then
+    raise exception 'categoria_invalida';
+  end if;
+  if exists (select 1 from public.m2_clientes where id = p_cliente_id and categoria = 'admin') then
+    raise exception 'conta_admin';
+  end if;
+  update public.m2_clientes set categoria = p_categoria where id = p_cliente_id;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."m2_define_categoria_cliente"("p_cliente_id" "uuid", "p_categoria" "public"."m2_categoria_cliente") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."m2_eh_admin"() RETURNS boolean
@@ -1168,40 +1201,48 @@ $$;
 ALTER FUNCTION "public"."m2_unidades_por_sql"("sqls" "text"[]) OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."m2_usa_token_mcp"("p_hash" "text", "p_por_minuto" integer, "p_por_dia" integer) RETURNS TABLE("token_id" "uuid", "permitido" boolean, "espera_s" integer)
+CREATE OR REPLACE FUNCTION "public"."m2_usa_token_mcp"("p_hash" "text", "p_por_minuto_basico" integer, "p_por_dia_basico" integer, "p_por_minuto_pro" integer, "p_por_dia_pro" integer) RETURNS TABLE("token_id" "uuid", "permitido" boolean, "espera_s" integer)
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
     AS $$
 declare
   v_token uuid;
   v_cliente uuid;
+  v_categoria public.m2_categoria_cliente;
+  v_por_minuto integer;
+  v_por_dia integer;
   v_minuto timestamptz := date_trunc('minute', now());
   v_no_minuto integer;
   v_no_dia integer;
   v_mais_antiga timestamptz;
 begin
-  select t.id, t.cliente_id into v_token, v_cliente
+  select t.id, t.cliente_id, c.categoria into v_token, v_cliente, v_categoria
     from public.m2_tokens_mcp t join public.m2_clientes c on c.id = t.cliente_id
    where t.hash_token = p_hash and t.revogado_em is null and c.bloqueado_em is null;
   if v_token is null then
     return;
   end if;
   perform pg_advisory_xact_lock(hashtext(v_cliente::text));
-  -- 11.22: o uso é da conta: soma todos os tokens dela (m2_tokens_mcp_cliente_idx).
-  select coalesce(sum(u.chamadas) filter (where u.janela = v_minuto), 0),
-         coalesce(sum(u.chamadas), 0),
-         min(u.janela)
-    into v_no_minuto, v_no_dia, v_mais_antiga
-    from public.m2_uso_mcp u join public.m2_tokens_mcp t on t.id = u.token_id
-   where t.cliente_id = v_cliente and u.janela > now() - interval '24 hours';
-  if v_no_dia >= p_por_dia then
-    -- Libera quando a janela mais antiga das últimas 24 h sair da conta.
-    return query select v_token, false, greatest(1, ceil(extract(epoch from (v_mais_antiga + interval '24 hours' + interval '1 minute' - now())))::integer);
-    return;
-  end if;
-  if v_no_minuto >= p_por_minuto then
-    return query select v_token, false, greatest(1, ceil(extract(epoch from (v_minuto + interval '1 minute' - now())))::integer);
-    return;
+  -- 8.18: Admin não passa pelo limite; Básico e Pro usam o teto da categoria.
+  if v_categoria <> 'admin' then
+    v_por_minuto := case v_categoria when 'pro' then p_por_minuto_pro else p_por_minuto_basico end;
+    v_por_dia    := case v_categoria when 'pro' then p_por_dia_pro    else p_por_dia_basico    end;
+    -- 11.22: o uso é da conta: soma todos os tokens dela (m2_tokens_mcp_cliente_idx).
+    select coalesce(sum(u.chamadas) filter (where u.janela = v_minuto), 0),
+           coalesce(sum(u.chamadas), 0),
+           min(u.janela)
+      into v_no_minuto, v_no_dia, v_mais_antiga
+      from public.m2_uso_mcp u join public.m2_tokens_mcp t on t.id = u.token_id
+     where t.cliente_id = v_cliente and u.janela > now() - interval '24 hours';
+    if v_no_dia >= v_por_dia then
+      -- Libera quando a janela mais antiga das últimas 24 h sair da conta.
+      return query select v_token, false, greatest(1, ceil(extract(epoch from (v_mais_antiga + interval '24 hours' + interval '1 minute' - now())))::integer);
+      return;
+    end if;
+    if v_no_minuto >= v_por_minuto then
+      return query select v_token, false, greatest(1, ceil(extract(epoch from (v_minuto + interval '1 minute' - now())))::integer);
+      return;
+    end if;
   end if;
   insert into public.m2_uso_mcp as u (token_id, janela, chamadas) values (v_token, v_minuto, 1)
   on conflict on constraint m2_uso_mcp_pkey do update set chamadas = u.chamadas + 1;
@@ -1212,7 +1253,7 @@ end;
 $$;
 
 
-ALTER FUNCTION "public"."m2_usa_token_mcp"("p_hash" "text", "p_por_minuto" integer, "p_por_dia" integer) OWNER TO "postgres";
+ALTER FUNCTION "public"."m2_usa_token_mcp"("p_hash" "text", "p_por_minuto_basico" integer, "p_por_dia_basico" integer, "p_por_minuto_pro" integer, "p_por_dia_pro" integer) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."m2_vendas_remover_obsoletas"("manter" "uuid"[]) RETURNS integer
@@ -1302,7 +1343,8 @@ CREATE TABLE IF NOT EXISTS "public"."m2_clientes" (
     "email" "text" NOT NULL,
     "bloqueado_em" timestamp with time zone,
     "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "atualizado_em" timestamp with time zone DEFAULT "now"() NOT NULL
+    "atualizado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "categoria" "public"."m2_categoria_cliente" DEFAULT 'basico'::"public"."m2_categoria_cliente" NOT NULL
 );
 
 
@@ -2240,8 +2282,8 @@ GRANT ALL ON FUNCTION "public"."m2_casar_edital"("edital_id" "uuid", "predio_id"
 
 
 REVOKE ALL ON FUNCTION "public"."m2_clientes_mcp"("limite" integer, "deslocamento" integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."m2_clientes_mcp"("limite" integer, "deslocamento" integer) TO "service_role";
 GRANT ALL ON FUNCTION "public"."m2_clientes_mcp"("limite" integer, "deslocamento" integer) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."m2_clientes_mcp"("limite" integer, "deslocamento" integer) TO "service_role";
 
 
 
@@ -2265,6 +2307,12 @@ GRANT ALL ON FUNCTION "public"."m2_confirmar_area_planta"("planta_id" "uuid", "a
 
 REVOKE ALL ON FUNCTION "public"."m2_cria_codigo_oauth"("p_codigo_hash" "text", "p_oauth_cliente_id" "uuid", "p_cliente_id" "uuid", "p_redirect_uri" "text", "p_code_challenge" "text", "p_validade_s" integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."m2_cria_codigo_oauth"("p_codigo_hash" "text", "p_oauth_cliente_id" "uuid", "p_cliente_id" "uuid", "p_redirect_uri" "text", "p_code_challenge" "text", "p_validade_s" integer) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."m2_define_categoria_cliente"("p_cliente_id" "uuid", "p_categoria" "public"."m2_categoria_cliente") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_define_categoria_cliente"("p_cliente_id" "uuid", "p_categoria" "public"."m2_categoria_cliente") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."m2_define_categoria_cliente"("p_cliente_id" "uuid", "p_categoria" "public"."m2_categoria_cliente") TO "service_role";
 
 
 
@@ -2366,8 +2414,8 @@ GRANT ALL ON FUNCTION "public"."m2_unidades_por_sql"("sqls" "text"[]) TO "servic
 
 
 
-REVOKE ALL ON FUNCTION "public"."m2_usa_token_mcp"("p_hash" "text", "p_por_minuto" integer, "p_por_dia" integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."m2_usa_token_mcp"("p_hash" "text", "p_por_minuto" integer, "p_por_dia" integer) TO "service_role";
+REVOKE ALL ON FUNCTION "public"."m2_usa_token_mcp"("p_hash" "text", "p_por_minuto_basico" integer, "p_por_dia_basico" integer, "p_por_minuto_pro" integer, "p_por_dia_pro" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_usa_token_mcp"("p_hash" "text", "p_por_minuto_basico" integer, "p_por_dia_basico" integer, "p_por_minuto_pro" integer, "p_por_dia_pro" integer) TO "service_role";
 
 
 
