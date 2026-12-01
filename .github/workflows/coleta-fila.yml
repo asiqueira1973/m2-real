@@ -1,0 +1,37 @@
+# Rotina "coleta-fila" (seção 4.4; regra 11.24; épico 8.20): de hora em hora, e manual. Coleta os anúncios
+# só dos prédios consultados pelo MCP que entraram na fila de calibração, e roda a calibração em seguida
+# se gravou algum anúncio. Fila vazia ou teto do dia atingido: termina em segundos, sem abrir execução.
+# A resposta do MCP diz "cerca de 2 horas" (FILA_PRAZO_HORAS): o minuto 23 fica longe da hora cheia.
+name: coleta-fila
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+# Grupo próprio: no grupo da coleta manual, o agendamento de hora em hora substituiria (cancelaria) uma
+# rodada manual pendente. As duas podem coincidir; o upsert por url dos anúncios tolera isso.
+concurrency: { group: coleta-fila, cancel-in-progress: false }
+# Token do GitHub só com leitura do código (as rotinas não escrevem no repositório).
+permissions:
+  contents: read
+jobs:
+  fila:
+    runs-on: ubuntu-latest
+    # Até FILA_MAX_PREDIOS_EXECUCAO (30) prédios a ~35 s cada + calibração.
+    timeout-minutes: 45
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      FIRECRAWL_MAX_CREDITOS_EXECUCAO: ${{ vars.FIRECRAWL_MAX_CREDITOS_EXECUCAO }}
+      ANUNCIO_MAX_CREDITOS_EXECUCAO: ${{ vars.ANUNCIO_MAX_CREDITOS_EXECUCAO }}
+      ANUNCIO_MAX_PAGINAS_EXECUCAO: ${{ vars.ANUNCIO_MAX_PAGINAS_EXECUCAO }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - id: fila
+        run: npm run ingestao -- coleta-fila
+      - if: steps.fila.outputs.calibrar == 'true'
+        run: npm run ingestao -- calibracao

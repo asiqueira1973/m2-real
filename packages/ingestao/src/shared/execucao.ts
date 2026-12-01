@@ -20,11 +20,15 @@ export interface RoutineResult {
   arquivoUrl?: string | null;
   arquivoHash?: string | null;
   caminhoStorage?: string | null;
+  /** Épico 8.20: créditos do Firecrawl gastos (coletas); é daqui que sai o teto diário da fila (11.24). */
+  creditosFirecrawl?: number | null;
 }
 
 /** Dados que a rotina pode gravar na execução enquanto roda (ex.: referência e hash). */
 export interface RunningExecution {
   id: string;
+  /** Épico 8.20: créditos do Firecrawl gastos até agora; gravados também se a rotina falhar (teto do dia da fila, 11.24). */
+  creditosFirecrawl?: () => number;
 }
 
 /** Operações de banco usadas aqui; implementadas por supabaseExecutionStore e por fakes nos testes. */
@@ -32,7 +36,7 @@ export interface ExecutionStore {
   expireStale(olderThan: Date, mensagem: string): Promise<number>;
   start(rotina: Rotina, fonte: FonteDado, referencia: string | null): Promise<string>;
   finish(id: string, result: RoutineResult): Promise<void>;
-  fail(id: string, mensagem: string): Promise<void>;
+  fail(id: string, mensagem: string, creditosFirecrawl?: number | null): Promise<void>;
 }
 
 export const MENSAGEM_TEMPO_ESGOTADO = "tempo esgotado";
@@ -57,13 +61,14 @@ export async function runRoutine(
   await store.expireStale(limite, MENSAGEM_TEMPO_ESGOTADO);
 
   const id = await store.start(rotina, fonte, referencia);
+  const exec: RunningExecution = { id };
   try {
-    const result = await fn({ id });
+    const result = await fn(exec);
     await store.finish(id, result);
     return { id, result };
   } catch (erro) {
     const mensagem = erro instanceof Error ? erro.message : String(erro);
-    await store.fail(id, mensagem.slice(0, 2000));
+    await store.fail(id, mensagem.slice(0, 2000), exec.creditosFirecrawl?.() ?? null);
     throw erro;
   }
 }
@@ -106,14 +111,18 @@ export function supabaseExecutionStore(db: M2Client): ExecutionStore {
           ...(r.arquivoUrl !== undefined && { arquivo_url: r.arquivoUrl }),
           ...(r.arquivoHash !== undefined && { arquivo_hash: r.arquivoHash }),
           ...(r.caminhoStorage !== undefined && { caminho_storage: r.caminhoStorage }),
+          ...(r.creditosFirecrawl !== undefined && { creditos_firecrawl: r.creditosFirecrawl }),
         })
         .eq("id", id);
       if (error) throw new Error(`Falha ao concluir execução: ${error.message}`);
     },
-    async fail(id, mensagem) {
+    async fail(id, mensagem, creditosFirecrawl) {
       const { error } = await db
         .from("m2_execucoes_ingestao")
-        .update({ status: "falhou", mensagem_erro: mensagem, concluida_em: new Date().toISOString() })
+        .update({
+          status: "falhou", mensagem_erro: mensagem, concluida_em: new Date().toISOString(),
+          ...(creditosFirecrawl != null && { creditos_firecrawl: creditosFirecrawl }),
+        })
         .eq("id", id);
       if (error) throw new Error(`Falha ao registrar erro da execução: ${error.message}`);
     },

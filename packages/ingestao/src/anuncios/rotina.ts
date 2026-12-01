@@ -1,6 +1,6 @@
 /**
  * Rotina coleta-anuncios (seção 4.4; épico 8.5).
- * Fluxo: prioridade (11.13) → até 150 prédios → busca restrita à allowlist → até 5 páginas por
+ * Fluxo: prioridade (11.13) → até COLETA_MAX_PREDIOS prédios (ou os prédios da fila de calibração, 11.24) → busca restrita à allowlist → até 5 páginas por
  * prédio lidas só em markdown (1 crédito; épico 8.15) → campos da 13.3 extraídos pelo Claude →
  * allowlist de campos → casamento (11.8) → gravação → ultima_coleta_em. Para de ler páginas no
  * teto ANUNCIO_MAX_PAGINAS_EXECUCAO (seção 17). Para no teto de créditos e conclui (seção 17); prédio com erro de API é pulado
@@ -36,6 +36,10 @@ export interface ColetaOptions {
   maxDocumentos?: number;
   /** chave_predio de um prédio específico (testes e evidência do critério). */
   predio?: string;
+  /** Épico 8.20 (regra 11.24): ids dos prédios da fila de calibração; substitui a escolha pela prioridade. */
+  predioIds?: readonly string[];
+  /** Épico 8.20: nome da rotina gravado na execução ("coleta-fila" quando vem da fila). */
+  rotina?: "coleta-anuncios" | "coleta-fila";
   firecrawl?: Firecrawl;
   claude?: LeitorClaude;
   agora?: () => Date;
@@ -111,12 +115,16 @@ export async function runAdsCollection(db: M2Client, opts: ColetaOptions) {
   let claude = opts.claude;
   const leitor = (): LeitorClaude => (claude ??= new Anthropic({ apiKey: opts.anthropicApiKey }));
 
-  return runRoutine(supabaseExecutionStore(db), "coleta-anuncios", "anuncio", null, async (exec) => {
+  return runRoutine(supabaseExecutionStore(db), opts.rotina ?? "coleta-anuncios", "anuncio", null, async (exec) => {
+    // 8.20: os créditos gastos ficam registrados mesmo se a rodada falhar (teto do dia da fila, 11.24).
+    exec.creditosFirecrawl = () => fc.creditosUsados();
     // 11.10: fatores de referência lidos uma vez por execução (prioridade de partida e casamento).
     let lidos: Promise<FatorReferencia[]> | null = null;
     const fatores = () => (lidos ??= loadReferenceFactors(db));
     // 8.16: buscas pelo nome do condomínio primeiro (2ª evidência de plantas indicativas), depois os endereços.
-    const alvos = opts.predio ? await buildingByKey(db, opts.predio) : await prioritizedBuildings(db, agora(), await fatores());
+    // 8.20: os prédios da fila (11.24) vêm prontos; sem eles, a escolha pela prioridade (11.13) vale para a rodada manual.
+    const alvos = opts.predioIds ? await buildingsByIds(db, opts.predioIds)
+      : opts.predio ? await buildingByKey(db, opts.predio) : await prioritizedBuildings(db, agora(), await fatores());
     // 8.16: páginas raspadas nos últimos COLETA_RECOLETA_DIAS não são raspadas de novo (nem nesta rodada).
     const conhecidas = await loadKnownUrls(db, agora());
     let paginas = 0;
@@ -189,7 +197,7 @@ export async function runAdsCollection(db: M2Client, opts: ColetaOptions) {
         `${gravados} gravadas, ${descartados} descartadas; ` +
         `créditos do Firecrawl: ${fc.creditosUsados()} de ${maxCreditos}${parouNoTeto ? " (parou no teto)" : ""}.`,
     );
-    return { linhasLidas: paginas, linhasGravadas: gravados, linhasDescartadas: descartados };
+    return { linhasLidas: paginas, linhasGravadas: gravados, linhasDescartadas: descartados, creditosFirecrawl: fc.creditosUsados() };
   });
 }
 
@@ -209,6 +217,28 @@ async function buildingByKey(db: M2Client, chave: string): Promise<PredioAlvo[]>
     id: data.id, logradouro: data.logradouro, numero: data.numero, numeros: buildingNumbers(data.numero, data.numeros_imovel),
     bairro: (data.bairro as unknown as { nome: string }).nome,
   }];
+}
+
+/**
+ * Épico 8.20 (regra 11.24): prédios da fila de calibração, na ordem dada. Em lotes de LOTE_IN_IDS
+ * (o filtro .in vai na URL do PostgREST). Recebe: cliente e ids. Devolve: os alvos da coleta.
+ */
+async function buildingsByIds(db: M2Client, ids: readonly string[]): Promise<PredioAlvo[]> {
+  const lidos = new Map<string, PredioAlvo>();
+  for (let i = 0; i < ids.length; i += LOTE_IN_IDS) {
+    const lote = ids.slice(i, i + LOTE_IN_IDS);
+    const data = await withRetry(
+      () => db.from("m2_predios").select("id, logradouro, numero, numeros_imovel, bairro:m2_bairros(nome)").in("id", lote),
+      "Falha ao ler os prédios da fila",
+    );
+    for (const p of data ?? []) {
+      lidos.set(p.id, {
+        id: p.id, logradouro: p.logradouro, numero: p.numero, numeros: buildingNumbers(p.numero, p.numeros_imovel),
+        bairro: (p.bairro as unknown as { nome: string }).nome,
+      });
+    }
+  }
+  return ids.map((id) => lidos.get(id)).filter((p): p is PredioAlvo => p !== undefined);
 }
 
 /**

@@ -24,7 +24,8 @@ describe("chaves de API (6.3; 13.1)", () => {
 
 describe("disparo do GitHub (13.1)", () => {
   it("cada rotina da 4.4 tem workflow; texto qualquer é recusado", () => {
-    expect(Object.keys(WORKFLOW_DA_ROTINA).sort()).toEqual(["calibracao", "coleta-anuncios", "coleta-leiloes", "ingestao-iptu", "ingestao-itbi"]);
+    expect(Object.keys(WORKFLOW_DA_ROTINA).sort()).toEqual(["calibracao", "coleta-anuncios", "coleta-fila", "coleta-leiloes", "ingestao-iptu", "ingestao-itbi"]);
+    expect(WORKFLOW_DA_ROTINA["coleta-fila"]).toBe("coleta-fila.yml"); // 8.20
     expect(parseRotina("calibracao")).toBe("calibracao");
     expect(parseRotina("vigia")).toBeNull();
     expect(parseRotina({})).toBeNull();

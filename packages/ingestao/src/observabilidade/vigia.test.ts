@@ -7,7 +7,11 @@ const ROTINAS = ["ingestao-itbi", "ingestao-iptu", "coleta-anuncios", "coleta-le
 
 /** Banco falso: execuções, cobertura e a resposta da busca da sonda. */
 function banco(execucoes: unknown[], sonda: { data: unknown; error: unknown }) {
-  const tabela = (dados: unknown[]) => ({ select: () => ({ order: () => ({ limit: async () => ({ data: dados, error: null }) }) }) });
+  // 8.20: a saúde lê as execuções por rotina (.eq("rotina", …)); a cobertura continua sem filtro.
+  const ordenar = (dados: unknown[]) => ({ order: () => ({ limit: async () => ({ data: dados, error: null }) }) });
+  const tabela = (dados: unknown[]) => ({
+    select: () => ({ ...ordenar(dados), eq: (_col: string, v: string) => ordenar(dados.filter((d) => (d as { rotina: string }).rotina === v)) }),
+  });
   return {
     from: (t: string) => tabela(t === "m2_execucoes_ingestao" ? execucoes : []),
     rpc: async () => sonda,

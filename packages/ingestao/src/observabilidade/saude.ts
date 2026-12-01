@@ -108,12 +108,15 @@ function avaliarRotina(rotina: Rotina, execs: readonly ExecucaoResumo[], agora: 
     return { ...base, estado: "falhou", motivo: `${rotina}: última execução falhou (${ultimaTerminada.mensagem_erro ?? "sem mensagem"})` };
   }
 
+  // 8.20: rotina sob demanda (limite nulo) não tem atraso, "nunca executada" nem volume a cobrar.
+  const limite = SAUDE_ATRASO_MAXIMO_DIAS[rotina];
+  if (limite === null) return { ...base, estado: "ok", motivo: null };
+
   if (!ultimaConcluida?.concluida_em) {
     return { ...base, estado: "nunca_executada", motivo: `${rotina}: nenhuma execução concluída` };
   }
 
   const dias = (agora.getTime() - Date.parse(ultimaConcluida.concluida_em)) / DIA_MS;
-  const limite = SAUDE_ATRASO_MAXIMO_DIAS[rotina];
   if (dias > limite) {
     return { ...base, estado: "atrasada", motivo: `${rotina}: sem carga concluída há ${Math.floor(dias)} dias (limite ${limite})` };
   }

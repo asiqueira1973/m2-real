@@ -103,4 +103,26 @@ describe("volume anômalo: compara só execuções da mesma referência", () => 
     ];
     expect(estado(execs, "ingestao-itbi").estado).toBe("volume_anomalo");
   });
+
+  describe("8.20: rotinas sob demanda", () => {
+    it("coleta de anúncios sem rodar há 30 dias → ok (virou manual)", () => {
+      const s = estado([...SAUDAVEL.filter((e) => e.rotina !== "coleta-anuncios"), ok("coleta-anuncios", 30)], "coleta-anuncios");
+      expect(s.estado).toBe("ok");
+    });
+    it("fila de calibração que nunca rodou → ok (fila vazia não abre execução)", () => {
+      expect(estado(SAUDAVEL, "coleta-fila").estado).toBe("ok");
+    });
+    it("fila que falhou → falhou (falha continua cobrada)", () => {
+      const falha: ExecucaoResumo = { ...ok("coleta-fila", 0.1), status: "falhou", concluida_em: null, mensagem_erro: "timeout" };
+      expect(estado([...SAUDAVEL, falha], "coleta-fila").estado).toBe("falhou");
+    });
+    it("fila com volume pequeno → ok (sem cobrança de volume)", () => {
+      const execs = [...SAUDAVEL, ok("coleta-fila", 4, 50), ok("coleta-fila", 3, 50), ok("coleta-fila", 2, 50), ok("coleta-fila", 0.1, 1)];
+      expect(estado(execs, "coleta-fila").estado).toBe("ok");
+    });
+    it("calibração sem rodar há 20 dias → ok (limite de 35: roda depois de cada ITBI)", () => {
+      const s = estado([...SAUDAVEL.filter((e) => e.rotina !== "calibracao"), ok("calibracao", 20)], "calibracao");
+      expect(s.estado).toBe("ok");
+    });
+  });
 });

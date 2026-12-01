@@ -19,4 +19,5 @@ export const ROTINAS_VISAO = [
   { rotina: "coleta-anuncios", rotulo: "Coleta de anúncios" },
   { rotina: "coleta-leiloes", rotulo: "Coleta de leilões" },
   { rotina: "calibracao", rotulo: "Calibração" },
+  { rotina: "coleta-fila", rotulo: "Fila de calibração" },
 ] as const;

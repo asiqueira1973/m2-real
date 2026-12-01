@@ -3,7 +3,7 @@ import { MENSAGEM_TEMPO_ESGOTADO, runRoutine, type ExecutionStore, type RoutineR
 
 /** Store em memória que imita m2_execucoes_ingestao. */
 function fakeStore() {
-  const rows: Record<string, { status: string; iniciada: Date; mensagem?: string; result?: RoutineResult }> = {};
+  const rows: Record<string, { status: string; iniciada: Date; mensagem?: string; result?: RoutineResult; creditos?: number | null }> = {};
   let n = 0;
   const store: ExecutionStore = {
     async expireStale(olderThan, mensagem) {
@@ -13,7 +13,7 @@ function fakeStore() {
     },
     async start() { const id = `e${++n}`; rows[id] = { status: "em_andamento", iniciada: AGORA }; return id; },
     async finish(id, result) { rows[id]!.status = "concluida"; rows[id]!.result = result; },
-    async fail(id, mensagem) { rows[id]!.status = "falhou"; rows[id]!.mensagem = mensagem; },
+    async fail(id, mensagem, creditos) { rows[id]!.status = "falhou"; rows[id]!.mensagem = mensagem; rows[id]!.creditos = creditos; },
   };
   return { store, rows };
 }
@@ -34,6 +34,14 @@ describe("runRoutine (seção 12; observabilidade O1)", () => {
       runRoutine(store, "ingestao-iptu", "iptu", "2026", async () => { throw new Error("coluna AREA CONSTRUIDA ausente"); }, () => AGORA),
     ).rejects.toThrow("coluna AREA CONSTRUIDA ausente");
     expect(rows.e1).toMatchObject({ status: "falhou", mensagem: "coluna AREA CONSTRUIDA ausente" });
+  });
+
+  it("8.20: rotina que falha registra os créditos do Firecrawl já gastos (teto do dia da fila, 11.24)", async () => {
+    const { store, rows } = fakeStore();
+    await expect(
+      runRoutine(store, "coleta-fila", "anuncio", null, async (exec) => { exec.creditosFirecrawl = () => 37; throw new Error("Firecrawl 500"); }, () => AGORA),
+    ).rejects.toThrow("Firecrawl 500");
+    expect(rows.e1).toMatchObject({ status: "falhou", creditos: 37 });
   });
 
   it("antes de começar, marca como falhou ('tempo esgotado') o que está em andamento há mais de 6 h", async () => {

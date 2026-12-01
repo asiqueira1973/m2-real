@@ -9,6 +9,7 @@ import { createMcpHandler } from "mcp-handler";
 import { after } from "next/server";
 import { toolCalls, track } from "@/server/eventos/visao";
 import { bearerFrom, isToolCall, tooManyRequests, touchKey, unauthorized, verifyCredential, type Credencial } from "./auth";
+import { contextoMcp, currentContext } from "./contexto";
 import { DESCRICOES, ESQUEMAS, runTool, TITULOS } from "./ferramentas";
 import { withSealLabels } from "./rotulos";
 import { INSTRUCOES_MCP } from "./sobre";
@@ -22,7 +23,7 @@ const mcp = createMcpHandler(
       // a base do Fechou por Quanto (nada é gravado nem buscado fora dela); o teste de tools/list falha se alguma faltar.
       const annotations = { title: TITULOS[nome], readOnlyHint: true, destructiveHint: false, openWorldHint: false };
       registrar(nome, { title: TITULOS[nome], description: DESCRICOES[nome], inputSchema: ESQUEMAS[nome], annotations }, async (entrada) => {
-        const resposta = withSealLabels(await runTool(createServiceClient(), nome, entrada)); // seção 15: rótulos dos selos
+        const resposta = withSealLabels(await runTool(createServiceClient(), nome, entrada, currentContext())); // seção 15: rótulos dos selos
         return { content: [{ type: "text" as const, text: JSON.stringify(resposta, null, 2) }] };
       });
     }
@@ -53,7 +54,8 @@ export async function mcpHandler(request: Request): Promise<Response> {
       return { quem, propriedades: { ferramenta, credencial: credencial.tipo === "token" ? "oauth" : "chave", cliente } };
     });
   }
-  return mcp(request);
+  // 11.24: o token de quem consultou chega às ferramentas (fila de calibração); a chave do painel não enfileira.
+  return contextoMcp.run({ tokenId: credencial.tipo === "token" ? credencial.id : null }, () => mcp(request));
 }
 
 /**

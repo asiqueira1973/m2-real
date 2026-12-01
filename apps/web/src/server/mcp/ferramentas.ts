@@ -7,7 +7,10 @@ import type { M2Client } from "@m2-real/db";
 import {
   MCP_BAIRRO_MESES_MAX, MCP_BAIRRO_MESES_PADRAO, MCP_COMPARAVEIS_FAIXA_AREA, MCP_COMPARAVEIS_LIMITE_MAX, MCP_COMPARAVEIS_LIMITE_PADRAO,
   MCP_COMPARAVEIS_MESES_PADRAO, MCP_ENDERECO_MAX, MCP_ENDERECO_MIN, MCP_SAUDE_CACHE_MS, MCP_VENDAS_MESES_MAX, MCP_VENDAS_MESES_PADRAO,
+  FILA_PRAZO_HORAS,
 } from "@m2-real/ingestao/regras";
+import { calibrationFor } from "./calibracao";
+import type { ContextoMcp } from "./contexto";
 import { listaPorExtenso, NOMES_BAIRROS, SLUGS_BAIRROS } from "@m2-real/ingestao/bairros";
 import { loadHealth } from "@m2-real/ingestao/saude";
 import { z } from "zod";
@@ -24,6 +27,9 @@ export const MENSAGENS_MCP = {
   semVendas: "Nenhuma venda registrada neste prédio no período. A ferramenta comparaveis mostra vendas parecidas no bairro.",
   predioNaoEncontrado: "Prédio não encontrado.",
   semAreaPrivativa: "O prédio ainda não tem área privativa em nenhuma planta. A ferramenta comparaveis aceita uma área privativa de referência (area_privativa).",
+  // Regra 11.24 (épico 8.20): calibração sob demanda.
+  calibracaoNaFila: `A área privativa deste prédio ainda é estimada. Ele entrou na fila de calibração; a metragem pode estar atualizada em cerca de ${FILA_PRAZO_HORAS} horas.`,
+  calibracaoEstimada: "A área privativa deste prédio ainda é estimada.",
 } as const;
 
 /** Os slugs da tabela 11.2 (enum de m2_bairro), da fonte única em @m2-real/ingestao/bairros. */
@@ -96,8 +102,11 @@ export function resetHealthCache() {
 
 type Entrada<K extends keyof typeof ESQUEMAS> = z.output<(typeof ESQUEMAS)[K]>;
 
-/** Executa uma ferramenta. Recebe: cliente, nome e entrada já validada. Devolve: o objeto da resposta. */
-export async function runTool<K extends keyof typeof ESQUEMAS>(db: M2Client, nome: K, e: Entrada<K>): Promise<Record<string, unknown>> {
+/**
+ * Executa uma ferramenta. Recebe: cliente, nome, entrada já validada e o contexto da requisição (token de
+ * quem consultou, para a fila de calibração da 11.24). Devolve: o objeto da resposta.
+ */
+export async function runTool<K extends keyof typeof ESQUEMAS>(db: M2Client, nome: K, e: Entrada<K>, ctx: ContextoMcp = { tokenId: null }): Promise<Record<string, unknown>> {
   const base = await envelope(db);
   switch (nome) {
     case "sobre":
@@ -108,13 +117,18 @@ export async function runTool<K extends keyof typeof ESQUEMAS>(db: M2Client, nom
       return predios.length ? { predios, ...base } : { predios, mensagem: MENSAGENS_MCP.foraDaCobertura, ...base };
     }
     case "ficha_predio": {
-      const ficha = await buildingFile(db, (e as Entrada<"ficha_predio">).predio_id);
-      return ficha ? { ...ficha, ...base } : { mensagem: MENSAGENS_MCP.predioNaoEncontrado, ...base };
+      const predioId = (e as Entrada<"ficha_predio">).predio_id;
+      const ficha = await buildingFile(db, predioId);
+      if (!ficha) return { mensagem: MENSAGENS_MCP.predioNaoEncontrado, ...base };
+      return { ...ficha, ...(await calibrationField(db, predioId, ctx)), ...base };
     }
     case "vendas_predio": {
       const x = e as Entrada<"vendas_predio">;
       const vendas = await buildingSales(db, x.predio_id, x.meses);
-      return { predio_id: x.predio_id, meses: x.meses, vendas, mediana: medianSummary(vendas), ...(vendas.length ? {} : { mensagem: MENSAGENS_MCP.semVendas }), ...base };
+      return {
+        predio_id: x.predio_id, meses: x.meses, vendas, mediana: medianSummary(vendas), ...(vendas.length ? {} : { mensagem: MENSAGENS_MCP.semVendas }),
+        ...(await calibrationField(db, x.predio_id, ctx)), ...base,
+      };
     }
     case "m2_bairro": {
       const x = e as Entrada<"m2_bairro">;
@@ -127,10 +141,11 @@ export async function runTool<K extends keyof typeof ESQUEMAS>(db: M2Client, nom
       const r = await comparableCandidates(db, x.predio_id, x.area_privativa ?? null, x.meses, MCP_COMPARAVEIS_FAIXA_AREA);
       if (!r) return { mensagem: MENSAGENS_MCP.predioNaoEncontrado, ...base };
       if (r.areaRef === null) {
-        return { predio_id: x.predio_id, vendas: [], mensagem: MENSAGENS_MCP.semAreaPrivativa, ...base };
+        return { predio_id: x.predio_id, vendas: [], mensagem: MENSAGENS_MCP.semAreaPrivativa, ...(await calibrationField(db, x.predio_id, ctx)), ...base };
       }
       const vendas = pickComparables(r.candidatas, r.areaRef, decade(r.predio.ano_construcao), r.predio.logradouro, x.predio_id, x.limite);
       return {
+        ...(await calibrationField(db, x.predio_id, ctx)),
         predio_id: x.predio_id, area_referencia: r.areaRef, origem_area_referencia: r.origemArea, meses: x.meses,
         vendas: vendas.map(({ predio_id, logradouro, numero, ano_construcao, ...v }) => ({ ...v, predio_id, endereco: `${logradouro}${numero ? `, ${numero}` : ""}`, ano_construcao })),
         mediana: medianSummary(vendas), ...base,
@@ -138,4 +153,19 @@ export async function runTool<K extends keyof typeof ESQUEMAS>(db: M2Client, nom
     }
   }
   throw new Error(`Ferramenta desconhecida: ${String(nome)}`);
+}
+
+/**
+ * Campo `calibracao` da resposta (regra 11.24): põe o prédio na fila, se precisar, e devolve o aviso.
+ * Recebe: cliente, prédio e contexto. Devolve: { calibracao } ou {} quando não há o que avisar ou a fila falhou.
+ */
+async function calibrationField(db: M2Client, predioId: string, ctx: ContextoMcp): Promise<Record<string, unknown>> {
+  try {
+    const aviso = await calibrationFor(db, predioId, ctx.tokenId);
+    return aviso ? { calibracao: aviso } : {};
+  } catch (erro) {
+    // A fila é um acréscimo: uma falha nela (ex.: banco sem a migration da 8.20) não derruba a resposta.
+    console.error(`Fila de calibração indisponível para o prédio ${predioId}: ${(erro as Error).message}`);
+    return {};
+  }
 }
