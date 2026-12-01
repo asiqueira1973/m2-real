@@ -93,14 +93,14 @@ isOneToOne: false
                   ]
                 },"m2_clientes": {
                   Row: {
-                    "atualizado_em": string,"bloqueado_em": string | null,"criado_em": string,"email": string,"google_sub": string,"id": string
+                    "atualizado_em": string,"bloqueado_em": string | null,"categoria": Database["public"]['Enums']["m2_categoria_cliente"],"criado_em": string,"email": string,"google_sub": string,"id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "atualizado_em"?: string,"bloqueado_em"?: string | null,"criado_em"?: string,"email": string,"google_sub": string,"id"?: string
+                    "atualizado_em"?: string,"bloqueado_em"?: string | null,"categoria"?: Database["public"]['Enums']["m2_categoria_cliente"],"criado_em"?: string,"email": string,"google_sub": string,"id"?: string
                   }
                   Update: {
-                    "atualizado_em"?: string,"bloqueado_em"?: string | null,"criado_em"?: string,"email"?: string,"google_sub"?: string,"id"?: string
+                    "atualizado_em"?: string,"bloqueado_em"?: string | null,"categoria"?: Database["public"]['Enums']["m2_categoria_cliente"],"criado_em"?: string,"email"?: string,"google_sub"?: string,"id"?: string
                   }
                   Relationships: [
                     
@@ -552,7 +552,7 @@ isOneToOne: false
       } },
 "m2_clientes_mcp":
 { Args: { "deslocamento": number,"limite": number }; Returns: {
-              "bloqueado_em": string,"chamadas_24h": number,"criado_em": string,"email": string,"id": string,"tokens_ativos": number,"total": number,"ultimo_uso_em": string
+              "bloqueado_em": string,"categoria": Database["public"]['Enums']["m2_categoria_cliente"],"chamadas_24h": number,"criado_em": string,"email": string,"id": string,"tokens_ativos": number,"total": number,"ultimo_uso_em": string
             }[]
                            },
 "m2_cobertura_atual":
@@ -587,6 +587,9 @@ isOneToOne: false
       } },
 "m2_cria_codigo_oauth":
 { Args: { "p_cliente_id": string,"p_code_challenge": string,"p_codigo_hash": string,"p_oauth_cliente_id": string,"p_redirect_uri": string,"p_validade_s": number }; Returns: undefined
+                           },
+"m2_define_categoria_cliente":
+{ Args: { "p_categoria": Database["public"]['Enums']["m2_categoria_cliente"],"p_cliente_id": string }; Returns: undefined
                            },
 "m2_eh_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -700,7 +703,7 @@ isOneToOne: false
             }[]
                            },
 "m2_usa_token_mcp":
-{ Args: { "p_hash": string,"p_por_dia": number,"p_por_minuto": number }; Returns: {
+{ Args: { "p_hash": string,"p_por_dia_basico": number,"p_por_dia_pro": number,"p_por_minuto_basico": number,"p_por_minuto_pro": number }; Returns: {
               "espera_s": number,"permitido": boolean,"token_id": string
             }[]
                            },
@@ -709,7 +712,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "m2_finalidade_anuncio": "venda"|"aluguel","m2_fonte_dado": "itbi"|"iptu"|"anuncio"|"pagina_condominio"|"edital_leilao"|"revisao_manual"|"fator_referencia"|"calibracao","m2_motivo_revisao": "fator_incoerente"|"anuncios_divergentes"|"anuncio_ambiguo"|"planta_especial"|"venda_fora_da_curva"|"edital_divergente","m2_origem_bairro": "campo"|"cep"|"quadra"|"iptu","m2_papel_usuario": "admin","m2_selo_area": "confirmada"|"calibrada"|"indicativa"|"estimada"|"sem_dado","m2_status_casamento": "casado_planta"|"casado_predio"|"ambiguo"|"sem_predio"|"descartado","m2_status_casamento_edital": "casado_unidade"|"casado_predio"|"sem_predio"|"descartado","m2_status_execucao": "em_andamento"|"concluida"|"falhou"|"substituida","m2_tipo_unidade": "apartamento"|"vaga"|"outro"
+            "m2_categoria_cliente": "basico"|"pro"|"admin","m2_finalidade_anuncio": "venda"|"aluguel","m2_fonte_dado": "itbi"|"iptu"|"anuncio"|"pagina_condominio"|"edital_leilao"|"revisao_manual"|"fator_referencia"|"calibracao","m2_motivo_revisao": "fator_incoerente"|"anuncios_divergentes"|"anuncio_ambiguo"|"planta_especial"|"venda_fora_da_curva"|"edital_divergente","m2_origem_bairro": "campo"|"cep"|"quadra"|"iptu","m2_papel_usuario": "admin","m2_selo_area": "confirmada"|"calibrada"|"indicativa"|"estimada"|"sem_dado","m2_status_casamento": "casado_planta"|"casado_predio"|"ambiguo"|"sem_predio"|"descartado","m2_status_casamento_edital": "casado_unidade"|"casado_predio"|"sem_predio"|"descartado","m2_status_execucao": "em_andamento"|"concluida"|"falhou"|"substituida","m2_tipo_unidade": "apartamento"|"vaga"|"outro"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -825,7 +828,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "m2_finalidade_anuncio": ["venda", "aluguel"],"m2_fonte_dado": ["itbi", "iptu", "anuncio", "pagina_condominio", "edital_leilao", "revisao_manual", "fator_referencia", "calibracao"],"m2_motivo_revisao": ["fator_incoerente", "anuncios_divergentes", "anuncio_ambiguo", "planta_especial", "venda_fora_da_curva", "edital_divergente"],"m2_origem_bairro": ["campo", "cep", "quadra", "iptu"],"m2_papel_usuario": ["admin"],"m2_selo_area": ["confirmada", "calibrada", "indicativa", "estimada", "sem_dado"],"m2_status_casamento": ["casado_planta", "casado_predio", "ambiguo", "sem_predio", "descartado"],"m2_status_casamento_edital": ["casado_unidade", "casado_predio", "sem_predio", "descartado"],"m2_status_execucao": ["em_andamento", "concluida", "falhou", "substituida"],"m2_tipo_unidade": ["apartamento", "vaga", "outro"]
+            "m2_categoria_cliente": ["basico", "pro", "admin"],"m2_finalidade_anuncio": ["venda", "aluguel"],"m2_fonte_dado": ["itbi", "iptu", "anuncio", "pagina_condominio", "edital_leilao", "revisao_manual", "fator_referencia", "calibracao"],"m2_motivo_revisao": ["fator_incoerente", "anuncios_divergentes", "anuncio_ambiguo", "planta_especial", "venda_fora_da_curva", "edital_divergente"],"m2_origem_bairro": ["campo", "cep", "quadra", "iptu"],"m2_papel_usuario": ["admin"],"m2_selo_area": ["confirmada", "calibrada", "indicativa", "estimada", "sem_dado"],"m2_status_casamento": ["casado_planta", "casado_predio", "ambiguo", "sem_predio", "descartado"],"m2_status_casamento_edital": ["casado_unidade", "casado_predio", "sem_predio", "descartado"],"m2_status_execucao": ["em_andamento", "concluida", "falhou", "substituida"],"m2_tipo_unidade": ["apartamento", "vaga", "outro"]
           }
         }
 } as const

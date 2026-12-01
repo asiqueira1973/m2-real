@@ -1,11 +1,12 @@
 /**
  * [Admin] Chaves de API (seção 10; 6.3; critério 5 do 8.8): criar (mostrada uma vez), lista pelo
  * prefixo (nome, prefixo, criada em, último uso, ativa) e revogar. Épico 8.10: "Contas conectadas"
- * (clientes MCP que entraram com Google pelo OAuth), com uso nas últimas 24 h e bloqueio.
+ * (clientes MCP que entraram com Google pelo OAuth), com uso nas últimas 24 h e bloqueio. Épico 8.18:
+ * categoria da conta (Básico/Pro no seletor; Admin só aparece, não se troca pelo painel).
  */
-import { CONTAS_CONECTADAS_POR_PAGINA } from "@m2-real/ingestao/regras";
+import { CONTAS_CONECTADAS_POR_PAGINA, MCP_CHAMADAS_POR_DIA, MCP_PRO_CHAMADAS_POR_DIA } from "@m2-real/ingestao/regras";
 import Link from "next/link";
-import { BloquearConta, CriarChave, RevogarChave } from "@/components/chaves";
+import { BloquearConta, CategoriaConta, CriarChave, RevogarChave } from "@/components/chaves";
 import { EstadoVazio } from "@/components/estado-vazio";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { loadClientAccounts, loadKeys } from "@/features/operacao/dados";
@@ -40,11 +41,11 @@ export default async function ChavesPage({ searchParams }: { searchParams: Promi
         </Table>
       )}
       <h2 className="pt-4 text-lg font-semibold">Contas conectadas</h2>
-      <p className="text-sm text-muted-foreground">Quem conectou um assistente pelo OAuth (login com Google). Limite por conta: regra 11.22.</p>
+      <p className="text-sm text-muted-foreground">Quem conectou um assistente pelo OAuth (login com Google). Limite por conta, conforme a categoria (regra 11.22): Básico {MCP_CHAMADAS_POR_DIA} chamadas por dia, Pro {MCP_PRO_CHAMADAS_POR_DIA}, Admin sem limite.</p>
       {contas.length === 0 ? <EstadoVazio mensagem="Nenhuma conta conectada ainda." /> : (
         <Table>
           <TableHeader><TableRow>
-            <TableHead>E-mail</TableHead><TableHead>Criada em</TableHead><TableHead>Último uso</TableHead><TableHead className="text-right">Chamadas 24 h</TableHead><TableHead className="text-right">Conexões</TableHead><TableHead>Situação</TableHead><TableHead>Ações</TableHead>
+            <TableHead>E-mail</TableHead><TableHead>Criada em</TableHead><TableHead>Último uso</TableHead><TableHead className="text-right">Chamadas 24 h</TableHead><TableHead className="text-right">Conexões</TableHead><TableHead>Categoria</TableHead><TableHead>Situação</TableHead><TableHead>Ações</TableHead>
           </TableRow></TableHeader>
           <TableBody>
             {contas.map((c) => (
@@ -54,6 +55,7 @@ export default async function ChavesPage({ searchParams }: { searchParams: Promi
                 <TableCell className="tabular-nums">{c.ultimo_uso_em ? dataHora(c.ultimo_uso_em) : "nunca"}</TableCell>
                 <TableCell className="text-right tabular-nums">{c.chamadas_24h}</TableCell>
                 <TableCell className="text-right tabular-nums">{c.tokens_ativos}</TableCell>
+                <TableCell><CategoriaConta id={c.id} categoria={c.categoria} /></TableCell>
                 <TableCell>{c.bloqueado_em ? <span className="text-destructive">Bloqueada</span> : "Ativa"}</TableCell>
                 <TableCell><BloquearConta id={c.id} bloqueada={!!c.bloqueado_em} /></TableCell>
               </TableRow>

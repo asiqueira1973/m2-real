@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Versão | 1.10 (ligação tardia incremental e limite do MCP por conta, épico 8.17) |
+| Versão | 1.11 (categorias de conta do MCP, épico 8.18) |
 | Responsável de produto | Alexandre Siqueira |
 | Status | pronto para revisão |
 | Data | 21/11/2026 |
@@ -175,10 +175,14 @@ Dois perfis: **admin** (pessoa, no painel) e **cliente MCP** (pessoa que conecta
 | Criar/revogar chave de API do MCP | ✅ | ❌ | ❌ |
 | Criar a própria conta de cliente e conectar um assistente (OAuth, 6.5) | — | ✅ com Google, sujeito à regra 11.21 | ❌ |
 | Bloquear/desbloquear conta de cliente | ✅ | ❌ | ❌ |
+| Trocar a categoria da conta de cliente entre Básico e Pro (8.18) | ✅ | ❌ | ❌ |
+| Tornar uma conta de cliente Admin (sem limite, 8.18) | ❌ no painel (só por SQL, `seed/primeiro_admin.sql`) | ❌ | ❌ |
 | Criar outro admin | ❌ no painel (só por seed/SQL, seção 6) | ❌ | ❌ |
 | Excluir dados | ❌ (sem exclusão pela interface; seção 7.5) | ❌ | ✅ só substituição de execução (regra 11.1) |
 
 **Primeiro admin:** criado por seed (seção 6.2).
+
+**Categorias da conta de cliente MCP (8.18):** `basico` (padrão de toda conta nova), `pro` (concedida pelo admin no painel; sem pagamento no MVP) e `admin` (só a conta do responsável de produto, definida por SQL). A categoria muda só o limite de uso da regra 11.22.
 
 ---
 
@@ -214,7 +218,7 @@ RLS ligado em todas as tabelas. Função auxiliar `eh_admin()` (SECURITY DEFINER
 | `perfis` | o próprio usuário lê a própria linha | ninguém pela API | `perfis_leitura_propria` |
 | `chaves_api` | admin | admin (insert/update de `ativa`) | `chaves_api_leitura_admin`, `chaves_api_escrita_admin` |
 | `testes_site` (8.13) | ninguém pela API | só o servidor (service role) pela função `registra_teste_site` | RLS ligado, sem política |
-| `clientes`, `oauth_clientes`, `oauth_codigos`, `tokens_mcp`, `uso_mcp` (8.10) | ninguém pela API; admin lê as contas por `clientes_mcp()` | só o servidor (service role) pelas funções `entra_cliente`, `cria_codigo_oauth`, `troca_codigo_oauth`, `usa_token_mcp`; admin bloqueia por `bloqueia_cliente` | RLS ligado, sem política |
+| `clientes`, `oauth_clientes`, `oauth_codigos`, `tokens_mcp`, `uso_mcp` (8.10) | ninguém pela API; admin lê as contas por `clientes_mcp()` | só o servidor (service role) pelas funções `entra_cliente`, `cria_codigo_oauth`, `troca_codigo_oauth`, `usa_token_mcp`; admin bloqueia por `bloqueia_cliente` e troca Básico/Pro por `define_categoria_cliente` (8.18) | RLS ligado, sem política |
 
 ### 6.5 OAuth do MCP e contas de cliente (épico 8.10)
 Mesmo desenho do Assina, seguindo a especificação de autorização do MCP. Todos os endereços vêm de `NEXT_PUBLIC_SITE_URL`.
@@ -243,6 +247,7 @@ Convenção: tabelas, colunas, enums, funções, triggers e políticas em **port
 | `finalidade_anuncio` | `venda`, `aluguel` | Tipo do anúncio |
 | `origem_bairro` | `campo`, `cep`, `quadra`, `iptu` | Como o bairro da guia foi definido (regra 11.2) |
 | `papel_usuario` | `admin` | Perfil do painel |
+| `categoria_cliente` | `basico`, `pro`, `admin` | Categoria da conta de cliente MCP; define o limite da regra 11.22 (8.18) |
 | `motivo_revisao` | `fator_incoerente`, `anuncios_divergentes`, `anuncio_ambiguo`, `planta_especial`, `venda_fora_da_curva`, `edital_divergente` | Por que algo foi para a fila |
 | `status_casamento_edital` | `casado_unidade`, `casado_predio`, `sem_predio`, `descartado` | Situação do vínculo de um edital (regra 11.20) |
 
@@ -678,6 +683,12 @@ Critérios de aceite:
 - [ ] Toda resposta com m² traz o selo e a área usada (princípio 1).
 - [ ] Teste de cliente com `node scripts/test-client.mjs` contra o deploy de preview passa.
 
+### 8.18 Categorias de conta do MCP
+- [ ] Toda conta nova nasce Básico; o limite (11.22) é o da categoria: Básico 60/24 h, Pro 600/24 h, ambos 30/min; Admin sem limite, com o uso registrado.
+- [ ] No painel (Chaves de API → Contas conectadas), o admin troca Básico/Pro; o painel não concede nem tira Admin.
+- [ ] A conta Admin é definida por SQL (`seed/primeiro_admin.sql`); o e-mail não entra no repositório.
+- [ ] Site e ferramenta `sobre` seguem citando só o limite do Básico (Pro sem anúncio público, decisão de 30/11/2026).
+
 ### 8.14 Bairros da zona sul
 - [ ] Moema, Vila Nova Conceição, Brooklin e Campo Belo cadastrados (tabela 11.2), com a lista do código numa fonte só (`config/bairros.ts`) e testada contra o seed.
 - [ ] IPTU recarregado: prédios e unidades nos 4 bairros; a recarga mantém a calibração (11.11).
@@ -741,7 +752,7 @@ As telas **[Admin]** ficam em `/painel` (épico 8.11; antes ficavam na raiz). A 
 | [Admin] Fila de revisão | itens pendentes agrupados por motivo, com as evidências resumidas | bairro, motivo | abrir ficha na aba certa | `plantas`, `vendas_consolidadas`, `anuncios` | — |
 | [Admin] Evidências sem vínculo | duas abas: Anúncios (`ambiguo` e `sem_predio`) e Editais (`sem_predio` e `casado_predio`), com endereço extraído, área e link | domínio, status | casar com prédio/planta ou prédio/unidade; descartar | `anuncios`, `editais_leilao`, `predios`, `plantas`, `unidades` | via `casar_anuncio`, `casar_edital` |
 | [Admin] Execuções | últimas 50 execuções: rotina, referência, status, contagens, duração, erro | rotina, status | "Executar agora" por rotina | `execucoes_ingestao` | GitHub API (servidor) |
-| [Admin] Chaves de API | lista: nome, prefixo, criada em, último uso, ativa; seção "Contas conectadas" (8.10): e-mail, criada em, último uso, chamadas 24 h, conexões, situação | — | criar; revogar; bloquear/desbloquear conta | `chaves_api`, `clientes_mcp()` | `chaves_api`, `bloqueia_cliente` |
+| [Admin] Chaves de API | lista: nome, prefixo, criada em, último uso, ativa; seção "Contas conectadas" (8.10): e-mail, criada em, último uso, chamadas 24 h, conexões, categoria (8.18), situação | — | criar; revogar; bloquear/desbloquear conta; trocar Básico/Pro | `chaves_api`, `clientes_mcp()` | `chaves_api`, `bloqueia_cliente`, `define_categoria_cliente` |
 | [Cliente MCP] Entrar | "Entrar com Google" e mensagens de erro (8.10) | — | entrar | — | `clientes` (servidor) |
 | [Cliente MCP] Autorizar conexão | nome do cliente, o que pode e não pode, host de volta, conta | — | permitir; cancelar; usar outra conta | `oauth_clientes` | `oauth_codigos` (servidor) |
 | [Público] Privacidade e Termos | texto legal (8.10) | — | — | — | — |
@@ -775,7 +786,7 @@ As telas **[Admin]** ficam em `/painel` (épico 8.11; antes ficavam na raiz). A 
 | 11.20 | Casamento edital → prédio → unidade | Prédio: mesmo critério de endereço da regra 11.8. Unidade, por ordem de força: (1) `matricula` igual à de uma guia do ITBI de uma unidade do prédio → `casado_unidade`; (2) complemento normalizado igual ao de uma unidade do prédio ("APTO 52" = "AP 52" = "APARTAMENTO 52") → `casado_unidade`; (3) senão → `casado_predio`, sem efeito na área (vai para a lista de evidências sem vínculo). Edital de prédio fora dos 14 bairros é descartado | ingestão |
 | 11.21 | Limite de contas novas | No máximo 50 contas de cliente criadas nas últimas 24 h. Acima disso, o login mostra a mensagem da seção 15. Quem já tem conta entra sempre; conta bloqueada não entra | OAuth (8.10) |
 | 11.23 | Teste do site | O "Teste aqui" mostra o prédio e as 3 vendas mais recentes (36 meses), com data, valor e vaga. Uma busca por IP a cada 30 dias: repetir o mesmo prédio não conta e endereço não encontrado não gasta. Turnstile (Cloudflare) contra robôs. O IP nunca é guardado, só o HMAC dele (`m2_testes_site`), apagado depois da janela | site (8.13) |
-| 11.22 | Limite de uso do MCP | Por conta de cliente, somando todos os tokens OAuth dela (inclusive os revogados): até 30 chamadas no minuto corrente e 60 nas últimas 24 h, cerca de 20 perguntas ao assistente (8.17, decisão do usuário em 30/11/2026; antes, 30 e 1.000 por token; o limite por minuto foi de 10 para 30 no mesmo dia, para o teste do revisor do diretório de conectores não cair no limite numa rajada). Só conta a chamada de ferramenta (`tools/call`): mensagens de protocolo (`initialize`, `notifications/*`, `tools/list`, `ping`) só conferem o token, para que conectar um assistente não gaste o limite (correção de 30/11/2026). A chamada recusada não conta e recebe 429 com o tempo de espera. Chaves do painel não têm limite | MCP (8.10) |
+| 11.22 | Limite de uso do MCP | Por conta de cliente, somando todos os tokens OAuth dela (inclusive os revogados), conforme a categoria (8.18, decisão do usuário em 30/11/2026): **Básico** até 30 chamadas no minuto corrente e 60 nas últimas 24 h, cerca de 20 perguntas ao assistente; **Pro** até 30 no minuto e 600 em 24 h; **Admin** sem limite (o uso continua registrado). Histórico do Básico (8.17, decisão do usuário em 30/11/2026; antes, 30 e 1.000 por token; o limite por minuto foi de 10 para 30 no mesmo dia, para o teste do revisor do diretório de conectores não cair no limite numa rajada). Só conta a chamada de ferramenta (`tools/call`): mensagens de protocolo (`initialize`, `notifications/*`, `tools/list`, `ping`) só conferem o token, para que conectar um assistente não gaste o limite (correção de 30/11/2026). A chamada recusada não conta e recebe 429 com o tempo de espera. Chaves do painel não têm limite | MCP (8.10) |
 | 11.18 | O que não é automático | A **descontar o valor das vagas inclusas** no preço não é feito no MVP: o m² é devolvido com a informação `vagas_inclusas_area` e o agente decide. Também não há correção monetária dos preços antigos | — |
 
 **Tabela 11.2: bairros, CEPs e grafias aceitas**
@@ -1210,6 +1221,8 @@ O agente de código deve **perguntar em vez de assumir** quando cruzar com estes
 **28.8 Plano pago do Firecrawl (backlog; decisão adiada pelo usuário em 26/11/2026).** Hoje, no plano gratuito, a coleta usa 1.000 créditos/mês divididos com o otcb e o Prelo, com teto de 50 créditos por execução semanal em anúncios e em leilões (`FIRECRAWL_MAX_CREDITOS_EXECUCAO`). Com 14 bairros, mais prédios disputam o mesmo teto, e a área privativa (e com ela as medianas de m², 11.10 e 11.17) demora mais para aparecer. O plano Hobby (R$ 106/mês, 5.000 créditos; busca a 2 créditos, página a 1; 1.000 créditos extras por R$ 28) permitiria subir o teto para ~200 por execução e calibrar cerca de quatro vezes mais rápido. Só a variável muda; nenhum código. Gatilho para decidir: quando as medianas por bairro forem prioridade de produto. **Atualização do épico 8.15 (27/11/2026):** a coleta de anúncios passou a ler só o markdown (1 crédito por página) e a extrair os campos com o Claude. O custo caiu de ~23 para ~6 créditos por prédio. No plano gratuito, os 50 créditos semanais passam de ~2 para ~8 prédios por rodada. Com o Hobby e ~4.000 créditos/mês para a coleta (1.000 ficam para outros usos), seriam ~600 a 650 prédios por mês, o que já encosta no teto de 150 prédios por rodada semanal (8.5): os prédios com 50% das vendas (942) em ~1,5 mês, os com 80% (2.696) em ~4,5 meses e todos os 5.763 com venda em ~9 a 10 meses. Para isso, além de `FIRECRAWL_MAX_CREDITOS_EXECUCAO` (~1.000 por rodada semanal), é preciso subir `CLAUDE_MAX_DOCUMENTOS_EXECUCAO` para ~700 (150 prédios × até 5 páginas; o padrão de 150 páginas dá ~35 prédios por rodada). Essa variável hoje vale também para os PDFs de leilão, que usam o Sonnet e custam mais; separar o teto por rotina é uma decisão a tomar junto. **Decisão (27/11/2026):** o usuário assinou o Hobby e pediu os tetos separados. Os anúncios ganharam `ANUNCIO_MAX_CREDITOS_EXECUCAO` = 800 e `ANUNCIO_MAX_PAGINAS_EXECUCAO` = 700. São 3.200 créditos num mês de 4 segundas e 4.000 num de 5. Os leilões continuam em `FIRECRAWL_MAX_CREDITOS_EXECUCAO` = 50 e `CLAUDE_MAX_DOCUMENTOS_EXECUCAO` = 150. Com ~7 créditos por prédio, são ~115 prédios por rodada e ~500 por mês: os prédios com 50% das vendas em ~2 meses e os com 80% em ~5,5 meses. **Partida da calibração (épico 8.16, 29/11/2026):** a 1ª rodada com o Hobby (103 prédios, 409 páginas) rendeu 33 plantas indicativas e 1 calibrada. Os prédios de 4+ plantas, escolhidos pelas vendas, não rendem nada sem fator de referência, e a partida da 11.13 passa a coletar primeiro os de 1 ou 2 plantas até nascerem os fatores (8 calibradas por grupo). Depois disso, com as plantas Estimada, a ordem volta a ser a das vendas.
 
 **Épico 8.17 (30/11/2026): ligação incremental e limite do MCP por conta.** A rodada de 29/11 (129 prédios pelo endereço, 19 buscas pelo nome, 799 créditos) levou as plantas a 61 calibradas, 116 indicativas e 22.933 estimadas, com 5 grupos de fator de referência. A calibração automática, porém, falhava toda vez no 1º passo: a ligação tardia cruzava as ~92 mil guias sem unidade com as ~403 mil unidades e passava dos 8 s. Ela passou a ser incremental (9.2). No mesmo épico, o limite do MCP (11.22) passou a ser por conta, com 60 chamadas por dia e 10 por minuto, para que ninguém multiplique o limite reconectando assistentes nem automatize cópias da base.
+
+**Épico 8.18 (30/11/2026): categorias de conta do MCP.** A pedido do usuário, as contas de cliente MCP ganharam categoria: Básico (padrão, 60 chamadas por dia), Pro (600 por dia, concedido pelo admin no painel, sem pagamento por enquanto) e Admin (sem limite, só a conta do responsável de produto). O limite por minuto é 30 nas duas categorias com teto. O Pro não é anunciado no site.
 
 ---
 
