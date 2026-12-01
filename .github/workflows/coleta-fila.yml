@@ -7,8 +7,9 @@ on:
   schedule:
     - cron: "23 * * * *"
   workflow_dispatch:
-# Mesmo grupo da coleta manual (coleta-anuncios.yml): as duas não gravam anúncios ao mesmo tempo.
-concurrency: { group: coleta-anuncios, cancel-in-progress: false }
+# Grupo próprio: no grupo da coleta manual, o agendamento de hora em hora substituiria (cancelaria) uma
+# rodada manual pendente. As duas podem coincidir; o upsert por url dos anúncios tolera isso.
+concurrency: { group: coleta-fila, cancel-in-progress: false }
 # Token do GitHub só com leitura do código (as rotinas não escrevem no repositório).
 permissions:
   contents: read

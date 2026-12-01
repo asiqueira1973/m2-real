@@ -673,7 +673,7 @@ Ordem:
 - **Saúde (O2).** `coleta-anuncios` (agora manual) e `coleta-fila` têm `SAUDE_ATRASO_MAXIMO_DIAS = null`: só falha e execução travada contam. A `calibracao` é cobrada a cada 35 dias. `loadHealth` lê as últimas `VIGIA_EXECUCOES_LIDAS_POR_ROTINA` (50) execuções de cada rotina, uma consulta por rotina: antes era uma janela única de 200, que a fila de hora em hora encheria em ~4 dias.
 - **Prédio preso.** No início de cada execução, quem está em `coletando` há mais de `FILA_COLETANDO_EXPIRA_MIN` (60 min, pelo `atualizado_em`) volta para `na_fila` (execução que morreu por timeout ou cancelamento).
 - **Créditos de execução que falha.** `runRoutine` expõe `exec.creditosFirecrawl`; a coleta o preenche, e `fail` grava os créditos mesmo quando a rodada falha, para o teto do dia não subcontar.
-- **Concorrência.** `coleta-fila.yml` e `coleta-anuncios.yml` usam o mesmo grupo (`coleta-anuncios`): nunca gravam anúncios ao mesmo tempo.
+- **Concorrência.** `coleta-fila.yml` tem grupo próprio: no grupo da coleta manual, o agendamento horário cancelaria uma rodada manual pendente. As duas podem coincidir; o upsert por `url` dos anúncios tolera isso.
 
 ### 5.15 `coleta-leiloes` (épico 8.5.1)
 1. **Alvos (11.19)**: (a) prédios com guia de natureza "4." ou "17." nos últimos 36 meses, da mais recente; (b) os 100 de maior prioridade sem planta `confirmada`; o filtro de `ultima_coleta_leilao_em` (nula ou > 180 dias) vem **antes** do corte dos 100; teto `LEILAO_MAX_ALVOS_EXECUCAO` (100).
