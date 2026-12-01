@@ -2,13 +2,15 @@
 -- incremental (8.17) pegou todas as unidades novas de uma vez e estourou os 8 s do PostgREST.
 -- A ligação tardia (seção 9.2) passa a andar em lotes de unidades, com cursor (criado_em, id).
 begin;
-select plan(18);
+select plan(20);
 select has_function('public', 'm2_ligar_transacoes_unidades_lote',
   array['integer', 'timestamp with time zone', 'timestamp with time zone', 'uuid'], '9.2: ligação em lotes existe');
 select ok(not has_function_privilege('anon', 'public.m2_ligar_transacoes_unidades_lote(integer, timestamptz, timestamptz, uuid)', 'execute'),
   'anon não executa a ligação em lotes');
 select ok(not has_function_privilege('authenticated', 'public.m2_ligar_transacoes_unidades_lote(integer, timestamptz, timestamptz, uuid)', 'execute'),
   'authenticated não executa a ligação em lotes');
+select ok(has_function_privilege('service_role', 'public.m2_ligar_transacoes_unidades_lote(integer, timestamptz, timestamptz, uuid)', 'execute'),
+  'service_role (calibração) executa a ligação em lotes');
 
 -- Fixtures: uma unidade antiga (há 10 dias) e três novas com o MESMO criado_em (um lote do IPTU
 -- nasce com o mesmo now()); uma guia sem unidade para cada.
@@ -61,6 +63,7 @@ select is((select unidade_id from public.m2_transacoes where hash_linha = 'h-lot
   '00000000-0000-0000-0000-0000000020b0'::uuid, 'sem p_desde, liga a guia da unidade antiga');
 
 select throws_ok($$select * from public.m2_ligar_transacoes_unidades_lote(0)$$, '22023', null, 'p_limite precisa ser positivo');
-select throws_ok($$select * from public.m2_ligar_transacoes_unidades_lote(10, null, now(), null)$$, '22023', null, 'cursor pela metade é erro');
+select throws_ok($$select * from public.m2_ligar_transacoes_unidades_lote(10, null, now(), null)$$, '22023', null, 'cursor pela metade é erro (só criado_em)');
+select throws_ok($$select * from public.m2_ligar_transacoes_unidades_lote(10, null, null, gen_random_uuid())$$, '22023', null, 'cursor pela metade é erro (só id)');
 select * from finish();
 rollback;
