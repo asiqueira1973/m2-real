@@ -626,6 +626,9 @@ isOneToOne: false
 "m2_eh_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"m2_enfileira_calibracao":
+{ Args: { "p_max_conta_dia": number,"p_predio": string,"p_recoleta_dias": number,"p_token": string }; Returns: string
+                           },
 "m2_entra_cliente":
 { Args: { "p_email": string,"p_limite_novos_dia": number,"p_sub": string }; Returns: {
               "cliente_id": string,"situacao": string
@@ -728,9 +731,6 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "concluida_em": string,"iniciada_em": string,"linhas_gravadas": number,"linhas_lidas": number,"mensagem_erro": string,"rotina": string,"status": Database["public"]['Enums']["m2_status_execucao"]
             }[]
-                           },
-"m2_enfileira_calibracao":
-{ Args: { "p_max_conta_dia": number,"p_predio": string,"p_recoleta_dias": number,"p_token": string | null }; Returns: string
                            },
 "m2_unidades_por_sql":
 { Args: { "sqls": (string)[] }; Returns: {
