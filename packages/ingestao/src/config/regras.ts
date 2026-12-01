@@ -187,8 +187,12 @@ export const COLETA_MAX_BUSCAS_NOME = 50;
 /** Limite técnico: ids por chamada com .in() (vai na URL do PostgREST; acima de ~100 dá "URI too long"). */
 export const LOTE_IN_IDS = 100;
 
-/** Épico 8.16 / seção 8.5: trechos de URL de páginas de busca/listagem, descartadas antes do scrape. */
-export const ANUNCIO_PATHS_LISTAGEM = ["/busca/"] as const;
+/**
+ * Épico 8.16 / seção 8.5: trechos de URL de páginas de busca/listagem, descartadas antes do scrape. Comparados com
+ * host + caminho (sem "www."), então um trecho pode valer só para um domínio: as listagens da Attria (bairro e
+ * condomínios do bairro) entraram em 01/12/2026; a página de condomínio da Lopes ("/condominios/sp/…") continua passando.
+ */
+export const ANUNCIO_PATHS_LISTAGEM = ["/busca/", "attria.com.br/condominios/", "attria.com.br/venda/", "attria.com.br/aluguel/"] as const;
 
 /** Épico 8.5: até 5 resultados da busca são raspados por prédio. */
 export const COLETA_RESULTADOS_POR_PREDIO = 5;
@@ -196,9 +200,10 @@ export const COLETA_RESULTADOS_POR_PREDIO = 5;
 /**
  * Assunção A4: domínios da allowlist de anúncios e páginas de condomínio (seção 20: sai daqui se pedir para parar).
  * O QuintoAndar saiu em 01/12/2026 (decisão do usuário): nas rodadas de 30/11 foram 406 das 854 páginas e só 4 deram
- * área exata casada a uma planta (as páginas de condomínio dele trazem só faixa de área).
+ * área exata casada a uma planta (as páginas de condomínio dele trazem só faixa de área). A Attria entrou no mesmo dia:
+ * no teste com 4 prédios, a página de condomínio e a do imóvel trazem endereço com número e área útil exata.
  */
-export const ANUNCIO_DOMINIOS = ["lopes.com.br", "loft.com.br"] as const;
+export const ANUNCIO_DOMINIOS = ["lopes.com.br", "loft.com.br", "attria.com.br"] as const;
 
 /** Regra 11.8: similaridade mínima do logradouro para casar anúncio com prédio. */
 export const CASAMENTO_SIMILARIDADE_MINIMA = 0.6;

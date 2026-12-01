@@ -23,6 +23,7 @@ describe("allowlist de domínios (critério do 8.5: só domínios da allowlist s
   it.each([
     ["https://www.lopes.com.br/condominios/x", "lopes.com.br"],
     ["https://loft.com.br/condominio/y", "loft.com.br"],
+    ["https://www.attria.com.br/condominio/mondrian-pinheiros-sao-paulo-sp", "attria.com.br"],
   ])("%s → %s", (url, dominio) => expect(allowedDomain(url)).toBe(dominio));
 
   it.each([
@@ -36,9 +37,9 @@ describe("allowlist de domínios (critério do 8.5: só domínios da allowlist s
   ])("%s → recusada", (url) => expect(allowedDomain(url)).toBeNull());
 
   it("a busca carrega o filtro de sites", () => {
-    expect(siteFilter()).toBe("(site:lopes.com.br OR site:loft.com.br)");
+    expect(siteFilter()).toBe("(site:lopes.com.br OR site:loft.com.br OR site:attria.com.br)");
     expect(searchQuery({ id: "p", logradouro: "RUA JOAQUIM ANTUNES", numero: 577, numeros: [577], bairro: "Pinheiros" }))
-      .toBe('"Joaquim Antunes, 577" Pinheiros São Paulo (site:lopes.com.br OR site:loft.com.br)');
+      .toBe('"Joaquim Antunes, 577" Pinheiros São Paulo (site:lopes.com.br OR site:loft.com.br OR site:attria.com.br)');
   });
 });
 
@@ -484,6 +485,14 @@ describe("8.16: filtro antes do scrape (sem crédito)", () => {
   it("página de busca/listagem é descartada", () => {
     expect(scrapeFilter("https://www.lopes.com.br/busca/venda/br/sp/sao-paulo/bela-vista/rua-barata-ribeiro/tipo/apartamento", mondrian, nada)).toBe("listagem");
   });
+  it("A4 (01/12/2026): listagens da Attria saem; página de condomínio e de imóvel dela passam, e a de condomínio da Lopes também", () => {
+    expect(scrapeFilter("https://www.attria.com.br/condominios/sp/sao-paulo/perdizes", mondrian, nada)).toBe("listagem");
+    expect(scrapeFilter("https://www.attria.com.br/venda/sp/sao-paulo/pinheiros", mondrian, nada)).toBe("listagem");
+    expect(scrapeFilter("https://www.attria.com.br/aluguel/sp/sao-paulo/pinheiros", mondrian, nada)).toBe("listagem");
+    expect(scrapeFilter("https://www.attria.com.br/condominio/mondrian-pinheiros-sao-paulo-sp", mondrian, nada)).toBeNull();
+    expect(scrapeFilter("https://www.attria.com.br/imovel/apartamento-a-venda-3-quartos-rua-joaquim-antunes-sao-paulo-sp-no-bairro-pinheiros-com-garagem-94m2/003e54d8", mondrian, nada)).toBeNull();
+    expect(scrapeFilter("https://www.lopes.com.br/condominios/sp/sao-paulo/pinheiros/REC37887/condominio-edificio-mondrian-r-joaquim-antunes-577", mondrian, nada)).toBeNull();
+  });
   it("prédio vizinho (mesma rua, outro número) é descartado; número do prédio passa", () => {
     expect(scrapeFilter("https://www.quintoandar.com.br/condominio/rua-urimonduba-120-itaim-bibi-sao-paulo-p6js87qq0k", urimonduba, nada)).toBe("vizinho");
     expect(scrapeFilter("https://www.quintoandar.com.br/condominio/rua-urimonduba-120-itaim-bibi-sao-paulo-p6js87qq0k", { ...urimonduba, numeros: [111, 120] }, nada)).toBeNull();
@@ -552,7 +561,7 @@ describe("8.16 no fluxo da coleta", () => {
     ] };
     const atualizados: string[] = [];
     await runAdsCollection(fakeDbCom({ ...paginas(null), ...nomes }, {}, atualizados), { apiKey: "k", firecrawl: fc, claude: fakeClaude(saidaMondrian) });
-    expect(buscas).toEqual(['"Condomínio Edifício Mondrian" Pinheiros São Paulo (site:lopes.com.br OR site:loft.com.br)']);
+    expect(buscas).toEqual(['"Condomínio Edifício Mondrian" Pinheiros São Paulo (site:lopes.com.br OR site:loft.com.br OR site:attria.com.br)']);
     expect(atualizados).toEqual(["m2_predios.busca_nome_em"]); // ultima_coleta_em não muda (a recoleta por endereço segue a 11.13)
 
     // Rodada seguinte: busca_nome_em preenchida e coleta recente → nenhuma busca.

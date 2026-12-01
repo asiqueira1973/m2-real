@@ -54,7 +54,7 @@ export type MotivoFiltro = "listagem" | "vizinho" | "conhecida";
 
 /**
  * Filtro grátis antes do scrape (épico 8.16; seção 8.5). Descarta, sem gastar crédito:
- *  - página de busca/listagem (ANUNCIO_PATHS_LISTAGEM), que nunca traz uma área útil;
+ *  - página de busca/listagem (ANUNCIO_PATHS_LISTAGEM, comparado com host + caminho), que nunca traz uma área útil;
  *  - página de prédio vizinho: o caminho traz o nome da rua do alvo seguido de um número que não é
  *    nenhum dos números do prédio (numero e numeros_imovel do IPTU). Sem número no caminho, passa;
  *  - página já raspada recentemente (a chave está em `conhecidas`).
@@ -69,7 +69,8 @@ export function scrapeFilter(
   const chave = urlKey(url);
   if (chave === null) return "listagem";
   const caminho = chave.slice(chave.indexOf("/"));
-  if (ANUNCIO_PATHS_LISTAGEM.some((t) => `${caminho}/`.includes(t))) return "listagem";
+  // Comparado com host + caminho: um trecho como "attria.com.br/condominios/" vale só para aquele domínio.
+  if (ANUNCIO_PATHS_LISTAGEM.some((t) => `${chave}/`.includes(t))) return "listagem";
   if (conhecidas.has(chave)) return "conhecida";
   const rua = streetSlug(alvo.logradouro);
   if (rua && alvo.numeros.length > 0) {
