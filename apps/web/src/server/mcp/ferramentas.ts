@@ -141,7 +141,7 @@ export async function runTool<K extends keyof typeof ESQUEMAS>(db: M2Client, nom
       const r = await comparableCandidates(db, x.predio_id, x.area_privativa ?? null, x.meses, MCP_COMPARAVEIS_FAIXA_AREA);
       if (!r) return { mensagem: MENSAGENS_MCP.predioNaoEncontrado, ...base };
       if (r.areaRef === null) {
-        return { predio_id: x.predio_id, vendas: [], mensagem: MENSAGENS_MCP.semAreaPrivativa, ...base };
+        return { predio_id: x.predio_id, vendas: [], mensagem: MENSAGENS_MCP.semAreaPrivativa, ...(await calibrationField(db, x.predio_id, ctx)), ...base };
       }
       const vendas = pickComparables(r.candidatas, r.areaRef, decade(r.predio.ano_construcao), r.predio.logradouro, x.predio_id, x.limite);
       return {

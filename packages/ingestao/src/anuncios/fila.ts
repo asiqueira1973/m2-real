@@ -6,7 +6,7 @@
  * workflow decidir se roda a calibração. Fila vazia ou sem orçamento: não abre execução.
  */
 import type { M2Client } from "@m2-real/db/server";
-import { COLETA_RECOLETA_DIAS, FILA_MAX_CREDITOS_DIA, FILA_MAX_PREDIOS_EXECUCAO, FIRECRAWL_MAX_CREDITOS_PADRAO } from "../config/regras.js";
+import { COLETA_RECOLETA_DIAS, FILA_COLETANDO_EXPIRA_MIN, FILA_MAX_CREDITOS_DIA, FILA_MAX_PREDIOS_EXECUCAO, FIRECRAWL_MAX_CREDITOS_PADRAO } from "../config/regras.js";
 import { withRetry } from "../shared/retry.js";
 import { runAdsCollection, type ColetaOptions } from "./rotina.js";
 
@@ -40,6 +40,13 @@ export async function runQueueCollection(db: M2Client, opts: FilaOptions): Promi
   const maxPredios = opts.maxPredios ?? FILA_MAX_PREDIOS_EXECUCAO;
   const maxDia = opts.maxCreditosDia ?? FILA_MAX_CREDITOS_DIA;
   const coletar = opts.coletar ?? runAdsCollection;
+
+  // 11.24: prédio preso em "coletando" por uma execução que morreu (timeout, runner cancelado) volta para a fila.
+  const expira = new Date(agora().getTime() - FILA_COLETANDO_EXPIRA_MIN * 60_000).toISOString();
+  await withRetry(
+    () => db.from("m2_fila_calibracao").update({ status: "na_fila" }).eq("status", "coletando").lt("atualizado_em", expira),
+    "Falha ao devolver à fila os prédios presos em coletando",
+  );
 
   // 11.24: créditos gastos pela fila nas últimas 24 h (creditos_firecrawl de cada execução).
   const desde = new Date(agora().getTime() - JANELA_DIA_MS).toISOString();
@@ -91,7 +98,10 @@ export async function runQueueCollection(db: M2Client, opts: FilaOptions): Promi
   return { executou: true, gravados: resultado.result.linhasGravadas };
 }
 
-/** Atualiza o status de prédios da fila (ids vêm da fila, no máximo FILA_MAX_PREDIOS_EXECUCAO: cabe num .in). */
+/**
+ * Atualiza o status de prédios da fila de calibração (regra 11.24). Recebe: cliente, ids (vêm da fila, no
+ * máximo FILA_MAX_PREDIOS_EXECUCAO: cabem num .in) e os valores. Devolve: nada; lança erro se o banco recusar.
+ */
 async function marcar(db: M2Client, ids: readonly string[], valores: { status: string; coletado_em?: string; execucao_id?: string }) {
   await withRetry(() => db.from("m2_fila_calibracao").update(valores).in("predio_id", [...ids]), "Falha ao atualizar a fila de calibração");
 }

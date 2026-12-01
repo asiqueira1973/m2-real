@@ -72,7 +72,7 @@ describe("11.24: rotina coleta-fila", () => {
     expect(coletar).toHaveBeenCalledWith(db, expect.objectContaining({ predioIds: ["p1", "p2"], maxCreditos: 50, rotina: "coleta-fila" }));
     expect(r).toEqual({ executou: true, gravados: 2 });
     const fila = updates.filter((u) => u.tabela === "m2_fila_calibracao");
-    expect(fila[0]).toMatchObject({ valores: { status: "coletando" }, ids: ["p1", "p2"] });
+    expect(fila).toContainEqual(expect.objectContaining({ valores: { status: "coletando" }, ids: ["p1", "p2"] }));
     expect(fila).toContainEqual(expect.objectContaining({ valores: expect.objectContaining({ status: "coletado", execucao_id: "exec-1" }), ids: ["p1"] }));
     expect(fila).toContainEqual(expect.objectContaining({ valores: { status: "na_fila" }, ids: ["p2"] }));
   });

@@ -8,6 +8,7 @@
 name: coleta-anuncios
 on:
   workflow_dispatch:
+# Mesmo grupo da fila de calibração (coleta-fila.yml): as duas não gravam anúncios ao mesmo tempo.
 concurrency: { group: coleta-anuncios, cancel-in-progress: false }
 # Token do GitHub só com leitura do código (as rotinas não escrevem no repositório).
 permissions:

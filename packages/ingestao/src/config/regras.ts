@@ -166,6 +166,12 @@ export const FILA_MAX_CREDITOS_DIA = 150;
 /** Regra 11.24: prédios novos que uma conta põe na fila nas últimas 24 h (contra abuso). */
 export const FILA_MAX_PREDIOS_CONTA_DIA = 10;
 
+/**
+ * Regra 11.24: minutos depois dos quais um prédio em "coletando" é considerado de uma execução que morreu
+ * (timeout de 45 min do workflow, runner cancelado) e volta para a fila no início da execução seguinte.
+ */
+export const FILA_COLETANDO_EXPIRA_MIN = 60;
+
 /** Regra 11.24: prazo, em horas, dito na resposta do MCP para o prédio que entrou na fila (rotina de hora em hora). */
 export const FILA_PRAZO_HORAS = 2;
 
@@ -360,8 +366,12 @@ export const COBERTURA_JANELA_MESES = 24;
 /** O3: sonda sintética — este endereço (prédio de teste do 8.1/8.2) precisa ser achado pela busca da 11.5. */
 export const VIGIA_SONDA_ENDERECO = "Rua Joaquim Antunes, 577";
 
-/** O3: execuções mais recentes lidas para avaliar a saúde (cobre a janela de volume e a última de cada rotina). */
-export const VIGIA_EXECUCOES_LIDAS = 200;
+/**
+ * O3: execuções mais recentes lidas POR ROTINA para avaliar a saúde (cobre a janela de volume, as várias
+ * referências do ITBI e a última de cada rotina). Épico 8.20: era uma janela única de 200 de todas as
+ * rotinas juntas, que a fila de calibração (de hora em hora) enchia em ~4 dias, escondendo IPTU e ITBI.
+ */
+export const VIGIA_EXECUCOES_LIDAS_POR_ROTINA = 50;
 
 /** O3: fotos de cobertura mais recentes lidas (duas por bairro bastam para a queda de cobertura). */
 export const VIGIA_COBERTURAS_LIDAS = 40;

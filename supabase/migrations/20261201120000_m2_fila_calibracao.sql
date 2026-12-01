@@ -18,7 +18,7 @@ comment on column public.m2_execucoes_ingestao.creditos_firecrawl is
 -- -----------------------------------------------------------------------------
 create table public.m2_fila_calibracao (
   predio_id      uuid primary key references public.m2_predios (id) on delete cascade,
-  cliente_id     uuid references public.m2_clientes (id) on delete set null,  -- quem consultou por último e pôs na fila
+  cliente_id     uuid references public.m2_clientes (id) on delete set null,  -- conta que pôs (ou repôs) o prédio na fila
   status         text not null default 'na_fila' check (status in ('na_fila', 'coletando', 'coletado')),
   entrou_em      timestamptz not null default now(),
   coletado_em    timestamptz,
@@ -34,10 +34,17 @@ create index m2_fila_calibracao_status_entrou_idx on public.m2_fila_calibracao (
 create index m2_fila_calibracao_cliente_entrou_idx on public.m2_fila_calibracao (cliente_id, entrou_em);
 create index m2_fila_calibracao_execucao_idx on public.m2_fila_calibracao (execucao_id);
 
+-- Trigger m2_fila_calibracao_atualizado_em (7.2): mantém atualizado_em a cada mudança de status. É dele que a
+-- rotina coleta-fila sabe há quanto tempo um prédio está em "coletando" (FILA_COLETANDO_EXPIRA_MIN, 11.24).
 create trigger m2_fila_calibracao_atualizado_em before update on public.m2_fila_calibracao
   for each row execute function public.m2_atualizar_atualizado_em();
 
 alter table public.m2_fila_calibracao enable row level security;
+
+-- 3.5 (defesa em profundidade): a tabela guarda qual conta consultou qual prédio. Anon não chega a ela; o
+-- logado só lê, e a RLS deixa só o admin ver linhas. A escrita é do service role.
+revoke all on public.m2_fila_calibracao from anon, authenticated;
+grant select on public.m2_fila_calibracao to authenticated;
 
 -- 6.4: só admin ativo lê (painel); a escrita é do service role (MCP e rotina).
 create policy m2_fila_calibracao_leitura_admin on public.m2_fila_calibracao

@@ -116,6 +116,8 @@ export async function runAdsCollection(db: M2Client, opts: ColetaOptions) {
   const leitor = (): LeitorClaude => (claude ??= new Anthropic({ apiKey: opts.anthropicApiKey }));
 
   return runRoutine(supabaseExecutionStore(db), opts.rotina ?? "coleta-anuncios", "anuncio", null, async (exec) => {
+    // 8.20: os créditos gastos ficam registrados mesmo se a rodada falhar (teto do dia da fila, 11.24).
+    exec.creditosFirecrawl = () => fc.creditosUsados();
     // 11.10: fatores de referência lidos uma vez por execução (prioridade de partida e casamento).
     let lidos: Promise<FatorReferencia[]> | null = null;
     const fatores = () => (lidos ??= loadReferenceFactors(db));
