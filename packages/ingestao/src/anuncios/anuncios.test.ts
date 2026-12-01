@@ -22,12 +22,13 @@ const COLUNAS_TABELA = [
 describe("allowlist de domínios (critério do 8.5: só domínios da allowlist são acessados)", () => {
   it.each([
     ["https://www.lopes.com.br/condominios/x", "lopes.com.br"],
-    ["https://quintoandar.com.br/imovel/1", "quintoandar.com.br"],
     ["https://loft.com.br/condominio/y", "loft.com.br"],
   ])("%s → %s", (url, dominio) => expect(allowedDomain(url)).toBe(dominio));
 
   it.each([
     "https://www.zapimoveis.com.br/imovel/1",
+    // A4 (01/12/2026): o QuintoAndar saiu da allowlist (406 páginas e 4 áreas úteis nas rodadas de 30/11).
+    "https://quintoandar.com.br/imovel/1",
     "https://lopes.com.br.golpe.com/x",
     "https://notlopes.com.br/x",
     "ftp://lopes.com.br/x",
@@ -35,9 +36,9 @@ describe("allowlist de domínios (critério do 8.5: só domínios da allowlist s
   ])("%s → recusada", (url) => expect(allowedDomain(url)).toBeNull());
 
   it("a busca carrega o filtro de sites", () => {
-    expect(siteFilter()).toBe("(site:lopes.com.br OR site:quintoandar.com.br OR site:loft.com.br)");
+    expect(siteFilter()).toBe("(site:lopes.com.br OR site:loft.com.br)");
     expect(searchQuery({ id: "p", logradouro: "RUA JOAQUIM ANTUNES", numero: 577, numeros: [577], bairro: "Pinheiros" }))
-      .toBe('"Joaquim Antunes, 577" Pinheiros São Paulo (site:lopes.com.br OR site:quintoandar.com.br OR site:loft.com.br)');
+      .toBe('"Joaquim Antunes, 577" Pinheiros São Paulo (site:lopes.com.br OR site:loft.com.br)');
   });
 });
 
@@ -551,7 +552,7 @@ describe("8.16 no fluxo da coleta", () => {
     ] };
     const atualizados: string[] = [];
     await runAdsCollection(fakeDbCom({ ...paginas(null), ...nomes }, {}, atualizados), { apiKey: "k", firecrawl: fc, claude: fakeClaude(saidaMondrian) });
-    expect(buscas).toEqual(['"Condomínio Edifício Mondrian" Pinheiros São Paulo (site:lopes.com.br OR site:quintoandar.com.br OR site:loft.com.br)']);
+    expect(buscas).toEqual(['"Condomínio Edifício Mondrian" Pinheiros São Paulo (site:lopes.com.br OR site:loft.com.br)']);
     expect(atualizados).toEqual(["m2_predios.busca_nome_em"]); // ultima_coleta_em não muda (a recoleta por endereço segue a 11.13)
 
     // Rodada seguinte: busca_nome_em preenchida e coleta recente → nenhuma busca.

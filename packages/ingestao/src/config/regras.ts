@@ -193,8 +193,12 @@ export const ANUNCIO_PATHS_LISTAGEM = ["/busca/"] as const;
 /** Épico 8.5: até 5 resultados da busca são raspados por prédio. */
 export const COLETA_RESULTADOS_POR_PREDIO = 5;
 
-/** Assunção A4: domínios da allowlist de anúncios e páginas de condomínio (seção 20: sai daqui se pedir para parar). */
-export const ANUNCIO_DOMINIOS = ["lopes.com.br", "quintoandar.com.br", "loft.com.br"] as const;
+/**
+ * Assunção A4: domínios da allowlist de anúncios e páginas de condomínio (seção 20: sai daqui se pedir para parar).
+ * O QuintoAndar saiu em 01/12/2026 (decisão do usuário): nas rodadas de 30/11 foram 406 das 854 páginas e só 4 deram
+ * área exata casada a uma planta (as páginas de condomínio dele trazem só faixa de área).
+ */
+export const ANUNCIO_DOMINIOS = ["lopes.com.br", "loft.com.br"] as const;
 
 /** Regra 11.8: similaridade mínima do logradouro para casar anúncio com prédio. */
 export const CASAMENTO_SIMILARIDADE_MINIMA = 0.6;
