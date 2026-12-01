@@ -1,0 +1,78 @@
+<!doctype html>
+<!--
+  Arte de divulgação do épico 8.19 (República e Santa Cecília) para o Instagram.
+  Mesma identidade do site (seção 16): off-white, tinta quase preta, títulos em Geist, texto em Inter.
+  Uso: abrir com ?formato=story (1080×1920) ou ?formato=feed (1080×1350) e capturar a tela no tamanho exato.
+  Os números são as vendas de apartamento dos últimos 24 meses (m2_cobertura_atual), preenchidos à mão.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Novos bairros</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #fdfcfc; --bg-alt: #f4f2ef; --ink: #0a0a0a; --ink-70: rgba(10,10,10,.7); --ink-45: rgba(10,10,10,.5); --line: rgba(10,10,10,.14); --link: #0071e3; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); }
+  body { font-family: Inter, system-ui, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+  .arte { width: 1080px; display: flex; flex-direction: column; padding: 96px 88px; background: var(--bg); }
+  .story { height: 1920px; padding: 150px 88px 170px; }
+  .feed { height: 1350px; padding: 80px 80px; }
+  .topo { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid var(--ink); padding-bottom: 22px; }
+  .marca { font-family: Geist, sans-serif; font-weight: 600; font-size: 34px; letter-spacing: -.01em; }
+  .kicker { font-size: 24px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-70); }
+  .titulo { font-family: Geist, sans-serif; font-weight: 500; letter-spacing: -.035em; line-height: 1.0; }
+  .story .titulo { font-size: 132px; margin-top: 90px; }
+  .feed .titulo { font-size: 104px; margin-top: 64px; }
+  .titulo em { font-style: normal; display: block; }
+  .bairros { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--ink); }
+  .story .bairros { margin-top: 84px; }
+  .feed .bairros { margin-top: 64px; }
+  .bairro { padding: 28px 24px 30px 0; }
+  .bairro + .bairro { padding-left: 32px; border-left: 1px solid var(--line); }
+  .nome { font-weight: 500; font-size: 34px; }
+  .inclui { font-size: 22px; color: var(--ink-45); margin-top: 6px; }
+  .num { font-family: Geist, sans-serif; font-weight: 500; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1; }
+  .story .num { font-size: 120px; margin-top: 34px; }
+  .feed .num { font-size: 96px; margin-top: 26px; }
+  .rotulo { font-size: 24px; color: var(--ink-70); margin-top: 12px; line-height: 1.35; }
+  .sub { font-size: 34px; line-height: 1.4; color: var(--ink-70); max-width: 860px; }
+  .story .sub { margin-top: 64px; }
+  .feed .sub { margin-top: 52px; font-size: 30px; }
+  .rodape { margin-top: auto; border-top: 2px solid var(--ink); padding-top: 24px; display: flex; justify-content: space-between; align-items: baseline; }
+  .url { font-family: Geist, sans-serif; font-weight: 500; font-size: 40px; letter-spacing: -.01em; }
+  .total { font-size: 24px; color: var(--ink-45); }
+  .lista { margin-top: auto; font-size: 22px; line-height: 1.5; color: var(--ink-45); margin-bottom: 28px; }
+  .story .rodape { margin-top: 0; }
+  .feed .lista { display: none; }
+</style>
+</head>
+<body>
+<div id="arte" class="arte story">
+  <div class="topo"><span class="marca">Fechou por Quanto</span><span class="kicker">Bairros novos</span></div>
+  <h1 class="titulo">Agora também <em>na República</em><em>e em Santa Cecília.</em></h1>
+  <div class="bairros">
+    <div class="bairro">
+      <div class="nome">República</div>
+      <div class="inclui">com Vila Buarque</div>
+      <div class="num" id="n-rep">{{REP}}</div>
+      <div class="rotulo">vendas de apartamento nos últimos 24 meses</div>
+    </div>
+    <div class="bairro">
+      <div class="nome">Santa Cecília</div>
+      <div class="inclui">com Campos Elíseos</div>
+      <div class="num" id="n-sc">{{SC}}</div>
+      <div class="rotulo">vendas de apartamento nos últimos 24 meses</div>
+    </div>
+  </div>
+  <p class="sub">Pergunte ao seu assistente de IA por quanto cada apartamento foi vendido, de verdade. Prédio a prédio, com dados da Prefeitura.</p>
+  <p class="lista">Perdizes · Pompeia · Pinheiros · Vila Madalena · Alto de Pinheiros · Alto da Lapa · Higienópolis · Jardins · Cerqueira César · Itaim Bibi · Moema · Vila Nova Conceição · Brooklin · Campo Belo · República · Santa Cecília</p>
+  <div class="rodape"><span class="url">fechouporquanto.com.br</span><span class="total">16 bairros de São Paulo</span></div>
+</div>
+<script>
+  const f = new URLSearchParams(location.search).get("formato") === "feed" ? "feed" : "story";
+  document.getElementById("arte").className = "arte " + f;
+</script>
+</body>
+</html>
