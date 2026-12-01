@@ -28,7 +28,7 @@ describe("ferramenta sobre", () => {
     resetHealthCache();
     const r = await runTool(banco(), "sobre", {});
     expect(r.bairros).toHaveLength(BAIRROS_COBERTOS.length);
-    expect(BAIRROS_COBERTOS).toHaveLength(14);
+    expect(BAIRROS_COBERTOS).toHaveLength(16);
     expect(r.atualizacao).toMatchObject({ venda_mais_recente: "2026-10-06", itbi: "mensal (dia 8)" });
     expect((r.fontes as unknown[]).length).toBe(4);
     expect((r.selos as { selo: string }[]).map((s) => s.selo)).toEqual(["Confirmada", "Calibrada", "Indicativa", "Estimada", "Sem dado"]);
