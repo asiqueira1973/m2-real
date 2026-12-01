@@ -1,0 +1,18 @@
+/**
+ * Contexto da requisição do MCP (épico 8.20; regra 11.24). SÓ SERVIDOR. O servidor MCP é stateless e as
+ * ferramentas não recebem a credencial: o mcpHandler abre este contexto com o token OAuth da requisição
+ * (nulo para a chave do painel), e as ferramentas o leem para pôr o prédio consultado na fila de calibração.
+ */
+import { AsyncLocalStorage } from "node:async_hooks";
+
+export interface ContextoMcp {
+  /** Id do token OAuth (m2_tokens_mcp) de quem consultou; nulo para a chave do painel. */
+  tokenId: string | null;
+}
+
+export const contextoMcp = new AsyncLocalStorage<ContextoMcp>();
+
+/** Recebe: nada. Devolve: o contexto da requisição em curso, ou um contexto sem token fora dela. */
+export function currentContext(): ContextoMcp {
+  return contextoMcp.getStore() ?? { tokenId: null };
+}

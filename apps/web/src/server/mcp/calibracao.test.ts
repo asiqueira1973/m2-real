@@ -69,6 +69,17 @@ describe("11.24: vendas_predio e ficha_predio põem o prédio na fila", () => {
     expect(rpc).not.toHaveBeenCalledWith("m2_enfileira_calibracao", expect.anything());
     expect(r.calibracao).toEqual({ situacao: "estimada", mensagem: MENSAGENS_MCP.calibracaoEstimada });
   });
+  it("erro na fila (ex.: migration ainda não aplicada) não derruba a resposta: sai sem aviso", async () => {
+    resetHealthCache();
+    const { db } = banco({ m2_execucoes_ingestao: execucoes, m2_predios: [predio], m2_plantas: [planta("estimada")] }, "na_fila");
+    (db as unknown as { rpc: unknown }).rpc = async () => ({ data: null, error: { message: "function m2_enfileira_calibracao does not exist" } });
+    const erro = vi.spyOn(console, "error").mockImplementation(() => {});
+    const r = await runTool(db, "ficha_predio", { predio_id: "p" }, { tokenId: "t1" });
+    expect(r).toMatchObject({ predio_id: "p" });
+    expect(r).not.toHaveProperty("calibracao");
+    expect(erro).toHaveBeenCalled();
+    erro.mockRestore();
+  });
   it("prédio todo calibrado → sem fila e sem aviso", async () => {
     resetHealthCache();
     const { db, rpc } = banco({ m2_execucoes_ingestao: execucoes, m2_predios: [predio], m2_plantas: [planta("calibrada")] }, "na_fila");

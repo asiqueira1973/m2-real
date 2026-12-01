@@ -19,6 +19,7 @@ const ALIASES: Readonly<Record<string, Rotina>> = {
   iptu: "ingestao-iptu",
   anuncios: "coleta-anuncios",
   leiloes: "coleta-leiloes",
+  fila: "coleta-fila",
 };
 
 /**
@@ -124,6 +125,23 @@ export async function main(argv: readonly string[]): Promise<number> {
           maxDocumentos: limitFromEnv(process.env.ANUNCIO_MAX_PAGINAS_EXECUCAO),
           predio: option(args, "predio"),
         });
+        return 0;
+      }
+      case "coleta-fila": {
+        // Épico 8.20 (regra 11.24): fila de calibração sob demanda, de hora em hora. Mesmos tetos por
+        // execução da coleta de anúncios, mais o teto do dia da fila (FILA_MAX_CREDITOS_DIA).
+        const apiKey = process.env.FIRECRAWL_API_KEY;
+        if (!apiKey) throw new Error("FIRECRAWL_API_KEY não definida (seção 18.4).");
+        if (!process.env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY não definida (seção 18.4).");
+        const { runQueueCollection } = await import("./anuncios/fila.js");
+        const r = await runQueueCollection(createServiceClient(), {
+          apiKey,
+          anthropicApiKey: process.env.ANTHROPIC_API_KEY,
+          maxCreditos: limitFromEnv(process.env.ANUNCIO_MAX_CREDITOS_EXECUCAO) ?? limitFromEnv(process.env.FIRECRAWL_MAX_CREDITOS_EXECUCAO),
+          maxDocumentos: limitFromEnv(process.env.ANUNCIO_MAX_PAGINAS_EXECUCAO),
+        });
+        // 11.24: a calibração só roda se a fila gravou algum anúncio — o workflow lê "calibrar".
+        if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `calibrar=${r.gravados > 0}\n`);
         return 0;
       }
       case "coleta-leiloes": {

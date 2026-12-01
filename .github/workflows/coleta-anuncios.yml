@@ -1,12 +1,12 @@
-# Rotina "coleta-anuncios" (seção 4.4): toda segunda, 05:40 em São Paulo (08:40 UTC), e manual.
+# Rotina "coleta-anuncios" (seção 4.4): só manual desde 01/12/2026 (épico 8.20). A coleta semanal
+# automática (segunda, 05:40) foi desligada por decisão do usuário: a calibração passou a ser sob demanda,
+# pela fila (coleta-fila.yml, regra 11.24). Esta rodada manual ainda escolhe os prédios pela regra 11.13.
 # Teto do Firecrawl por execução na variável FIRECRAWL_MAX_CREDITOS_EXECUCAO (50, decisão do
 # usuário em 22/11/2026: plano grátis dividido com outros apps). Épico 8.15: o Firecrawl lê só o
 # markdown e o Claude extrai os campos. Plano Hobby (27/11/2026): tetos próprios em
 # ANUNCIO_MAX_CREDITOS_EXECUCAO e ANUNCIO_MAX_PAGINAS_EXECUCAO, separados dos leilões. Depois, calibração.
 name: coleta-anuncios
 on:
-  schedule:
-    - cron: "40 8 * * 1"
   workflow_dispatch:
 concurrency: { group: coleta-anuncios, cancel-in-progress: false }
 # Token do GitHub só com leitura do código (as rotinas não escrevem no repositório).

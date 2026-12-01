@@ -18,6 +18,8 @@ export const ROTINAS = [
   "coleta-anuncios",
   "coleta-leiloes",
   "calibracao",
+  // Épico 8.20 (regra 11.24): fila de calibração sob demanda, de hora em hora.
+  "coleta-fila",
 ] as const;
 
 export type Rotina = (typeof ROTINAS)[number];
@@ -73,13 +75,18 @@ export const EXECUCAO_TEMPO_ESGOTADO_HORAS = 6;
 // plans/8.2-iptu.md, O2). Valores aprovados pelo usuário como ponto de partida.
 // ---------------------------------------------------------------------------
 
-/** Atraso máximo, em dias, desde a última execução concluída de cada rotina. */
-export const SAUDE_ATRASO_MAXIMO_DIAS: Readonly<Record<Rotina, number>> = {
+/**
+ * Atraso máximo, em dias, desde a última execução concluída de cada rotina. `null` = rotina sob demanda
+ * (épico 8.20): sem cobrança de atraso nem de volume, só de falha e de execução travada.
+ */
+export const SAUDE_ATRASO_MAXIMO_DIAS: Readonly<Record<Rotina, number | null>> = {
   "ingestao-itbi": 35,
   "ingestao-iptu": 400,
-  "coleta-anuncios": 8,
+  // 8.20: a coleta de anúncios virou manual; a calibração roda depois de cada ITBI (mensal) e da fila.
+  "coleta-anuncios": null,
   "coleta-leiloes": 8,
-  calibracao: 8,
+  calibracao: 35,
+  "coleta-fila": null,
 };
 
 /** Volume anômalo: linhas gravadas abaixo desta fração da mediana das execuções anteriores. */
@@ -149,6 +156,18 @@ export const FORA_CURVA_VENAL_FRACAO = 0.5;
 // ---------------------------------------------------------------------------
 // Épico 8.5 — coleta de anúncios (regras 11.8, 11.13; seções 12 e 17; assunção A4).
 // ---------------------------------------------------------------------------
+
+/** Regra 11.24 (épico 8.20): prédios da fila de calibração coletados por execução da rotina coleta-fila. */
+export const FILA_MAX_PREDIOS_EXECUCAO = 30;
+
+/** Regra 11.24: créditos do Firecrawl da fila nas últimas 24 h (~20 prédios a ~7 créditos; até ~4.500 por mês, dentro do Hobby). */
+export const FILA_MAX_CREDITOS_DIA = 150;
+
+/** Regra 11.24: prédios novos que uma conta põe na fila nas últimas 24 h (contra abuso). */
+export const FILA_MAX_PREDIOS_CONTA_DIA = 10;
+
+/** Regra 11.24: prazo, em horas, dito na resposta do MCP para o prédio que entrou na fila (rotina de hora em hora). */
+export const FILA_PRAZO_HORAS = 2;
 
 /** Regra 11.13: coletar no máximo os 150 prédios de maior prioridade por rodada. */
 export const COLETA_MAX_PREDIOS = 150;

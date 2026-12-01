@@ -45,7 +45,8 @@ export function aboutPayload(cobertura: readonly CoberturaBairro[], vendaMaisRec
       destaque: "Vendas reais e recentes: o ITBI é carregado todo mês, no dia 8, assim que a Prefeitura publica a planilha. Não são preços pedidos em anúncios.",
       venda_mais_recente: vendaMaisRecente,
       itbi: "mensal (dia 8)",
-      anuncios: "semanal (segundas-feiras)",
+      // 8.20 (11.24): a coleta de anúncios é sob demanda, pelo prédio consultado.
+      anuncios: "sob demanda: o prédio consultado com área estimada entra na fila de calibração",
       editais_de_leilao: "semanal (quartas-feiras)",
       iptu: "anual",
     },
@@ -54,7 +55,7 @@ export function aboutPayload(cobertura: readonly CoberturaBairro[], vendaMaisRec
     fontes: [
       { fonte: "ITBI da Prefeitura de São Paulo", uso: "Vendas reais: data, valor declarado e unidade. Carregado todo mês, no dia 8." },
       { fonte: "IPTU (GeoSampa)", uso: "Prédios, unidades, área construída e ano de construção. Carga anual." },
-      { fonte: "Anúncios de imóveis", uso: "Área privativa de cada planta. Coleta semanal, priorizando prédios com mais vendas e selo mais fraco." },
+      { fonte: "Anúncios de imóveis", uso: "Área privativa de cada planta. Coletada quando o prédio é consultado e ainda tem área estimada (fila de calibração, de hora em hora)." },
       { fonte: "Editais de leilão", uso: "Área privativa oficial da unidade (matrícula ou laudo). Coleta semanal." },
     ],
     metodo: [

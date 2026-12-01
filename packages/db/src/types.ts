@@ -159,14 +159,14 @@ isOneToOne: false
                   ]
                 },"m2_execucoes_ingestao": {
                   Row: {
-                    "arquivo_hash": string | null,"arquivo_url": string | null,"atualizado_em": string,"caminho_storage": string | null,"concluida_em": string | null,"criado_em": string,"fonte": Database["public"]['Enums']["m2_fonte_dado"],"id": string,"iniciada_em": string,"linhas_descartadas": number,"linhas_gravadas": number,"linhas_lidas": number,"mensagem_erro": string | null,"referencia": string | null,"rotina": string,"status": Database["public"]['Enums']["m2_status_execucao"]
+                    "arquivo_hash": string | null,"arquivo_url": string | null,"atualizado_em": string,"caminho_storage": string | null,"concluida_em": string | null,"creditos_firecrawl": number | null,"criado_em": string,"fonte": Database["public"]['Enums']["m2_fonte_dado"],"id": string,"iniciada_em": string,"linhas_descartadas": number,"linhas_gravadas": number,"linhas_lidas": number,"mensagem_erro": string | null,"referencia": string | null,"rotina": string,"status": Database["public"]['Enums']["m2_status_execucao"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "arquivo_hash"?: string | null,"arquivo_url"?: string | null,"atualizado_em"?: string,"caminho_storage"?: string | null,"concluida_em"?: string | null,"criado_em"?: string,"fonte": Database["public"]['Enums']["m2_fonte_dado"],"id"?: string,"iniciada_em"?: string,"linhas_descartadas"?: number,"linhas_gravadas"?: number,"linhas_lidas"?: number,"mensagem_erro"?: string | null,"referencia"?: string | null,"rotina": string,"status"?: Database["public"]['Enums']["m2_status_execucao"]
+                    "arquivo_hash"?: string | null,"arquivo_url"?: string | null,"atualizado_em"?: string,"caminho_storage"?: string | null,"concluida_em"?: string | null,"creditos_firecrawl"?: number | null,"criado_em"?: string,"fonte": Database["public"]['Enums']["m2_fonte_dado"],"id"?: string,"iniciada_em"?: string,"linhas_descartadas"?: number,"linhas_gravadas"?: number,"linhas_lidas"?: number,"mensagem_erro"?: string | null,"referencia"?: string | null,"rotina": string,"status"?: Database["public"]['Enums']["m2_status_execucao"]
                   }
                   Update: {
-                    "arquivo_hash"?: string | null,"arquivo_url"?: string | null,"atualizado_em"?: string,"caminho_storage"?: string | null,"concluida_em"?: string | null,"criado_em"?: string,"fonte"?: Database["public"]['Enums']["m2_fonte_dado"],"id"?: string,"iniciada_em"?: string,"linhas_descartadas"?: number,"linhas_gravadas"?: number,"linhas_lidas"?: number,"mensagem_erro"?: string | null,"referencia"?: string | null,"rotina"?: string,"status"?: Database["public"]['Enums']["m2_status_execucao"]
+                    "arquivo_hash"?: string | null,"arquivo_url"?: string | null,"atualizado_em"?: string,"caminho_storage"?: string | null,"concluida_em"?: string | null,"creditos_firecrawl"?: number | null,"criado_em"?: string,"fonte"?: Database["public"]['Enums']["m2_fonte_dado"],"id"?: string,"iniciada_em"?: string,"linhas_descartadas"?: number,"linhas_gravadas"?: number,"linhas_lidas"?: number,"mensagem_erro"?: string | null,"referencia"?: string | null,"rotina"?: string,"status"?: Database["public"]['Enums']["m2_status_execucao"]
                   }
                   Relationships: [
                     
@@ -188,6 +188,38 @@ isOneToOne: false
       columns: ["bairro_id"]
 isOneToOne: false
       referencedRelation: "m2_bairros"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"m2_fila_calibracao": {
+                  Row: {
+                    "atualizado_em": string,"cliente_id": string | null,"coletado_em": string | null,"criado_em": string,"entrou_em": string,"execucao_id": string | null,"predio_id": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "atualizado_em"?: string,"cliente_id"?: string | null,"coletado_em"?: string | null,"criado_em"?: string,"entrou_em"?: string,"execucao_id"?: string | null,"predio_id": string,"status"?: string
+                  }
+                  Update: {
+                    "atualizado_em"?: string,"cliente_id"?: string | null,"coletado_em"?: string | null,"criado_em"?: string,"entrou_em"?: string,"execucao_id"?: string | null,"predio_id"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "m2_fila_calibracao_cliente_id_fkey"
+      columns: ["cliente_id"]
+isOneToOne: false
+      referencedRelation: "m2_clientes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "m2_fila_calibracao_execucao_id_fkey"
+      columns: ["execucao_id"]
+isOneToOne: false
+      referencedRelation: "m2_execucoes_ingestao"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "m2_fila_calibracao_predio_id_fkey"
+      columns: ["predio_id"]
+isOneToOne: true
+      referencedRelation: "m2_predios"
       referencedColumns: ["id"]
     }
                   ]
@@ -696,6 +728,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "concluida_em": string,"iniciada_em": string,"linhas_gravadas": number,"linhas_lidas": number,"mensagem_erro": string,"rotina": string,"status": Database["public"]['Enums']["m2_status_execucao"]
             }[]
+                           },
+"m2_enfileira_calibracao":
+{ Args: { "p_max_conta_dia": number,"p_predio": string,"p_recoleta_dias": number,"p_token": string | null }; Returns: string
                            },
 "m2_unidades_por_sql":
 { Args: { "sqls": (string)[] }; Returns: {

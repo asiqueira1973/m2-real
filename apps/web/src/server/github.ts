@@ -11,6 +11,7 @@ export const WORKFLOW_DA_ROTINA: Readonly<Record<Rotina, string>> = {
   "coleta-anuncios": "coleta-anuncios.yml",
   "coleta-leiloes": "coleta-leiloes.yml",
   calibracao: "calibracao.yml",
+  "coleta-fila": "coleta-fila.yml",
 };
 
 /** Recebe: texto. Devolve: a rotina, se for uma das da 4.4; senão nulo. */

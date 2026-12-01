@@ -153,9 +153,10 @@ Vercel ┌───────────────────────�
 |---|---|---|
 | `ingestao-itbi` | Dia 8 de cada mês, 06:10 (America/Sao_Paulo), e manual | Baixa a planilha do ano corrente; se mudou (hash), reprocessa o ano |
 | `ingestao-iptu` | 15 de fevereiro, anual, e manual | Carrega a emissão geral do ano |
-| `coleta-anuncios` | Toda segunda-feira, 05:40, e manual | Coleta para até 150 prédios priorizados (regra 11.13) |
+| `coleta-anuncios` | Só manual (a semanal foi desligada em 01/12/2026, épico 8.20) | Coleta para até 150 prédios priorizados (regra 11.13) |
 | `coleta-leiloes` | Toda quarta-feira, 05:40, e manual | Busca editais para até 100 prédios priorizados e para as guias de arrematação/consolidação fiduciária (regra 11.19) |
 | `calibracao` | Ao fim de cada rotina acima | Recalcula plantas, fatores de referência, vendas consolidadas e cobertura |
+| `coleta-fila` (8.20) | De hora em hora (minuto 23), e manual | Coleta os anúncios só dos prédios da fila de calibração (regra 11.24) e roda a calibração se gravou algum |
 
 ---
 
@@ -792,6 +793,7 @@ As telas **[Admin]** ficam em `/painel` (épico 8.11; antes ficavam na raiz). A 
 | 11.21 | Limite de contas novas | No máximo 50 contas de cliente criadas nas últimas 24 h. Acima disso, o login mostra a mensagem da seção 15. Quem já tem conta entra sempre; conta bloqueada não entra | OAuth (8.10) |
 | 11.23 | Teste do site | O "Teste aqui" mostra o prédio e as 3 vendas mais recentes (36 meses), com data, valor e vaga. Uma busca por IP a cada 30 dias: repetir o mesmo prédio não conta e endereço não encontrado não gasta. Turnstile (Cloudflare) contra robôs. O IP nunca é guardado, só o HMAC dele (`m2_testes_site`), apagado depois da janela | site (8.13) |
 | 11.22 | Limite de uso do MCP | Por conta de cliente, somando todos os tokens OAuth dela (inclusive os revogados), conforme a categoria (8.18, decisão do usuário em 30/11/2026): **Básico** até 30 chamadas no minuto corrente e 60 nas últimas 24 h, cerca de 20 perguntas ao assistente; **Pro** até 30 no minuto e 600 em 24 h; **Admin** sem limite (o uso continua registrado). Histórico do Básico (8.17, decisão do usuário em 30/11/2026; antes, 30 e 1.000 por token; o limite por minuto foi de 10 para 30 no mesmo dia, para o teste do revisor do diretório de conectores não cair no limite numa rajada). Só conta a chamada de ferramenta (`tools/call`): mensagens de protocolo (`initialize`, `notifications/*`, `tools/list`, `ping`) só conferem o token, para que conectar um assistente não gaste o limite (correção de 30/11/2026). A chamada recusada não conta e recebe 429 com o tempo de espera. Chaves do painel não têm limite | MCP (8.10) |
+| 11.24 | Calibração sob demanda | O prédio consultado pelo MCP (`ficha_predio`, `vendas_predio` e o prédio de referência de `comparaveis`) que tem planta não especial com selo `estimada` ou `sem_dado` entra na fila de calibração (`m2_fila_calibracao`), uma vez só, se não foi coletado nos últimos 90 dias (11.13). Só token OAuth enfileira (a chave do painel não); cada conta põe no máximo 10 prédios novos em 24 h. A rotina `coleta-fila` (de hora em hora) coleta até 30 prédios por execução, do mais antigo, com até 150 créditos do Firecrawl em 24 h; prédio que parou no teto volta para a fila. A resposta ganha `calibracao` com a situação (`na_fila`, `coletado` ou `estimada`) e a mensagem da seção 15. Substitui a coleta semanal automática de anúncios (decisão do usuário, 01/12/2026) | MCP e ingestão (8.20) |
 | 11.18 | O que não é automático | A **descontar o valor das vagas inclusas** no preço não é feito no MVP: o m² é devolvido com a informação `vagas_inclusas_area` e o agente decide. Também não há correção monetária dos preços antigos | — |
 
 **Tabela 11.2: bairros, CEPs e grafias aceitas**
@@ -862,6 +864,8 @@ Autenticação: token OAuth (6.5), com os limites da regra 11.22, ou chave de AP
 
 Todas as respostas incluem `fonte: "ITBI Prefeitura de SP + IPTU GeoSampa + calibração Fechou por Quanto"` e `atualizado_em` (última calibração concluída).
 
+**Calibração sob demanda (8.20; regra 11.24):** `ficha_predio`, `vendas_predio` e `comparaveis` ganham o campo `calibracao: { situacao, mensagem }` quando o prédio tem planta com área só estimada. `situacao` = `na_fila` (entrou ou já estava na fila), `coletado` (pesquisado em anúncios nos últimos 90 dias, sem metragem melhor) ou `estimada` (chave do painel ou limite da conta). Sem planta estimada, o campo não aparece.
+
 ### 13.3 Schema de extração dos anúncios
 
 Desde o épico 8.15, o schema abaixo é a saída estruturada pedida à Claude API sobre o markdown da página (todos os campos anuláveis). Nos editais de leilão, as páginas de lote continuam com a extração JSON do Firecrawl.
@@ -931,6 +935,9 @@ Português claro, sem jargão. Mensagens fixas:
 |---|---|
 | MCP sem chave/chave inválida | "Chave de API inválida ou revogada." |
 | MCP fora da cobertura | "Este endereço não está na base do Fechou por Quanto, que hoje cobre Perdizes, Pompeia, Pinheiros, Vila Madalena, Alto de Pinheiros, Alto da Lapa, Higienópolis, Jardins, Cerqueira César, Itaim Bibi, Moema, Vila Nova Conceição, Brooklin, Campo Belo, República e Santa Cecília." (a lista sai de `packages/ingestao/src/config/bairros.ts`) |
+| MCP prédio na fila de calibração (11.24) | "A área privativa deste prédio ainda é estimada. Ele entrou na fila de calibração; a metragem pode estar atualizada em cerca de 2 horas." |
+| MCP prédio já pesquisado (11.24) | "A área privativa deste prédio ainda é estimada. Ele foi pesquisado em anúncios em dd/mm/aaaa e não há metragem melhor por enquanto." |
+| MCP prédio com área estimada, sem fila (11.24) | "A área privativa deste prédio ainda é estimada." |
 | MCP prédio sem vendas no período | "Nenhuma venda registrada neste prédio no período. A ferramenta comparaveis mostra vendas parecidas no bairro." (antes "Use a ferramenta comparaveis…"; o diretório de conectores do Claude reprova textos que dão ordens ao modelo, 30/11/2026) |
 | Painel sem perfil | "Acesso não autorizado. Fale com o administrador do Fechou por Quanto." |
 | Lista vazia de revisão | "Nada para revisar agora." |
@@ -1232,6 +1239,8 @@ O agente de código deve **perguntar em vez de assumir** quando cruzar com estes
 **Épico 8.18 (30/11/2026): categorias de conta do MCP.** A pedido do usuário, as contas de cliente MCP ganharam categoria: Básico (padrão, 60 chamadas por dia), Pro (600 por dia, concedido pelo admin no painel, sem pagamento por enquanto) e Admin (sem limite, só a conta do responsável de produto). O limite por minuto é 30 nas duas categorias com teto. O Pro não é anunciado no site.
 
 **Épico 8.19 (30/11/2026): República e Santa Cecília.** A pedido do usuário, a cobertura passou a 16 bairros. Por decisão dele, Vila Buarque entra como República e Campos Elíseos como Santa Cecília. Como o IPTU chama quase todo o centro de "CENTRO", essa grafia conta como República só nos CEPs em que os nomes República/Vila Buarque superam os da Sé, da Luz e de Santa Efigênia; o resto fica fora.
+
+**Épico 8.20 (01/12/2026): calibração sob demanda.** Com ~40 plantas de área exata por rodada semanal, cobrir os ~8.000 prédios com venda levaria anos, e boa parte do crédito ia para prédios que ninguém consulta. A pedido do usuário, a coleta semanal automática de anúncios foi desligada (fica manual) e o prédio consultado pelo MCP com área estimada entra numa fila (regra 11.24), coletada de hora em hora; a resposta avisa que a metragem pode estar atualizada em cerca de 2 horas. Antes, no mesmo dia, o QuintoAndar saiu da coleta (406 de 854 páginas, 4 áreas úteis) e a Attria entrou (A4); o Chaves na Mão ficou de fora (os termos de uso proíbem coleta automatizada). A saúde (O2) passou a aceitar rotina sob demanda, sem cobrança de atraso; a calibração é cobrada a cada 35 dias. Cada execução passou a registrar os créditos do Firecrawl (`creditos_firecrawl`).
 
 ---
 

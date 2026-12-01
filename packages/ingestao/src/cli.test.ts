@@ -3,14 +3,16 @@ import { limitFromEnv, parseArgs } from "./cli.js";
 import { ROTINAS } from "./config/regras.js";
 
 describe("cli: rotinas da seção 4.4", () => {
-  it("aceita as cinco rotinas do spec", () => {
+  it("aceita as seis rotinas do spec (8.20: a fila de calibração entrou)", () => {
     expect(ROTINAS).toEqual([
       "ingestao-itbi",
       "ingestao-iptu",
       "coleta-anuncios",
       "coleta-leiloes",
       "calibracao",
+      "coleta-fila",
     ]);
+    expect(parseArgs(["fila"])).toEqual({ rotina: "coleta-fila", args: [] });
     for (const r of ROTINAS) expect(parseArgs([r, "2025"])).toEqual({ rotina: r, args: ["2025"] });
   });
 

@@ -9,7 +9,7 @@ Visão rápida das peças:
 | Peça | Onde | O que faz |
 |---|---|---|
 | Banco | Supabase (Postgres) — local (Docker) e o projeto remoto **BANCO DE TESTE** | 19 tabelas `m2_*`, 10 enums, 29 funções, 13 triggers, 16 políticas RLS |
-| Ingestão | `packages/ingestao/src/`, entrada em `cli.ts` | Rotinas `ingestao-iptu`, `ingestao-itbi`, `coleta-anuncios`, `coleta-leiloes`, `calibracao` e a `vigia` |
+| Ingestão | `packages/ingestao/src/`, entrada em `cli.ts` | Rotinas `ingestao-iptu`, `ingestao-itbi`, `coleta-anuncios`, `coleta-leiloes`, `calibracao`, `coleta-fila` (8.20) e a `vigia` |
 | Automação | `.github/workflows/` | Agenda as rotinas no GitHub Actions; CI |
 | Painel | `apps/web/src/app/(auth)` e `(painel)` | Telas do admin (Next.js 16), leitura com a sessão do usuário (RLS) |
 | MCP | `apps/web/src/app/api/mcp/route.ts` → `src/server/mcp/` | 5 ferramentas somente leitura para agentes, com token OAuth ou chave de API |
@@ -665,6 +665,12 @@ Ordem:
 6. **Gravação**: upsert por `url`, exceto anúncio com `casado_manual` (não é tocado; se a leitura disso falhar, erro em vez de gravar às cegas).
 7. Ao fim do prédio, `ultima_coleta_em = agora`.
 - **Limites e erros**: teto de créditos (`FIRECRAWL_MAX_CREDITOS_EXECUCAO`, padrão 100 no código): antes de cada chamada, se o custo previsto (busca 2, scrape 5) passa do teto, a rodada para e **conclui**, com "créditos usados: N de T (parou no teto)" no log. 429/5xx: 3 tentativas com 10, 30 e 90 s; depois o prédio é pulado **sem** atualizar `ultima_coleta_em`.
+
+### 5.14.1 `coleta-fila` e calibração sob demanda (épico 8.20; regra 11.24)
+- **Entrada na fila (MCP).** `ficha_predio`, `vendas_predio` e `comparaveis` (prédio de referência) chamam `calibrationFor` (`src/server/mcp/calibracao.ts`): lê as plantas do prédio; se alguma planta não especial é `estimada` ou `sem_dado` e a requisição veio com token OAuth (o `mcpHandler` abre `contextoMcp`, um `AsyncLocalStorage` com o id do token), chama `m2_enfileira_calibracao(prédio, token, FILA_MAX_PREDIOS_CONTA_DIA, COLETA_RECOLETA_DIAS)`. A função, com trava consultiva por prédio e por conta, devolve `na_fila` (entrou ou já estava), `coletado` (coleta há menos de 90 dias), `sem_conta` ou `limite` (10 prédios novos da conta em 24 h). A resposta ganha `calibracao: { situacao, mensagem }` (mensagens da seção 15). Chave do painel não enfileira.
+- **Rotina (`src/anuncios/fila.ts`, `.github/workflows/coleta-fila.yml`, de hora em hora no minuto 23).** Soma `creditos_firecrawl` das execuções `coleta-fila` das últimas 24 h; orçamento = mínimo entre `FILA_MAX_CREDITOS_DIA` (150) menos o gasto e o teto por execução (`ANUNCIO_MAX_CREDITOS_EXECUCAO`). Sem orçamento ou com a fila vazia, termina sem abrir execução. Senão pega até `FILA_MAX_PREDIOS_EXECUCAO` (30) prédios `na_fila`, do mais antigo, marca `coletando` e roda `runAdsCollection` com `predioIds` e `rotina: "coleta-fila"` (o fluxo da 5.14 sem a prioridade). Depois, quem teve `ultima_coleta_em` gravada vira `coletado` (com `execucao_id`); o resto volta para `na_fila`. Em erro, todos voltam e o erro sobe. O workflow roda a `calibracao` só se a fila gravou algum anúncio (`calibrar` no `GITHUB_OUTPUT`).
+- **Créditos.** `runAdsCollection` devolve `creditosFirecrawl`, gravado em `m2_execucoes_ingestao.creditos_firecrawl` (todas as coletas de anúncios).
+- **Saúde (O2).** `coleta-anuncios` (agora manual) e `coleta-fila` têm `SAUDE_ATRASO_MAXIMO_DIAS = null`: só falha e execução travada contam. A `calibracao` é cobrada a cada 35 dias.
 
 ### 5.15 `coleta-leiloes` (épico 8.5.1)
 1. **Alvos (11.19)**: (a) prédios com guia de natureza "4." ou "17." nos últimos 36 meses, da mais recente; (b) os 100 de maior prioridade sem planta `confirmada`; o filtro de `ultima_coleta_leilao_em` (nula ou > 180 dias) vem **antes** do corte dos 100; teto `LEILAO_MAX_ALVOS_EXECUCAO` (100).

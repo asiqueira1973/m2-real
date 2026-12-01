@@ -20,6 +20,8 @@ export interface RoutineResult {
   arquivoUrl?: string | null;
   arquivoHash?: string | null;
   caminhoStorage?: string | null;
+  /** Épico 8.20: créditos do Firecrawl gastos (coletas); é daqui que sai o teto diário da fila (11.24). */
+  creditosFirecrawl?: number | null;
 }
 
 /** Dados que a rotina pode gravar na execução enquanto roda (ex.: referência e hash). */
@@ -106,6 +108,7 @@ export function supabaseExecutionStore(db: M2Client): ExecutionStore {
           ...(r.arquivoUrl !== undefined && { arquivo_url: r.arquivoUrl }),
           ...(r.arquivoHash !== undefined && { arquivo_hash: r.arquivoHash }),
           ...(r.caminhoStorage !== undefined && { caminho_storage: r.caminhoStorage }),
+          ...(r.creditosFirecrawl !== undefined && { creditos_firecrawl: r.creditosFirecrawl }),
         })
         .eq("id", id);
       if (error) throw new Error(`Falha ao concluir execução: ${error.message}`);
