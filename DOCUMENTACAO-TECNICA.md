@@ -57,7 +57,7 @@ Seed em `supabase/seed.sql` (tabela 11.2), idempotente por `slug`.
 | `padroes_nome` | text[] | Regex aplicadas ao campo bairro já normalizado (regra 11.2) |
 | `ativo` | boolean, default true | Bairro em uso (a montagem do IPTU e a atribuição de bairro do ITBI leem só os ativos) |
 
-Bairros e prefixos: Perdizes (050, 0125), Pompeia (050), Pinheiros (054), Vila Madalena (054), Alto de Pinheiros (054), Alto da Lapa (050, 054), Higienópolis (012, 013), Jardins (014), Cerqueira César (013, 014, 0540), Itaim Bibi (045).
+Bairros e prefixos: Perdizes (050, 0125), Pompeia (050), Pinheiros (054), Vila Madalena (054), Alto de Pinheiros (054), Alto da Lapa (050, 054), Higienópolis (012, 013), Jardins (014), Cerqueira César (013, 014, 0540), Itaim Bibi (045); os da zona sul (8.14) e do centro (República e Santa Cecília, 8.19) usam prefixos de 5 dígitos, listados na tabela 11.2 do spec e nas migrations `20261126100000` e `20261201110000`.
 
 #### `m2_perfis` — quem entra no painel
 | Coluna | Tipo | Significado |

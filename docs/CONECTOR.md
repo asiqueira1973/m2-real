@@ -42,7 +42,7 @@ Todas só leem a base do Fechou por Quanto. Nenhuma grava dados nem acessa outro
 
 ## Bairros cobertos
 
-Perdizes, Pompeia, Pinheiros, Vila Madalena, Alto de Pinheiros, Alto da Lapa, Higienópolis, Jardins, Cerqueira César, Itaim Bibi, Moema, Vila Nova Conceição, Brooklin e Campo Belo. Endereço fora desses bairros recebe uma mensagem dizendo que não está na base.
+Perdizes, Pompeia, Pinheiros, Vila Madalena, Alto de Pinheiros, Alto da Lapa, Higienópolis, Jardins, Cerqueira César, Itaim Bibi, Moema, Vila Nova Conceição, Brooklin, Campo Belo, República (com Vila Buarque) e Santa Cecília (com Campos Elíseos). Endereço fora desses bairros recebe uma mensagem dizendo que não está na base.
 
 ## Limites de uso
 
