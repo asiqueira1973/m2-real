@@ -681,6 +681,60 @@ $$;
 ALTER FUNCTION "public"."m2_eh_admin"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."m2_enfileira_calibracao"("p_predio" "uuid", "p_token" "uuid", "p_max_conta_dia" integer, "p_recoleta_dias" integer) RETURNS "text"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_fila public.m2_fila_calibracao%rowtype;
+  v_ultima_coleta timestamptz;
+  v_cliente uuid;
+  v_na_conta integer;
+begin
+  perform pg_advisory_xact_lock(hashtext('m2_fila_calibracao:' || p_predio::text));
+
+  select * into v_fila from public.m2_fila_calibracao f where f.predio_id = p_predio;
+  if found and v_fila.status in ('na_fila', 'coletando') then
+    return 'na_fila';
+  end if;
+
+  select p.ultima_coleta_em into v_ultima_coleta from public.m2_predios p where p.id = p_predio;
+  if greatest(v_ultima_coleta, v_fila.coletado_em) > now() - make_interval(days => p_recoleta_dias) then
+    return 'coletado';
+  end if;
+
+  if p_token is null then
+    return 'sem_conta';
+  end if;
+  select t.cliente_id into v_cliente from public.m2_tokens_mcp t where t.id = p_token;
+  if v_cliente is null then
+    return 'sem_conta';
+  end if;
+
+  -- 11.24: limite por conta nas últimas 24 h (janela móvel, como a 11.22); a trava por conta serializa.
+  perform pg_advisory_xact_lock(hashtext('m2_fila_calibracao_conta:' || v_cliente::text));
+  select count(*) into v_na_conta from public.m2_fila_calibracao f
+   where f.cliente_id = v_cliente and f.entrou_em > now() - interval '24 hours';
+  if v_na_conta >= p_max_conta_dia then
+    return 'limite';
+  end if;
+
+  insert into public.m2_fila_calibracao as f (predio_id, cliente_id, status, entrou_em, coletado_em, execucao_id)
+  values (p_predio, v_cliente, 'na_fila', now(), null, null)
+  on conflict (predio_id) do update
+    set cliente_id = excluded.cliente_id, status = 'na_fila', entrou_em = now(), coletado_em = null, execucao_id = null;
+  return 'na_fila';
+end;
+$$;
+
+
+ALTER FUNCTION "public"."m2_enfileira_calibracao"("p_predio" "uuid", "p_token" "uuid", "p_max_conta_dia" integer, "p_recoleta_dias" integer) OWNER TO "postgres";
+
+
+COMMENT ON FUNCTION "public"."m2_enfileira_calibracao"("p_predio" "uuid", "p_token" "uuid", "p_max_conta_dia" integer, "p_recoleta_dias" integer) IS 'Regra 11.24 (épico 8.20): põe o prédio consultado na fila de calibração; devolve na_fila, coletado, sem_conta ou limite.';
+
+
+
 CREATE OR REPLACE FUNCTION "public"."m2_entra_cliente"("p_sub" "text", "p_email" "text", "p_limite_novos_dia" integer) RETURNS TABLE("cliente_id" "uuid", "situacao" "text")
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -1385,11 +1439,16 @@ CREATE TABLE IF NOT EXISTS "public"."m2_execucoes_ingestao" (
     "iniciada_em" timestamp with time zone DEFAULT "now"() NOT NULL,
     "concluida_em" timestamp with time zone,
     "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "atualizado_em" timestamp with time zone DEFAULT "now"() NOT NULL
+    "atualizado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "creditos_firecrawl" integer
 );
 
 
 ALTER TABLE "public"."m2_execucoes_ingestao" OWNER TO "postgres";
+
+
+COMMENT ON COLUMN "public"."m2_execucoes_ingestao"."creditos_firecrawl" IS 'Créditos do Firecrawl gastos na execução (8.20; regra 11.24). Nulo nas rotinas que não usam o Firecrawl.';
+
 
 
 CREATE TABLE IF NOT EXISTS "public"."m2_fatores_referencia" (
@@ -1408,6 +1467,26 @@ CREATE TABLE IF NOT EXISTS "public"."m2_fatores_referencia" (
 
 
 ALTER TABLE "public"."m2_fatores_referencia" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."m2_fila_calibracao" (
+    "predio_id" "uuid" NOT NULL,
+    "cliente_id" "uuid",
+    "status" "text" DEFAULT 'na_fila'::"text" NOT NULL,
+    "entrou_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "coletado_em" timestamp with time zone,
+    "execucao_id" "uuid",
+    "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "atualizado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "m2_fila_calibracao_status_check" CHECK (("status" = ANY (ARRAY['na_fila'::"text", 'coletando'::"text", 'coletado'::"text"])))
+);
+
+
+ALTER TABLE "public"."m2_fila_calibracao" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."m2_fila_calibracao" IS 'Fila de calibração sob demanda (regra 11.24; épico 8.20): prédios consultados pelo MCP com área estimada.';
+
 
 
 CREATE TABLE IF NOT EXISTS "public"."m2_oauth_clientes" (
@@ -1656,6 +1735,11 @@ ALTER TABLE ONLY "public"."m2_fatores_referencia"
 
 
 
+ALTER TABLE ONLY "public"."m2_fila_calibracao"
+    ADD CONSTRAINT "m2_fila_calibracao_pkey" PRIMARY KEY ("predio_id");
+
+
+
 ALTER TABLE ONLY "public"."m2_oauth_clientes"
     ADD CONSTRAINT "m2_oauth_clientes_pkey" PRIMARY KEY ("id");
 
@@ -1781,6 +1865,18 @@ CREATE INDEX "m2_editais_leilao_unidade_idx" ON "public"."m2_editais_leilao" USI
 
 
 CREATE INDEX "m2_fatores_referencia_bairro_idx" ON "public"."m2_fatores_referencia" USING "btree" ("bairro_id");
+
+
+
+CREATE INDEX "m2_fila_calibracao_cliente_entrou_idx" ON "public"."m2_fila_calibracao" USING "btree" ("cliente_id", "entrou_em");
+
+
+
+CREATE INDEX "m2_fila_calibracao_execucao_idx" ON "public"."m2_fila_calibracao" USING "btree" ("execucao_id");
+
+
+
+CREATE INDEX "m2_fila_calibracao_status_entrou_idx" ON "public"."m2_fila_calibracao" USING "btree" ("status", "entrou_em");
 
 
 
@@ -1920,6 +2016,10 @@ CREATE OR REPLACE TRIGGER "m2_fatores_referencia_atualizado_em" BEFORE UPDATE ON
 
 
 
+CREATE OR REPLACE TRIGGER "m2_fila_calibracao_atualizado_em" BEFORE UPDATE ON "public"."m2_fila_calibracao" FOR EACH ROW EXECUTE FUNCTION "public"."m2_atualizar_atualizado_em"();
+
+
+
 CREATE OR REPLACE TRIGGER "m2_perfis_atualizado_em" BEFORE UPDATE ON "public"."m2_perfis" FOR EACH ROW EXECUTE FUNCTION "public"."m2_atualizar_atualizado_em"();
 
 
@@ -1991,6 +2091,21 @@ ALTER TABLE ONLY "public"."m2_editais_leilao"
 
 ALTER TABLE ONLY "public"."m2_fatores_referencia"
     ADD CONSTRAINT "m2_fatores_referencia_bairro_id_fkey" FOREIGN KEY ("bairro_id") REFERENCES "public"."m2_bairros"("id");
+
+
+
+ALTER TABLE ONLY "public"."m2_fila_calibracao"
+    ADD CONSTRAINT "m2_fila_calibracao_cliente_id_fkey" FOREIGN KEY ("cliente_id") REFERENCES "public"."m2_clientes"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."m2_fila_calibracao"
+    ADD CONSTRAINT "m2_fila_calibracao_execucao_id_fkey" FOREIGN KEY ("execucao_id") REFERENCES "public"."m2_execucoes_ingestao"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."m2_fila_calibracao"
+    ADD CONSTRAINT "m2_fila_calibracao_predio_id_fkey" FOREIGN KEY ("predio_id") REFERENCES "public"."m2_predios"("id") ON DELETE CASCADE;
 
 
 
@@ -2161,6 +2276,13 @@ CREATE POLICY "m2_fatores_referencia_leitura_admin" ON "public"."m2_fatores_refe
 
 
 
+ALTER TABLE "public"."m2_fila_calibracao" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "m2_fila_calibracao_leitura_admin" ON "public"."m2_fila_calibracao" FOR SELECT TO "authenticated" USING (( SELECT "public"."m2_eh_admin"() AS "m2_eh_admin"));
+
+
+
 ALTER TABLE "public"."m2_oauth_clientes" ENABLE ROW LEVEL SECURITY;
 
 
@@ -2319,6 +2441,11 @@ GRANT ALL ON FUNCTION "public"."m2_define_categoria_cliente"("p_cliente_id" "uui
 REVOKE ALL ON FUNCTION "public"."m2_eh_admin"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."m2_eh_admin"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."m2_eh_admin"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."m2_enfileira_calibracao"("p_predio" "uuid", "p_token" "uuid", "p_max_conta_dia" integer, "p_recoleta_dias" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_enfileira_calibracao"("p_predio" "uuid", "p_token" "uuid", "p_max_conta_dia" integer, "p_recoleta_dias" integer) TO "service_role";
 
 
 
@@ -2487,6 +2614,11 @@ GRANT SELECT ON TABLE "public"."m2_execucoes_ingestao" TO "authenticated";
 GRANT ALL ON TABLE "public"."m2_fatores_referencia" TO "service_role";
 GRANT SELECT ON TABLE "public"."m2_fatores_referencia" TO "anon";
 GRANT SELECT ON TABLE "public"."m2_fatores_referencia" TO "authenticated";
+
+
+
+GRANT ALL ON TABLE "public"."m2_fila_calibracao" TO "service_role";
+GRANT SELECT ON TABLE "public"."m2_fila_calibracao" TO "authenticated";
 
 
 
