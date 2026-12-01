@@ -69,6 +69,21 @@ describe("regra 11.9: selo pelos anúncios", () => {
       [{ id: "grande", areaIptu: 160 }, { id: "pequena", areaIptu: 100 }]);
     expect(ev.map((e) => [e.plantaId, e.area])).toEqual([["pequena", 70], ["grande", 110]]);
   });
+
+  it("anúncio com área privativa maior que a área IPTU da planta é desprezado (caso Av. Iraí, 534: 69 m² numa planta de 66 m²)", () => {
+    const plantas = [{ id: "p66", areaIptu: 66 }, { id: "p98", areaIptu: 98 }];
+    const anuncio = (id: string, plantaId: string, area: number) =>
+      ({ id, plantaId, fonte: "anuncio" as const, areaPrivativa: area, areaMin: null, areaMax: null, vagas: null, quartos: null });
+    expect(adEvidence(anuncio("a", "p66", 69), plantas)).toEqual([]);
+    expect(adEvidence(anuncio("b", "p66", 66), plantas).map((e) => e.area)).toEqual([66]);
+    expect(adEvidence(anuncio("c", "p98", 74), plantas).map((e) => e.area)).toEqual([74]);
+  });
+
+  it("faixa de página de condomínio: cada ponta maior que a área IPTU da sua planta é desprezada", () => {
+    const ev = adEvidence({ id: "a", plantaId: "pequena", fonte: "pagina_condominio", areaPrivativa: null, areaMin: 70, areaMax: 170, vagas: null, quartos: null },
+      [{ id: "grande", areaIptu: 160 }, { id: "pequena", areaIptu: 100 }]);
+    expect(ev.map((e) => [e.plantaId, e.area])).toEqual([["pequena", 70]]);
+  });
 });
 
 describe("regras 11.9 e 11.10: estimada pelo fator de referência", () => {
