@@ -4,7 +4,7 @@
  * só o que mudou.
  */
 import {
-  CALIBRADA_CONCORDANCIA, CALIBRADA_MIN_EVIDENCIAS, COERENCIA_FATOR_PREDIO, COERENCIA_MIN_PLANTAS, EDITAIS_CONCORDANCIA,
+  ANUNCIO_FATOR_MAX, CALIBRADA_CONCORDANCIA, CALIBRADA_MIN_EVIDENCIAS, COERENCIA_FATOR_PREDIO, COERENCIA_MIN_PLANTAS, EDITAIS_CONCORDANCIA,
   EDITAL_DIVERGENCIA_ANUNCIOS, ESPECIAL_MAX_UNIDADES, ESPECIAL_RAZAO_AREA, INDICATIVA_CONCORDANCIA, INDICATIVA_MIN_EVIDENCIAS,
 } from "../config/regras.js";
 import type { Selo } from "./consolidar.js";
@@ -101,16 +101,24 @@ export function isLocked(p: Pick<PlantaEstado, "selo" | "fonteArea">): boolean {
  * Página de condomínio com faixa (min < max) num prédio de exatamente 2 plantas: o mínimo vai para a
  * planta menor e o máximo para a maior (combinado no 8.5, anuncios/casamento.ts). Nos outros casos, a
  * área única do anúncio (ou a faixa degenerada min = max) vai para a planta casada.
+ * Evidência com área maior que ANUNCIO_FATOR_MAX × a área IPTU da sua planta é desprezada (11.9): a área
+ * privativa não passa da construída, então o anúncio está errado ou casou com a planta errada.
  * Recebe: o anúncio e as plantas do prédio. Devolve: as evidências (pode ser vazio).
  */
 export function adEvidence(a: AnuncioCasado, plantasDoPredio: readonly Pick<PlantaEstado, "id" | "areaIptu">[]): EvidenciaAnuncio[] {
   const base = { id: a.id, fonte: a.fonte, vagas: a.vagas, quartos: a.quartos };
+  const iptuDe = new Map(plantasDoPredio.map((p) => [p.id, p.areaIptu]));
+  // 11.9: sem a área IPTU da planta não há como checar; a evidência segue como antes.
+  const cabe = (e: EvidenciaAnuncio) => {
+    const iptu = iptuDe.get(e.plantaId);
+    return iptu === undefined || e.area <= ANUNCIO_FATOR_MAX * iptu;
+  };
   if (a.fonte === "pagina_condominio" && a.areaMin !== null && a.areaMax !== null && a.areaMin < a.areaMax && plantasDoPredio.length === 2) {
     const [menor, maior] = [...plantasDoPredio].sort((x, y) => x.areaIptu - y.areaIptu) as [typeof plantasDoPredio[0], typeof plantasDoPredio[0]];
-    return [{ ...base, plantaId: menor.id, area: a.areaMin }, { ...base, plantaId: maior.id, area: a.areaMax }];
+    return [{ ...base, plantaId: menor.id, area: a.areaMin }, { ...base, plantaId: maior.id, area: a.areaMax }].filter(cabe);
   }
   const area = a.areaPrivativa ?? (a.areaMin !== null && a.areaMin === a.areaMax ? a.areaMin : null);
-  return area === null ? [] : [{ ...base, plantaId: a.plantaId, area }];
+  return area === null ? [] : [{ ...base, plantaId: a.plantaId, area }].filter(cabe);
 }
 
 /** Regra 11.9 (concordância). Recebe: áreas e a tolerância. Devolve: os índices das áreas a até `tol` da mediana de todas. */
