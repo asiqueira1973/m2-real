@@ -335,6 +335,12 @@ export const INDICATIVA_CONCORDANCIA = 0.08;
 /** Regra 11.9: "indicativa" por concordância a 8% exige ≥ 2 evidências (com 1 só, é indicativa direto). */
 export const INDICATIVA_MIN_EVIDENCIAS = 2;
 
+/**
+ * Regra 11.9 (decisão do usuário, 01/12/2026): a área privativa de um anúncio não pode passar de
+ * ANUNCIO_FATOR_MAX × a área IPTU (construída) da planta casada; acima disso a evidência é desprezada.
+ */
+export const ANUNCIO_FATOR_MAX = 1;
+
 /** Regra 11.9: 2+ editais na mesma planta valem pela mediana se concordam a 3%. */
 export const EDITAIS_CONCORDANCIA = 0.03;
 
