@@ -42,6 +42,11 @@ export interface Neighborhood {
   slug: string;
   prefixosCep: string[];
   padroesNome: string[];
+  /**
+   * Regra 11.2, passo 5: quadras ("setor-quadra", ex. "024-059") que pertencem ao bairro, usadas só
+   * quando campo e votos não decidem (vilas do Alto da Lapa cujo campo bairro vem vazio ou com lixo).
+   */
+  quadras?: string[];
 }
 
 export interface Unit {
@@ -136,6 +141,18 @@ export function matchNeighborhoodByField(
     (b) => b.prefixosCep.some((p) => cep.startsWith(p)) && b.padroesNome.some((p) => new RegExp(p).test(campo)),
   );
   return achados.length === 1 ? achados[0]!.id : null;
+}
+
+/**
+ * Regra 11.2, passo 5 (último recurso, depois do campo e dos votos): a quadra está na lista
+ * m2_bairros.quadras de exatamente um bairro, e o CEP tem o prefixo desse bairro.
+ * Recebe: quadra no formato "setor-quadra" ("024-059"), CEP (8 dígitos) e bairros.
+ * Devolve: id do bairro ou nulo.
+ */
+export function listedBlockNeighborhood(quadra: string, cep: string | null, bairros: readonly Neighborhood[]): number | null {
+  const achados = bairros.filter((b) => b.quadras?.includes(quadra));
+  if (achados.length !== 1 || !cep) return null;
+  return achados[0]!.prefixosCep.some((p) => cep.startsWith(p)) ? achados[0]!.id : null;
 }
 
 /**
@@ -250,6 +267,13 @@ export function assembleBuildings(
     const porQuadra = voteNeighborhood(votosQuadra.get(c.chave.slice(0, 7)) ?? [], c.cep, bairros);
     if (porQuadra !== null) {
       c.bairroId = porQuadra;
+      c.origem = "quadra";
+      continue;
+    }
+    // Passo 5 (último recurso): quadra listada em m2_bairros.quadras, com o CEP no prefixo do bairro.
+    const porLista = listedBlockNeighborhood(c.chave.slice(0, 7), c.cep, bairros);
+    if (porLista !== null) {
+      c.bairroId = porLista;
       c.origem = "quadra";
     }
   }

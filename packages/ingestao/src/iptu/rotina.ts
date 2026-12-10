@@ -101,8 +101,8 @@ async function obtainSource(db: M2Client, opts: IptuOptions): Promise<Source> {
 
 /** Lê os bairros ativos (seed da 7.6) no formato usado pela montagem. */
 export async function loadNeighborhoods(db: M2Client): Promise<Neighborhood[]> {
-  const { data, error } = await db.from("m2_bairros").select("id, slug, prefixos_cep, padroes_nome").eq("ativo", true);
+  const { data, error } = await db.from("m2_bairros").select("id, slug, prefixos_cep, padroes_nome, quadras").eq("ativo", true);
   if (error) throw new Error(`Falha ao ler m2_bairros: ${error.message}`);
   if (!data.length) throw new Error("m2_bairros está vazia: rode o seed (supabase/seed.sql, seção 7.6).");
-  return data.map((b) => ({ id: b.id, slug: b.slug, prefixosCep: b.prefixos_cep, padroesNome: b.padroes_nome }));
+  return data.map((b) => ({ id: b.id, slug: b.slug, prefixosCep: b.prefixos_cep, padroesNome: b.padroes_nome, quadras: b.quadras }));
 }
