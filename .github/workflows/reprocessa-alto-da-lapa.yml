@@ -1,0 +1,38 @@
+# Reprocessamento único da revisão dos limites do Alto da Lapa (regra 11.2, passo 5): IPTU, ITBI com --forcar e calibração.
+# Roda no push da branch de trabalho só quando este arquivo muda. Temporário: será apagado depois da execução.
+name: reprocessa-alto-da-lapa
+on:
+  push:
+    branches: [claude/limite-mcp-so-tools-call-79wrhk]
+    paths: [.github/workflows/reprocessa-alto-da-lapa.yml]
+concurrency: { group: ingestao-itbi, cancel-in-progress: false }
+permissions:
+  contents: read
+jobs:
+  reprocessa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    defaults: { run: { shell: bash } }  # com pipefail: o tee não esconde falha
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      BRUTOS_ARMAZEM: r2
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET: ${{ vars.R2_BUCKET }}
+      IPTU_ARQUIVO_URL: ${{ vars.IPTU_ARQUIVO_URL }}
+      ITBI_PAGINA_URL: ${{ vars.ITBI_PAGINA_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: iptu
+        run: npm run ingestao -- iptu 2026 2>&1 | tee /tmp/iptu.txt
+      - name: itbi
+        run: npm run ingestao -- itbi --forcar 2>&1 | tee /tmp/itbi.txt
+      - name: calibracao
+        run: npm run ingestao -- calibracao 2>&1 | tee /tmp/calib.txt
+      - if: always()
+        run: for f in iptu itbi calib; do [ -f /tmp/$f.txt ] && echo "::notice title=$f::$(tail -c 3000 /tmp/$f.txt | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"; done
