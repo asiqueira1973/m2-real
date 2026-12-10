@@ -217,3 +217,30 @@ describe("montagem: bairro por voto e prédios fora dos bairros cobertos (regra 
     expect(por("16")).toMatchObject({ numerosImovel: [115, 117, 125, 127] });
   });
 });
+
+describe("regra 11.2, passo 5: quadras do bairro como último recurso (Alto da Lapa, dez/2026)", () => {
+  const LAPA: Neighborhood[] = [
+    ...BAIRROS.filter((b) => b.id !== 6),
+    { id: 6, slug: "alto-da-lapa", prefixosCep: ["050", "054"], padroesNome: ["^ALTO DA LAPA$"], quadras: ["024-059"] },
+  ];
+  // Edifício 360º (Camburiú 651): campo com lixo, quadra e CEP sem nenhum prédio conhecido para votar.
+  const p360 = Array.from({ length: 4 }, (_, i) =>
+    row({ sql: `024059${String(i + 1).padStart(4, "0")}1`, numeroCondominio: "04-3", logradouro: "R CAMBURIU", numero: 651, bairro: "VGS 25M E 26P", cep: "05058020" }));
+
+  it("sem a lista, o prédio é descartado (comportamento anterior)", () => {
+    expect(assembleBuildings(p360, BAIRROS).buildings).toHaveLength(0);
+  });
+
+  it("com a quadra na lista, o prédio entra no bairro, com origem quadra", () => {
+    expect(assembleBuildings(p360, LAPA).buildings[0]).toMatchObject({ bairroId: 6, origemBairro: "quadra" });
+  });
+
+  it("a lista não vale se o CEP não tiver o prefixo do bairro", () => {
+    expect(assembleBuildings(p360.map((r) => ({ ...r, cep: "01310000" })), LAPA).buildings).toHaveLength(0);
+  });
+
+  it("a lista não passa por cima do campo nem do voto", () => {
+    const comCampo = p360.map((r) => ({ ...r, bairro: "PERDIZES" }));
+    expect(assembleBuildings(comCampo, LAPA).buildings[0]).toMatchObject({ bairroId: 1, origemBairro: "campo" });
+  });
+});

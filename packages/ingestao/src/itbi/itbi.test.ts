@@ -187,6 +187,35 @@ describe("regra 11.2 nas guias", () => {
   });
 });
 
+describe("regra 11.2 nas guias, passo 5: quadras do bairro como último recurso", () => {
+  const BAIRROS: Neighborhood[] = [
+    { id: 1, slug: "perdizes", prefixosCep: ["050", "0125"], padroesNome: ["^PERDIZES$"] },
+    { id: 6, slug: "alto-da-lapa", prefixosCep: ["050", "054"], padroesNome: ["^ALTO DA LAPA$"], quadras: ["024-059"] },
+  ];
+  const g = (sql: string, bairroCampo: string | null, cep: string | null): Guia =>
+    ({ ...toGuia(linha(), COL, "2025-07-01")!, sql, bairroCampo, cep, hashLinha: `${sql}-${bairroCampo}-${cep}` });
+
+  it("guia sem campo, SQL fora do IPTU e sem votos entra pela lista de quadras", () => {
+    const r = assignNeighborhoods([g("02405900011", "VGS 25M E 26P", "05058020")], BAIRROS, new Map());
+    expect(r.atribuidas[0]).toMatchObject({ bairroId: 6, origem: "quadra" });
+  });
+
+  it("CEP fora dos prefixos do bairro continua descartado", () => {
+    const r = assignNeighborhoods([g("02405900011", null, "01310000")], BAIRROS, new Map());
+    expect(r.atribuidas).toHaveLength(0);
+  });
+
+  it("quadra fora da lista continua descartada", () => {
+    const r = assignNeighborhoods([g("02408000011", null, "05048020")], BAIRROS, new Map());
+    expect(r.atribuidas).toHaveLength(0);
+  });
+
+  it("o campo vem antes da lista", () => {
+    const r = assignNeighborhoods([g("02405900011", "PERDIZES", "05058020")], BAIRROS, new Map());
+    expect(r.atribuidas[0]).toMatchObject({ bairroId: 1, origem: "campo" });
+  });
+});
+
 describe("página da Fazenda", () => {
   it("extrai links .xlsx absolutos, sem repetição", () => {
     const html = `<a href="https://x.sp.gov.br/a/GUIAS%20(28012026).xlsx">2025</a> <a href="/b/GUIAS-2024.xlsx">2024</a> <a href="/b/GUIAS-2024.xlsx">de novo</a> <a href="/c.pdf">pdf</a>`;
