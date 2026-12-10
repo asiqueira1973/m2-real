@@ -59,69 +59,43 @@ for (let de = 0; ; de += 1000) {
   if (data.length < 1000) break;
 }
 
-// ITBI.
-interface Agg { guias: number; compra: number; predios: Set<string>; semIptu: number; setores: Map<string, number>; quadras: Map<string, number>; bd: Map<string, number>; enderecos: Map<string, number>; anos: Map<string, number> }
-const porNome = new Map<string, Agg>();
+const top = (m: Map<string, number>, n: number) => [...m.entries()].sort((x, y) => y[1] - x[1]).slice(0, n).map(([k, v]) => `${k}:${v}`).join(",");
+// Segunda rodada: por quadra dos setores ao redor do Alto da Lapa.
+const SETORES = new Set(["023", "024", "080", "097", "098"]);
+interface Pred { chave: string; end: string; ano: number | null; aptos: number; guias: number; compra: number }
+const quadra = new Map<string, { nomes: Map<string, number>; predios: Map<string, Pred>; guias: number; guiasSemPredio: number; ceps: Map<string, number> }>();
+const q = (k: string) => { let e = quadra.get(k); if (!e) { e = { nomes: new Map(), predios: new Map(), guias: 0, guiasSemPredio: 0, ceps: new Map() }; quadra.set(k, e); } return e; };
+for (const r of iptu.rows) {
+  if (!SETORES.has(r.sql.slice(0, 3))) continue;
+  const e = q(`${r.sql.slice(0, 3)}-${r.sql.slice(3, 6)}`);
+  const nome = normalizeText(r.bairro);
+  if (nome) e.nomes.set(nome, (e.nomes.get(nome) ?? 0) + 1);
+  e.ceps.set(r.cep.slice(0, 5), (e.ceps.get(r.cep.slice(0, 5)) ?? 0) + 1);
+  if (!r.numeroCondominio || unitType(r.uso) !== "apartamento") continue;
+  const chave = chaveDoSql.get(r.sql)!;
+  const pr = e.predios.get(chave) ?? { chave, end: `${r.logradouro.trim()} ${r.numero ?? ""}`, ano: r.anoConstrucao, aptos: 0, guias: 0, compra: 0 };
+  pr.aptos++;
+  e.predios.set(chave, pr);
+}
 for (let ano = 2021; ano <= 2026; ano++) {
   const buf = await armazem.ler(`itbi/${ano}.xlsx`);
-  if (!buf) { p(`ITBI ${ano}: sem bruto`); continue; }
-  const { guias } = await readItbiWorkbook(buf);
-  for (const g of guias) {
-    if (!g.cep || !PREFIXOS.some((x) => g.cep!.startsWith(x))) continue;
-    const nome = normalizeText(g.bairroCampo) || "(vazio)";
-    const a = porNome.get(nome) ?? { guias: 0, compra: 0, predios: new Set(), semIptu: 0, setores: new Map(), quadras: new Map(), bd: new Map(), enderecos: new Map(), anos: new Map() };
-    a.guias++;
-    if (g.ehCompraVenda) a.compra++;
-    a.anos.set(String(ano), (a.anos.get(String(ano)) ?? 0) + 1);
-    const chave = chaveDoSql.get(g.sql);
-    if (chave) a.predios.add(chave); else a.semIptu++;
-    const setor = g.sql.slice(0, 3), quadra = `${setor}-${g.sql.slice(3, 6)}`;
-    a.setores.set(setor, (a.setores.get(setor) ?? 0) + 1);
-    a.quadras.set(quadra, (a.quadras.get(quadra) ?? 0) + 1);
-    const bd = (chave && predioBairro.get(chave)) || "fora";
-    a.bd.set(bd, (a.bd.get(bd) ?? 0) + 1);
-    const end = `${g.logradouro} ${g.numero ?? ""}`;
-    a.enderecos.set(end, (a.enderecos.get(end) ?? 0) + 1);
-    porNome.set(nome, a);
+  if (!buf) continue;
+  for (const g of (await readItbiWorkbook(buf)).guias) {
+    if (!SETORES.has(g.sql.slice(0, 3))) continue;
+    const e = q(`${g.sql.slice(0, 3)}-${g.sql.slice(3, 6)}`);
+    e.guias++;
+    const pr = e.predios.get(chaveDoSql.get(g.sql) ?? "");
+    if (pr) { pr.guias++; if (g.ehCompraVenda) pr.compra++; } else e.guiasSemPredio++;
   }
 }
-
-const top = (m: Map<string, number>, n: number) => [...m.entries()].sort((x, y) => y[1] - x[1]).slice(0, n).map(([k, v]) => `${k}:${v}`).join(",");
-p("## ITBI nome|guias|compra|predios_iptu|guias_sem_iptu|anos|setores|bairro_no_banco|enderecos");
-for (const [nome, a] of [...porNome.entries()].sort((x, y) => y[1].guias - x[1].guias)) {
-  if (a.guias < 15) continue;
-  p(`${nome}|${a.guias}|${a.compra}|${a.predios.size}|${a.semIptu}|${top(a.anos, 6)}|${top(a.setores, 5)}|${top(a.bd, 5)}|${top(a.enderecos, 3)}`);
+p("## Q quadra|nomes_iptu|ceps|predios_apto|no_banco|guias|guias_fora_de_predio_apto");
+const fora: string[] = [];
+for (const [k, e] of [...quadra.entries()].sort()) {
+  const banco = new Map<string, number>();
+  for (const pr of e.predios.values()) { const b = predioBairro.get(pr.chave) ?? "fora"; banco.set(b, (banco.get(b) ?? 0) + 1); if (b === "fora" && pr.guias > 0) fora.push(`${k}|${pr.chave}|${pr.end}|${pr.ano}|${pr.aptos}|${pr.guias}|${pr.compra}`); }
+  if (!e.predios.size && e.guias < 5) continue;
+  p(`${k}|${top(e.nomes, 3)}|${top(e.ceps, 2)}|${e.predios.size}|${top(banco, 3)}|${e.guias}|${e.guiasSemPredio}`);
 }
-p("## IPTU nome|linhas|aptos|predios_apto|setores");
-for (const [nome, e] of [...iptuPorNome.entries()].sort((x, y) => y[1].linhas - x[1].linhas)) {
-  if (e.linhas < 30) continue;
-  p(`${nome}|${e.linhas}|${e.aptos}|${e.predios.size}|${top(e.setores, 5)}`);
-}
-// Quadras dos nomes candidatos: para decidir nomes ambíguos por setor/quadra.
-const CANDIDATOS = /IPOJUCA|ALIANCA|CITY|HAMBURG|LAPA|JAGUARE|ANASTACIO|LEOPOLDINA|ROMANA|BRASILANDIA|SAO DOMINGOS|PIQUERI|PERDIZES|POMPEIA|NOSSA SENHORA|IGNEZ|INES|PARQUE|JARDIM|JD|VL|VILA/;
-p("## QUADRAS nome|quadra:guias(bairros_no_banco_da_quadra)");
-for (const [nome, a] of porNome) {
-  if (a.guias < 15 || !CANDIDATOS.test(nome)) continue;
-  const qs = [...a.quadras.entries()].sort((x, y) => y[1] - x[1]).slice(0, 40)
-    .map(([q, n]) => `${q}:${n}${quadraBairros.has(q) ? `(${top(quadraBairros.get(q)!, 2)})` : ""}`).join(",");
-  p(`${nome}|${qs}`);
-}
-// Edifício 360º (Rua Camburiú, 1150).
-p("## CAMBURIU");
-for (const r of iptu.rows.filter((r) => /CAMBUR/.test(normalizeText(r.logradouro))).slice(0, 400)) {
-  if (r.numero !== 1150 && r.numero !== 465) continue;
-  p(`IPTU ${r.sql.slice(0, 6)} cond=${r.numeroCondominio} ${r.logradouro} ${r.numero} cep=${r.cep} bairro=${r.bairro ?? ""} uso=${r.uso} ano=${r.anoConstrucao}`);
-  break;
-}
-const vistos = new Set<string>();
-for (const r of iptu.rows) {
-  if (!/CAMBUR/.test(normalizeText(r.logradouro))) continue;
-  const k = `${r.numero}|${r.sql.slice(0, 6)}|${r.numeroCondominio}`;
-  if (vistos.has(k)) continue;
-  vistos.add(k);
-  p(`IPTU-CAMBURIU ${r.logradouro} ${r.numero} quadra=${r.sql.slice(0, 6)} cond=${r.numeroCondominio} cep=${r.cep} bairro=${r.bairro ?? ""} ano=${r.anoConstrucao} uso=${r.uso}`);
-}
-for (const [nome, a] of porNome) {
-  for (const [end, n] of a.enderecos) if (/CAMBUR/.test(normalizeText(end))) p(`ITBI-CAMBURIU ${end} n=${n} bairro_campo=${nome}`);
-}
+p("## F quadra|chave|endereco|ano|aptos|guias|compra (prédios de apartamentos fora da base, com guia desde 2021)");
+for (const l of fora) p(l);
 console.log(out.join("\n"));
