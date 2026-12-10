@@ -1,0 +1,36 @@
+# Diagnóstico temporário (só leitura) da revisão dos limites do Alto da Lapa (regra 11.2).
+# Roda no push da branch de trabalho; o resultado sai em anotações do check-run. Será apagado.
+name: diag-alto-da-lapa
+on:
+  push:
+    branches: [claude/limite-mcp-so-tools-call-79wrhk]
+    paths: [packages/ingestao/src/diagnostico/**, .github/workflows/diag-alto-da-lapa.yml]
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      BRUTOS_ARMAZEM: r2
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET: ${{ vars.R2_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: cd packages/ingestao && NODE_OPTIONS=--max-old-space-size=6144 npx tsx src/diagnostico/altoDaLapa.ts > /tmp/diag.txt
+      # Até 10 anotações por passo: o texto vai em pedaços de ~3.500 caracteres, 9 por passo.
+      - run: |
+          split -C 3500 -d -a 3 /tmp/diag.txt /tmp/parte_
+          ls /tmp/parte_* | wc -l
+      - run: for f in $(ls /tmp/parte_* | sed -n 1,9p); do echo "::notice title=$(basename $f)::$(sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g' $f)"; done
+      - run: for f in $(ls /tmp/parte_* | sed -n 10,18p); do echo "::notice title=$(basename $f)::$(sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g' $f)"; done
+      - run: for f in $(ls /tmp/parte_* | sed -n 19,27p); do echo "::notice title=$(basename $f)::$(sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g' $f)"; done
+      - run: for f in $(ls /tmp/parte_* | sed -n 28,36p); do echo "::notice title=$(basename $f)::$(sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g' $f)"; done
+      - run: for f in $(ls /tmp/parte_* | sed -n 37,45p); do echo "::notice title=$(basename $f)::$(sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g' $f)"; done
