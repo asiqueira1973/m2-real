@@ -1,0 +1,20 @@
+# Temporário (8.21): mostra a saída do pgTAP em anotações (o log do Actions não é legível da sessão). Removido no commit seguinte.
+name: tmp-banco
+on:
+  push:
+    branches: [claude/limite-mcp-so-tools-call-79wrhk]
+    paths: [.github/workflows/tmp-banco.yml]
+permissions:
+  contents: read
+jobs:
+  pgtap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with: { version: latest }
+      - run: supabase start -x vector,logflare,realtime,edge-runtime,studio,imgproxy
+      - run: supabase test db > saida.txt 2>&1 || true
+      - if: always()
+        run: grep -nE "not ok|Failed|failed|ERROR|Dubious|Result|#   " saida.txt | head -45 | while read -r l; do echo "::notice title=pgtap::$l"; done
