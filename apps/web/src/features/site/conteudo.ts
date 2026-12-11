@@ -95,6 +95,7 @@ export const PERGUNTAS = {
       perguntas: [
         "Por quanto foi vendido o apartamento mais caro da Rua Bela Cintra, 2302 nos últimos três anos?",
         "Quanto valia a vaga de garagem nas últimas vendas da Rua João Ramalho, 586?",
+        "Quanto vale um apartamento de 133 m² na Rua Camburiu, 651? Está anunciado por R$ 2 milhões; o preço faz sentido?",
       ],
     },
     {
@@ -129,7 +130,7 @@ export const FAQ = {
   rotulo: "Perguntas frequentes",
   itens: [
     { p: "É grátis?", r: `Sim. Cada pessoa pode fazer até ${MCP_CHAMADAS_POR_DIA} consultas por dia e ${MCP_CHAMADAS_POR_MINUTO} por minuto, somando todos os assistentes conectados.` },
-    { p: "Isso é uma avaliação do imóvel?", r: "Não. São os valores declarados nas vendas registradas na Prefeitura. Eles ajudam a entender o mercado, mas não substituem um laudo." },
+    { p: "O Fechou por Quanto diz quanto vale um apartamento?", r: "Diz o preço provável, com uma faixa e o grau de confiança, a partir das vendas reais da mesma planta, do mesmo prédio ou de prédios parecidos do bairro nos últimos três anos, corrigidas pela inflação. Conta também a história do prédio e compara com o preço pedido no anúncio. É uma estimativa de mercado, não um laudo de avaliação." },
     { p: "Vocês veem quem comprou ou vendeu?", r: "Não. O Fechou por Quanto não guarda nome, CPF ou qualquer dado de compradores, vendedores ou proprietários. Da sua conta, guardamos só o e-mail do Google." },
     { p: "Com que frequência os dados mudam?", r: "As vendas entram todo mês, no dia 8. Os anúncios e editais que calibram a área são conferidos toda semana." },
     { p: "Por que o m² às vezes não aparece?", r: "Quando ainda não há base para a área real do apartamento, mostramos o valor da venda com o selo Sem dado, em vez de arriscar um m² errado." },

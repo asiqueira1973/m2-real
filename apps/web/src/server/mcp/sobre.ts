@@ -20,7 +20,8 @@ export const INSTRUCOES_MCP = [
   // Exigência do diretório de conectores: o texto descreve o serviço e as ferramentas, sem dar ordens ao modelo.
   "A ferramenta `sobre` explica o próprio serviço (o que é, bairros, fontes, método, selos, cobertura).",
   "A ferramenta `buscar_predio` acha o prédio pelo endereço e devolve o predio_id que as outras ferramentas recebem.",
-  "O selo diz quanto a área privativa é confiável; os valores são os declarados no ITBI e não são avaliação imobiliária.",
+  "A ferramenta `avaliar_apartamento` estima o preço provável de um apartamento, com faixa e confiança, e conta a história do prédio.",
+  "O selo diz quanto a área privativa é confiável; os valores são os declarados no ITBI, e a estimativa de preço não é laudo.",
 ].join(" ");
 
 /** Selos da regra 11.9, do mais forte ao mais fraco, em linguagem simples. */
@@ -64,6 +65,7 @@ export function aboutPayload(cobertura: readonly CoberturaBairro[], vendaMaisRec
       "O m² privativo é o valor da venda dividido pela área privativa da planta. A área privativa vem de anúncios e editais, e o selo diz de onde veio.",
       "Vendas muito fora da mediana do prédio (ou do bairro) são marcadas como fora da curva e ficam fora das medianas.",
       "As medianas usam só vendas com selo Estimada ou melhor e vêm com o número de vendas e a distribuição por selo.",
+      "Na avaliação do apartamento, os valores das vendas dos últimos 36 meses são corrigidos pelo IPCA; o preço provável é a mediana do m² corrigido da mesma planta (ou do mesmo prédio, ou de prédios parecidos do bairro) vezes a área privativa, e a faixa vai do 1º ao 3º quartil.",
     ],
     selos: SELOS_EXPLICADOS,
     cobertura_atual: cobertura.map((c) => ({ bairro: c.bairro_nome, vendas_24m: c.vendas_24m, pct_cobertura: Number(c.pct_cobertura), calculado_em: c.calculado_em })),
@@ -74,12 +76,13 @@ export function aboutPayload(cobertura: readonly CoberturaBairro[], vendaMaisRec
       vendas_predio: "Vendas do prédio com m² privativo e mediana.",
       m2_bairro: "Mediana, p25 e p75 do m² no bairro, com filtro de quartos.",
       comparaveis: "Vendas parecidas no bairro (área ±20%, década ±1).",
+      avaliar_apartamento: "Preço provável de um apartamento, com faixa, confiança, comparação com o preço pedido, liquidez, a história do prédio e um resumo para WhatsApp.",
       sobre: "Este resumo.",
     },
     limites: `Cada pessoa pode fazer até ${MCP_CHAMADAS_POR_MINUTO} consultas por minuto e ${MCP_CHAMADAS_POR_DIA} por dia, somando todos os assistentes conectados.`,
     avisos: [
       "Os valores são os declarados no ITBI e podem diferir do preço negociado.",
-      "Nada aqui é laudo ou avaliação imobiliária.",
+      "A avaliação do apartamento é uma estimativa de mercado a partir das vendas registradas, com faixa e confiança; não é laudo (NBR 14653).",
       "O Fechou por Quanto não guarda nem mostra dados de compradores, vendedores ou proprietários.",
     ],
     site: "https://fechouporquanto.com.br",

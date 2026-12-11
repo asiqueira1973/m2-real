@@ -43,7 +43,7 @@ O m² ingênuo sai até 30% errado. O que vale dinheiro é a base que converte c
 
 **Anti-escopo (o que o Fechou por Quanto não é):**
 - não é portal de anúncios nem buscador de imóveis à venda;
-- não é avaliador automático com laudo (não emite valor de um imóvel específico);
+- não emite laudo de avaliação (NBR 14653): a estimativa de valor de um apartamento (`avaliar_apartamento`, regra 11.25) é uma análise comparativa com as vendas registradas, com faixa e grau de confiança (a restrição anterior, "não emite valor de um imóvel específico", saiu a pedido do usuário em 11/12/2026);
 - não é ferramenta para o público final no MVP: não tem cadastro aberto nem cobrança;
 - não cobre a cidade inteira nem casas, lojas ou salas no MVP, só apartamentos residenciais nos 16 bairros.
 
@@ -677,12 +677,22 @@ Critérios de aceite:
 - [ ] Tela de chaves de API cria a chave (mostrada uma vez), lista pelo prefixo e revoga.
 
 ### 8.9 Servidor MCP
-- [ ] `/api/mcp` responde às 5 ferramentas da 13.2 com os schemas definidos.
+- [ ] `/api/mcp` responde às ferramentas da 13.2 com os schemas definidos (5 no MVP; `sobre` e `avaliar_apartamento` vieram depois).
 - [ ] Sem chave ou com chave revogada: 401.
 - [ ] `buscar_predio("rua caiubi 324")` devolve o prédio da Caiubi, 324 em primeiro lugar.
 - [ ] `vendas_predio` da Joaquim Antunes, 577 devolve as 3 vendas de 2025 com `valor_total`, `m2_privativo` e `selo_area`.
 - [ ] Toda resposta com m² traz o selo e a área usada (princípio 1).
 - [ ] Teste de cliente com `node scripts/test-client.mjs` contra o deploy de preview passa.
+
+### 8.21 Avaliação do apartamento e história do prédio
+- [x] `avaliar_apartamento` devolve preço provável, faixa p25–p75, confiança com motivo e o nível usado (mesma planta → mesmo prédio → bairro), com as vendas dos últimos 36 meses corrigidas pelo IPCA (regra 11.25).
+- [x] Com `unidade`, a planta é a da unidade; com `area_privativa`, a planta mais próxima a ±20%; sem nada, a planta com mais unidades.
+- [x] Com `preco_pedido`, a resposta diz a diferença e se o pedido está abaixo, dentro ou acima da faixa; a margem pedido x fechado aparece só com amostra mínima (3 pares no prédio ou 20 no bairro).
+- [x] `liquidez` em `avaliar_apartamento`, `ficha_predio` e `m2_bairro`; `historia` (texto corrido e fatos do prédio) em `avaliar_apartamento` e `ficha_predio`.
+- [x] `resumo_whatsapp` de 5 a 8 linhas, sem emoji, com o aviso "não é laudo".
+- [x] `vendas_predio` e `comparaveis` trazem `valor_corrigido`, `m2_privativo_corrigido`, `mediana_m2_corrigido` e `ipca_referencia`; as medianas nominais continuam as mesmas.
+- [x] `m2_ipca` carregada da série 433 do SGS ao fim de toda carga do ITBI e pelo comando `npm run ingestao -- ipca`; falha do Banco Central não derruba o ITBI.
+- [x] Todo m² da resposta com selo e área (princípio 1); textos sem ordens ao modelo (diretório).
 
 ### 8.19 República e Santa Cecília
 - [ ] República (com Vila Buarque e o "CENTRO" dos CEPs da República) e Santa Cecília (com Campos Elíseos) cadastrados (tabela 11.2), na fonte única `config/bairros.ts`, testada contra o seed; os CEPs da Sé ficam fora.
@@ -794,6 +804,7 @@ As telas **[Admin]** ficam em `/painel` (épico 8.11; antes ficavam na raiz). A 
 | 11.23 | Teste do site | O "Teste aqui" mostra o prédio e as 3 vendas mais recentes (36 meses), com data, valor e vaga. Uma busca por IP a cada 30 dias: repetir o mesmo prédio não conta e endereço não encontrado não gasta. Turnstile (Cloudflare) contra robôs. O IP nunca é guardado, só o HMAC dele (`m2_testes_site`), apagado depois da janela | site (8.13) |
 | 11.22 | Limite de uso do MCP | Por conta de cliente, somando todos os tokens OAuth dela (inclusive os revogados), conforme a categoria (8.18, decisão do usuário em 30/11/2026): **Básico** até 30 chamadas no minuto corrente e 60 nas últimas 24 h, cerca de 20 perguntas ao assistente; **Pro** até 30 no minuto e 600 em 24 h; **Admin** sem limite (o uso continua registrado). Histórico do Básico (8.17, decisão do usuário em 30/11/2026; antes, 30 e 1.000 por token; o limite por minuto foi de 10 para 30 no mesmo dia, para o teste do revisor do diretório de conectores não cair no limite numa rajada). Só conta a chamada de ferramenta (`tools/call`): mensagens de protocolo (`initialize`, `notifications/*`, `tools/list`, `ping`) só conferem o token, para que conectar um assistente não gaste o limite (correção de 30/11/2026). A chamada recusada não conta e recebe 429 com o tempo de espera. Chaves do painel não têm limite | MCP (8.10) |
 | 11.24 | Calibração sob demanda | O prédio consultado pelo MCP (`ficha_predio`, `vendas_predio` e o prédio de referência de `comparaveis`) que tem planta não especial com selo `estimada` ou `sem_dado` entra na fila de calibração (`m2_fila_calibracao`), uma vez só, se não foi coletado nos últimos 90 dias (11.13). Só token OAuth enfileira (a chave do painel não); cada conta põe no máximo 10 prédios novos em 24 h. A rotina `coleta-fila` (de hora em hora) coleta até 30 prédios por execução, do mais antigo, com até 150 créditos do Firecrawl em 24 h; prédio que parou no teto volta para a fila. A resposta ganha `calibracao` com a situação (`na_fila`, `coletado` ou `estimada`) e a mensagem da seção 15. Substitui a coleta semanal automática de anúncios (decisão do usuário, 01/12/2026) | MCP e ingestão (8.20) |
+| 11.25 | Avaliação do apartamento | `avaliar_apartamento` usa as vendas das medianas (11.17) dos últimos 36 meses, com valor e m² corrigidos pelo IPCA (índice do último mês publicado ÷ índice do mês da venda; série 433 do SGS em `m2_ipca`). Nível: `mesma_planta` com 3+ vendas; senão `mesmo_predio` (área privativa ±20%) com 3+; senão `comparaveis_bairro` (a seleção de `comparaveis`) com 5+; senão não avalia. Preço provável = mediana do m² corrigido × área privativa; faixa = p25 e p75 × área; arredondados a R$ 1.000. Confiança `alta`: mesma planta, 5+ vendas, área `calibrada` ou `confirmada` e (p75 − p25) / mediana ≤ 15%; `media`: 5+ vendas com dispersão ≤ 30%, ou mesma planta; `baixa`: o resto. Margem pedido x fechado: mediana de (m² pedido no anúncio de venda dos últimos 180 dias ÷ m² fechado corrigido da mesma planta, com 3+ vendas) − 1, mostrada com 3+ pares no prédio ou 20+ no bairro; preço de anúncio sugerido = preço provável × (1 + margem). Liquidez: vendas do prédio nos últimos 12 meses ÷ unidades residenciais, vendas por mês do bairro (vendas de 24 meses da cobertura ÷ 24) e posição entre os bairros. História do prédio: nome (o mais frequente nos anúncios), idade, vendas registradas, maior venda e valorização do m² mediano do 1º ano com 3+ vendas para os últimos 12 meses (3+ vendas), nominal e acima da inflação. Não é laudo (NBR 14653) | MCP (8.21) |
 | 11.18 | O que não é automático | A **descontar o valor das vagas inclusas** no preço não é feito no MVP: o m² é devolvido com a informação `vagas_inclusas_area` e o agente decide. Também não há correção monetária dos preços antigos | — |
 
 **Tabela 11.2: bairros, CEPs e grafias aceitas**
@@ -861,8 +872,11 @@ Autenticação: token OAuth (6.5), com os limites da regra 11.22, ou chave de AP
 | `vendas_predio` | `{ predio_id: uuid, meses?: int 1–120 = 36 }` | lista `{ data, unidade, valor_total, valor_apartamento, valor_vagas, area_privativa, selo_area, m2_privativo, m2_iptu, vagas_inclusas_area, fora_da_curva }` + mediana (regra 11.17) |
 | `m2_bairro` | `{ bairro: enum dos 10 slugs, meses?: int 1–60 = 24, quartos?: int }` | `{ mediana_m2_privativo, p25, p75, n_vendas, distribuicao_selos, pct_cobertura }` |
 | `comparaveis` | `{ predio_id: uuid, area_privativa?: number, meses?: int = 24, limite?: int 1–30 = 10 }` | vendas do mesmo bairro com área privativa ±20% da informada (ou da planta mais comum do prédio), década de construção ±1, ordenadas por mesma rua, depois mais recentes; mesmos campos de `vendas_predio` |
+| `avaliar_apartamento` (8.21) | `{ predio_id: uuid, unidade?: string (1–30), area_privativa?: number > 0, preco_pedido?: number > 0 }` | `{ predio_id, endereco, bairro, nome, planta { area_privativa, selo, quartos, origem }, avaliacao { nivel, preco_provavel, faixa_min, faixa_max, area_privativa, selo_area, m2_privativo, p25, p75, n_vendas, distribuicao_selos, confianca, motivo_confianca, margem_negociacao_pct, preco_anuncio_sugerido, origem_margem, preco_pedido?, diferenca_pedido_pct?, posicao_pedido? }, vendas_base (até 10), ipca_referencia, historia, liquidez, resumo_whatsapp, aviso }`; sem vendas suficientes, a mensagem da seção 15 com `historia` e `liquidez` (regra 11.25) |
 
 Todas as respostas incluem `fonte: "ITBI Prefeitura de SP + IPTU GeoSampa + calibração Fechou por Quanto"` e `atualizado_em` (última calibração concluída).
+
+**Inflação, liquidez e história (8.21; regra 11.25):** `vendas_predio` e `comparaveis` ganham `valor_corrigido` e `m2_privativo_corrigido` em cada venda, `mediana_m2_corrigido` na mediana e `ipca_referencia` (AAAA-MM do último IPCA); sem a série, o fator é 1. `ficha_predio` ganha `historia { nome, idade_anos, vendas_registradas, primeira_venda, ultima_venda, maior_venda, valorizacao, texto }` e `liquidez { vendas_12m_predio, giro_anual_pct, vendas_mes_bairro, posicao_bairro }`; `m2_bairro` ganha `liquidez { vendas_mes_bairro, posicao_bairro }`.
 
 **Calibração sob demanda (8.20; regra 11.24):** `ficha_predio`, `vendas_predio` e `comparaveis` ganham o campo `calibracao: { situacao, mensagem }` quando o prédio tem planta com área só estimada. `situacao` = `na_fila` (entrou ou já estava na fila), `coletado` (pesquisado em anúncios nos últimos 90 dias, sem metragem melhor) ou `estimada` (chave do painel ou limite da conta). Sem planta estimada, o campo não aparece.
 
@@ -938,6 +952,9 @@ Português claro, sem jargão. Mensagens fixas:
 | MCP prédio na fila de calibração (11.24) | "A área privativa deste prédio ainda é estimada. Ele entrou na fila de calibração; a metragem pode estar atualizada em cerca de 2 horas." |
 | MCP prédio já pesquisado (11.24) | "A área privativa deste prédio ainda é estimada. Ele foi pesquisado em anúncios em dd/mm/aaaa e não há metragem melhor por enquanto." (sem a data conhecida: "…pesquisado em anúncios recentemente…") |
 | MCP prédio com área estimada, sem fila (11.24) | "A área privativa deste prédio ainda é estimada." |
+| MCP sem vendas para avaliar (11.25) | "Ainda não há vendas suficientes da mesma planta, do mesmo prédio ou de prédios parecidos do bairro para estimar o preço deste apartamento. A ferramenta vendas_predio mostra as vendas registradas." |
+| MCP avaliação sem área (11.25) | "O prédio ainda não tem área privativa em nenhuma planta. A ferramenta avaliar_apartamento aceita a área privativa do apartamento (area_privativa)." |
+| MCP aviso da avaliação (11.25) | "Estimativa de mercado feita com vendas reais registradas no ITBI, corrigidas pelo IPCA. Não é laudo nem avaliação técnica (NBR 14653)." |
 | MCP prédio sem vendas no período | "Nenhuma venda registrada neste prédio no período. A ferramenta comparaveis mostra vendas parecidas no bairro." (antes "Use a ferramenta comparaveis…"; o diretório de conectores do Claude reprova textos que dão ordens ao modelo, 30/11/2026) |
 | Painel sem perfil | "Acesso não autorizado. Fale com o administrador do Fechou por Quanto." |
 | Lista vazia de revisão | "Nada para revisar agora." |
@@ -1228,7 +1245,7 @@ O agente de código deve **perguntar em vez de assumir** quando cruzar com estes
 
 **28.5 Produto externo.** Planos por chave de API com preço fixo e página pública. (Perfis de cliente e limites de uso gratuitos foram antecipados no 8.10.)
 
-**28.6 Preço pedido x preço fechado.** Usar os anúncios de venda coletados para medir, por prédio, a diferença entre o preço pedido e o fechado.
+**28.6 Preço pedido x preço fechado: antecipado no épico 8.21 (regra 11.25).** Texto original preservado: Usar os anúncios de venda coletados para medir, por prédio, a diferença entre o preço pedido e o fechado.
 
 **28.7 Desconto de vagas.** Depende de P2.
 
@@ -1239,6 +1256,8 @@ O agente de código deve **perguntar em vez de assumir** quando cruzar com estes
 **Épico 8.18 (30/11/2026): categorias de conta do MCP.** A pedido do usuário, as contas de cliente MCP ganharam categoria: Básico (padrão, 60 chamadas por dia), Pro (600 por dia, concedido pelo admin no painel, sem pagamento por enquanto) e Admin (sem limite, só a conta do responsável de produto). O limite por minuto é 30 nas duas categorias com teto. O Pro não é anunciado no site.
 
 **Épico 8.19 (30/11/2026): República e Santa Cecília.** A pedido do usuário, a cobertura passou a 16 bairros. Por decisão dele, Vila Buarque entra como República e Campos Elíseos como Santa Cecília. Como o IPTU chama quase todo o centro de "CENTRO", essa grafia conta como República só nos CEPs em que os nomes República/Vila Buarque superam os da Sé, da Luz e de Santa Efigênia; o resto fica fora.
+
+**Épico 8.21 (11/12/2026): avaliação do apartamento e história do prédio.** Depois da análise de um concorrente com MCP, o usuário pediu a avaliação de um apartamento específico (saiu do anti-escopo a restrição "não emite valor de um imóvel específico"), a correção pelo IPCA, a liquidez, o preço pedido x fechado e um resumo para WhatsApp. Pediu também que as respostas contem a história do prédio ("o meu produto está charmoso; tenho uma pegada de contar história, falar dos prédios"): nome, idade, vendas registradas, maior venda e valorização. O diferencial sobre o concorrente, que converte a área do IPTU por um fator único, é a área privativa por planta com selo e as vendas da mesma planta.
 
 **Épico 8.20 (01/12/2026): calibração sob demanda.** Com ~40 plantas de área exata por rodada semanal, cobrir os ~8.000 prédios com venda levaria anos, e boa parte do crédito ia para prédios que ninguém consulta. A pedido do usuário, a coleta semanal automática de anúncios foi desligada (fica manual) e o prédio consultado pelo MCP com área estimada entra numa fila (regra 11.24), coletada de hora em hora; a resposta avisa que a metragem pode estar atualizada em cerca de 2 horas. Antes, no mesmo dia, o QuintoAndar saiu da coleta (406 de 854 páginas, 4 áreas úteis) e a Attria entrou (A4); o Chaves na Mão ficou de fora (os termos de uso proíbem coleta automatizada). A saúde (O2) passou a aceitar rotina sob demanda, sem cobrança de atraso; a calibração é cobrada a cada 35 dias. Cada execução passou a registrar os créditos do Firecrawl (`creditos_firecrawl`).
 
