@@ -60,7 +60,7 @@ describe("diretório: nenhum dado pessoal nas respostas", () => {
   );
   const chamadas: [Parameters<typeof runTool>[1], Record<string, unknown>][] = [
     ["buscar_predio", { endereco: "Rua X, 1" }], ["ficha_predio", { predio_id: "p" }], ["vendas_predio", { predio_id: "p", meses: 36 }],
-    ["comparaveis", { predio_id: "p", meses: 24, limite: 10 }],
+    ["comparaveis", { predio_id: "p", meses: 24, limite: 10 }], ["avaliar_apartamento", { predio_id: "p", area_privativa: 95, preco_pedido: 1_000_000 }],
   ];
   for (const [ferramenta, entrada] of chamadas) {
     it(ferramenta, async () => {

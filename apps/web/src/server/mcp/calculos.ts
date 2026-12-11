@@ -57,6 +57,7 @@ export function decade(ano: number | null): number | null {
 /** Candidata a comparável: a venda e o prédio dela. */
 export interface Candidata extends VendaMcp {
   predio_id: string;
+  planta_id?: string | null;
   logradouro: string;
   numero: number | null;
   ano_construcao: number | null;

@@ -4,6 +4,7 @@
  */
 import type { M2Client } from "@m2-real/db";
 import { monthsBefore } from "@/lib/estatistica";
+import type { Indice } from "./avaliacao";
 import type { Candidata, VendaMcp } from "./calculos";
 
 const PAGINA = 1000;
@@ -23,14 +24,15 @@ async function todas<T>(pagina: (de: number, ate: number) => PromiseLike<{ data:
 type LinhaVenda = {
   id: string; data_transacao: string; valor_total: number; valor_apartamento: number; valor_vagas: number; area_privativa: number | null;
   selo_area: string; m2_privativo: number | null; m2_iptu: number; vagas_inclusas_area: number | null; fora_da_curva: boolean;
-  unidade: { complemento: string | null } | null;
+  unidade: { complemento: string | null } | null; planta_id: string | null;
 };
-const CAMPOS_VENDA = "id, data_transacao, valor_total, valor_apartamento, valor_vagas, area_privativa, selo_area, m2_privativo, m2_iptu, vagas_inclusas_area, fora_da_curva, unidade:m2_unidades(complemento)";
+const CAMPOS_VENDA = "id, planta_id, data_transacao, valor_total, valor_apartamento, valor_vagas, area_privativa, selo_area, m2_privativo, m2_iptu, vagas_inclusas_area, fora_da_curva, unidade:m2_unidades(complemento)";
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
-/** Linha do banco → venda da 13.2. */
-function toVenda(v: LinhaVenda): VendaMcp {
+/** Linha do banco → venda da 13.2 (com a planta, que a avaliação da 11.25 usa). */
+function toVenda(v: LinhaVenda): VendaMcp & { planta_id: string | null } {
   return {
+    planta_id: v.planta_id ?? null,
     data: v.data_transacao, unidade: v.unidade?.complemento ?? null, valor_total: Number(v.valor_total), valor_apartamento: Number(v.valor_apartamento),
     valor_vagas: Number(v.valor_vagas), area_privativa: num(v.area_privativa), selo_area: v.selo_area, m2_privativo: num(v.m2_privativo),
     m2_iptu: Number(v.m2_iptu), vagas_inclusas_area: num(v.vagas_inclusas_area), fora_da_curva: v.fora_da_curva,
@@ -70,8 +72,9 @@ export async function buildingFile(db: M2Client, predioId: string) {
 }
 
 /** vendas_predio (13.2). Recebe: cliente, prédio e meses. Devolve: as vendas da janela, da mais recente. */
-export async function buildingSales(db: M2Client, predioId: string, meses: number, agora = new Date()): Promise<VendaMcp[]> {
-  const desde = monthsBefore(agora, meses);
+export async function buildingSales(db: M2Client, predioId: string, meses: number | null, agora = new Date()) {
+  // meses nulo: todas as vendas registradas do prédio (história do prédio, 8.21).
+  const desde = meses === null ? "1900-01-01" : monthsBefore(agora, meses);
   const linhas = await todas<LinhaVenda>(
     (de, ate) => db.from("m2_vendas_consolidadas").select(CAMPOS_VENDA).eq("predio_id", predioId).gte("data_transacao", desde)
       .order("data_transacao", { ascending: false }).order("id").range(de, ate) as never,
@@ -159,4 +162,106 @@ export async function latestSaleDate(db: M2Client): Promise<string | null> {
   const { data, error } = await db.from("m2_vendas_consolidadas").select("data_transacao").order("data_transacao", { ascending: false }).limit(1).maybeSingle();
   if (error) throw falha("última venda", error);
   return data?.data_transacao ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Épico 8.21 (regra 11.25): avaliação do apartamento, IPCA, margem, liquidez e história do prédio.
+// ---------------------------------------------------------------------------
+
+/**
+ * Série do IPCA (m2_ipca). Recebe: cliente. Devolve: os meses com o índice, do mais antigo; vazia se a
+ * tabela ainda não existe ou falhou (a correção vira fator 1 e os valores saem como declarados).
+ */
+export async function ipcaSeries(db: M2Client): Promise<Indice[]> {
+  try {
+    const { data, error } = await db.from("m2_ipca").select("mes, indice").order("mes");
+    if (error) throw error;
+    return (data ?? []).map((i) => ({ mes: i.mes, indice: Number(i.indice) }));
+  } catch (erro) {
+    console.error(`IPCA indisponível: ${(erro as Error).message}`);
+    return [];
+  }
+}
+
+/** Prédio e plantas como a avaliação precisa deles. Recebe: cliente e id. Devolve: os dois, ou nulo. */
+export async function appraisalBuilding(db: M2Client, predioId: string) {
+  const [predio, plantas] = await Promise.all([
+    db.from("m2_predios").select("id, logradouro, numero, bairro_id, ano_construcao, qtd_pavimentos, total_unidades_residenciais, bairro:m2_bairros(nome, slug)").eq("id", predioId).maybeSingle(),
+    db.from("m2_plantas").select("id, area_privativa, selo, qtd_unidades, especial, quartos").eq("predio_id", predioId).order("area_iptu_referencia"),
+  ]);
+  if (predio.error) throw falha("prédio", predio.error);
+  if (plantas.error) throw falha("plantas", plantas.error);
+  if (!predio.data) return null;
+  const p = predio.data;
+  const bairro = p.bairro as unknown as { nome: string; slug: string } | null;
+  return {
+    predio: {
+      id: p.id, endereco: `${p.logradouro}${p.numero ? `, ${p.numero}` : ""}`, logradouro: p.logradouro, bairro_id: p.bairro_id, bairro: bairro?.nome ?? null,
+      ano_construcao: p.ano_construcao, qtd_pavimentos: p.qtd_pavimentos, total_unidades: p.total_unidades_residenciais,
+    },
+    plantas: (plantas.data ?? []).map((pl) => ({
+      id: pl.id, area_privativa: num(pl.area_privativa), selo: pl.selo as string, qtd_unidades: pl.qtd_unidades, especial: pl.especial, quartos: pl.quartos,
+    })),
+  };
+}
+
+/** Unidades do prédio com a planta (para achar a planta de "apto 52"). Paginado. */
+export async function buildingUnits(db: M2Client, predioId: string) {
+  return todas<{ complemento: string | null; planta_id: string | null }>(
+    (de, ate) => db.from("m2_unidades").select("complemento, planta_id").eq("predio_id", predioId).order("id").range(de, ate) as never,
+    "unidades do prédio",
+  );
+}
+
+type Anuncio = { nome_condominio: string | null; planta_id: string | null; preco_pedido: number | null; area_privativa: number | null; finalidade?: string | null; coletado_em?: string | null };
+
+/** Anúncios casados com o prédio (nome do condomínio e preço pedido). Paginado. */
+export async function buildingListings(db: M2Client, predioId: string): Promise<Anuncio[]> {
+  return todas<Anuncio>(
+    (de, ate) => db.from("m2_anuncios").select("nome_condominio, planta_id, preco_pedido, area_privativa, finalidade, coletado_em").eq("predio_id", predioId).order("id").range(de, ate) as never,
+    "anúncios do prédio",
+  );
+}
+
+/**
+ * Nome do prédio (história, 8.21): o nome de condomínio mais frequente nos anúncios casados com ele.
+ * Recebe: os anúncios. Devolve: o nome ou nulo.
+ */
+export function buildingName(anuncios: readonly Pick<Anuncio, "nome_condominio">[]): string | null {
+  const contagem = new Map<string, number>();
+  for (const a of anuncios) {
+    const nome = a.nome_condominio?.trim();
+    if (nome) contagem.set(nome, (contagem.get(nome) ?? 0) + 1);
+  }
+  return [...contagem.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+
+/**
+ * Anúncios de venda com preço e planta do bairro, coletados desde `desde` (margem do bairro, 11.25). Paginado.
+ * Recebe: cliente, bairro e data. Devolve: planta, preço pedido e área.
+ */
+export async function neighborhoodListings(db: M2Client, bairroId: number, desde: string) {
+  return todas<Anuncio>(
+    (de, ate) => db.from("m2_anuncios").select("planta_id, preco_pedido, area_privativa, finalidade, coletado_em, nome_condominio, predio:m2_predios!inner(bairro_id)")
+      .eq("predio.bairro_id", bairroId).eq("finalidade", "venda").not("planta_id", "is", null).not("preco_pedido", "is", null)
+      .gte("coletado_em", desde).order("id").range(de, ate) as never,
+    "anúncios do bairro",
+  );
+}
+
+/**
+ * Vendas de várias plantas na janela (margem: m² fechado de cada planta anunciada). Lotes de até 100 ids
+ * (o filtro .in vai na URL). Recebe: cliente, plantas e data. Devolve: as vendas.
+ */
+export async function plantSales(db: M2Client, plantaIds: readonly string[], desde: string) {
+  const vendas: (VendaMcp & { planta_id: string | null })[] = [];
+  for (let i = 0; i < plantaIds.length; i += 100) {
+    const lote = plantaIds.slice(i, i + 100);
+    const linhas = await todas<LinhaVenda>(
+      (de, ate) => db.from("m2_vendas_consolidadas").select(CAMPOS_VENDA).in("planta_id", lote).gte("data_transacao", desde).order("id").range(de, ate) as never,
+      "vendas das plantas",
+    );
+    vendas.push(...linhas.map(toVenda));
+  }
+  return vendas;
 }

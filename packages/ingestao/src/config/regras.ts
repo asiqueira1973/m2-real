@@ -512,3 +512,58 @@ export const REATRIBUIR_LOTE = 500;
  * calibração concluída menos esta margem, em horas.
  */
 export const LIGACAO_MARGEM_HORAS = 24;
+
+// ---------------------------------------------------------------------------
+// Épico 8.21 — avaliação do apartamento, IPCA, liquidez, pedido x fechado e história do prédio (regra 11.25).
+// ---------------------------------------------------------------------------
+
+/** Regra 11.25: janela das vendas da avaliação, em meses (decisão do usuário, 11/12/2026), com valores corrigidos pelo IPCA. */
+export const AVALIACAO_MESES = 36;
+
+/** Regra 11.25, nível 1: vendas mínimas da mesma planta. */
+export const AVALIACAO_MIN_VENDAS_PLANTA = 3;
+
+/** Regra 11.25, nível 2: vendas mínimas do mesmo prédio com área privativa a ±20% da planta. */
+export const AVALIACAO_MIN_VENDAS_PREDIO = 3;
+
+/** Regra 11.25, nível 3: comparáveis mínimas do bairro (área ±20%, década ±1, como em comparaveis). */
+export const AVALIACAO_MIN_VENDAS_BAIRRO = 5;
+
+/** Regra 11.25: vendas mínimas para a confiança alta ou média (fora da mesma planta). */
+export const AVALIACAO_CONFIANCA_MIN_VENDAS = 5;
+
+/** Regra 11.25: variação (p75 − p25) ÷ mediana máxima da confiança alta. */
+export const AVALIACAO_DISPERSAO_ALTA = 0.15;
+
+/** Regra 11.25: variação (p75 − p25) ÷ mediana máxima da confiança média. */
+export const AVALIACAO_DISPERSAO_MEDIA = 0.3;
+
+/** Regra 11.25: o preço provável, a faixa e o preço de anúncio sugerido saem arredondados a este valor, em reais. */
+export const AVALIACAO_ARREDONDAMENTO = 1000;
+
+/** Regra 11.25: vendas da base devolvidas na resposta da avaliação. */
+export const AVALIACAO_VENDAS_RESPOSTA = 10;
+
+/** Regra 11.25 (antecipa 28.6): anúncios de venda considerados na margem pedido x fechado, em dias. */
+export const MARGEM_ANUNCIOS_DIAS = 180;
+
+/** Regra 11.25: pares anúncio × vendas da planta mínimos para mostrar a margem do prédio. */
+export const MARGEM_MIN_PARES_PREDIO = 3;
+
+/** Regra 11.25: pares mínimos para mostrar a margem do bairro, quando o prédio não tem amostra. */
+export const MARGEM_MIN_PARES_BAIRRO = 20;
+
+/** Regra 11.25: vendas mínimas da planta (na janela da avaliação) para o m² fechado de um par da margem. */
+export const MARGEM_MIN_VENDAS_PLANTA = 3;
+
+/** Regra 11.25: janela da liquidez do prédio (vendas de compra e venda), em meses. */
+export const LIQUIDEZ_MESES = 12;
+
+/** Regra 11.25: a liquidez do bairro sai das vendas de 24 meses da cobertura (m2_cobertura_bairros), em meses. */
+export const LIQUIDEZ_BAIRRO_MESES = 24;
+
+/** História do prédio (8.21): vendas mínimas no primeiro ano e nos últimos 12 meses para mostrar a valorização do m². */
+export const HISTORIA_MIN_VENDAS_PERIODO = 3;
+
+/** 8.21: primeiro mês da série do IPCA (as vendas da base começam em 2021, D1). */
+export const IPCA_INICIO = "2021-01-01";

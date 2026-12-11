@@ -1493,6 +1493,24 @@ COMMENT ON TABLE "public"."m2_fila_calibracao" IS 'Fila de calibração sob dema
 
 
 
+CREATE TABLE IF NOT EXISTS "public"."m2_ipca" (
+    "mes" "date" NOT NULL,
+    "variacao_pct" numeric(8,4) NOT NULL,
+    "indice" numeric(14,6) NOT NULL,
+    "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "atualizado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "m2_ipca_indice_check" CHECK (("indice" > (0)::numeric)),
+    CONSTRAINT "m2_ipca_mes_check" CHECK ((EXTRACT(day FROM "mes") = (1)::numeric))
+);
+
+
+ALTER TABLE "public"."m2_ipca" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."m2_ipca" IS 'IPCA mensal (SGS 433 do Banco Central) e o índice encadeado usado para corrigir valores das vendas (regra 11.25; épico 8.21).';
+
+
+
 CREATE TABLE IF NOT EXISTS "public"."m2_oauth_clientes" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "nome" "text" NOT NULL,
@@ -1741,6 +1759,11 @@ ALTER TABLE ONLY "public"."m2_fatores_referencia"
 
 ALTER TABLE ONLY "public"."m2_fila_calibracao"
     ADD CONSTRAINT "m2_fila_calibracao_pkey" PRIMARY KEY ("predio_id");
+
+
+
+ALTER TABLE ONLY "public"."m2_ipca"
+    ADD CONSTRAINT "m2_ipca_pkey" PRIMARY KEY ("mes");
 
 
 
@@ -2024,6 +2047,10 @@ CREATE OR REPLACE TRIGGER "m2_fila_calibracao_atualizado_em" BEFORE UPDATE ON "p
 
 
 
+CREATE OR REPLACE TRIGGER "m2_ipca_atualizado_em" BEFORE UPDATE ON "public"."m2_ipca" FOR EACH ROW EXECUTE FUNCTION "public"."m2_atualizar_atualizado_em"();
+
+
+
 CREATE OR REPLACE TRIGGER "m2_perfis_atualizado_em" BEFORE UPDATE ON "public"."m2_perfis" FOR EACH ROW EXECUTE FUNCTION "public"."m2_atualizar_atualizado_em"();
 
 
@@ -2284,6 +2311,13 @@ ALTER TABLE "public"."m2_fila_calibracao" ENABLE ROW LEVEL SECURITY;
 
 
 CREATE POLICY "m2_fila_calibracao_leitura_admin" ON "public"."m2_fila_calibracao" FOR SELECT TO "authenticated" USING (( SELECT "public"."m2_eh_admin"() AS "m2_eh_admin"));
+
+
+
+ALTER TABLE "public"."m2_ipca" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "m2_ipca_leitura_admin" ON "public"."m2_ipca" FOR SELECT TO "authenticated" USING (( SELECT "public"."m2_eh_admin"() AS "m2_eh_admin"));
 
 
 
@@ -2623,6 +2657,11 @@ GRANT SELECT ON TABLE "public"."m2_fatores_referencia" TO "authenticated";
 
 GRANT ALL ON TABLE "public"."m2_fila_calibracao" TO "service_role";
 GRANT SELECT ON TABLE "public"."m2_fila_calibracao" TO "authenticated";
+
+
+
+GRANT ALL ON TABLE "public"."m2_ipca" TO "service_role";
+GRANT SELECT ON TABLE "public"."m2_ipca" TO "authenticated";
 
 
 

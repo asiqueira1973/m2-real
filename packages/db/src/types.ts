@@ -223,6 +223,19 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"m2_ipca": {
+                  Row: {
+                    "atualizado_em": string,"criado_em": string,"indice": number,"mes": string,"variacao_pct": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "atualizado_em"?: string,"criado_em"?: string,"indice": number,"mes": string,"variacao_pct": number
+                  }
+                  Update: {
+                    "atualizado_em"?: string,"criado_em"?: string,"indice"?: number,"mes"?: string,"variacao_pct"?: number
+                  }
+                  Relationships: [
+                  ]
                 },"m2_oauth_clientes": {
                   Row: {
                     "criado_em": string,"id": string,"nome": string,"redirect_uris": (string)[]
