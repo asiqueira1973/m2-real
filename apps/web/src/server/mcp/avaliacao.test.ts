@@ -213,4 +213,21 @@ describe("11.25: resumo para WhatsApp", () => {
     expect(t).not.toMatch(/\p{Extended_Pictographic}/u);
     expect(t).not.toMatch(ORDEM);
   });
+
+  // Bug (11/12/2026): "(área Indicativa)" saía com o nome do selo em maiúscula no meio da frase,
+  // diferente de "(área informada)". O selo vira rótulo próprio; a área informada fica como frase.
+  it("selo da área como rótulo; área informada pelo usuário como frase", () => {
+    const comSelo = whatsappSummary({ nome: null, endereco: "RUA CAMBURIU, 651", bairro: "Alto da Lapa", avaliacao, nivel: "mesma_planta" });
+    expect(comSelo).toMatch(/\(selo da área: Calibrada\)/);
+    expect(comSelo).not.toMatch(/\(área Calibrada\)/);
+    const informada = appraise({ vendas: m2s(10_000, 11_000, 12_000), nivel: "mesma_planta", area: 100, seloPlanta: "informada", precoPedido: null, margem: null });
+    const t = whatsappSummary({ nome: null, endereco: "RUA CAMBURIU, 651", bairro: "Alto da Lapa", avaliacao: informada, nivel: "mesma_planta" });
+    expect(t).toMatch(/\(área informada\)/);
+  });
+
+  it("motivo da confiança no mesmo padrão", () => {
+    expect(avaliacao.motivo_confianca).toMatch(/selo da área privativa: Calibrada\.$/);
+    const informada = appraise({ vendas: m2s(10_000, 11_000, 12_000), nivel: "mesma_planta", area: 100, seloPlanta: "informada", precoPedido: null, margem: null });
+    expect(informada.motivo_confianca).toMatch(/área privativa informada\.$/);
+  });
 });
