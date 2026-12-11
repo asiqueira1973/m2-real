@@ -97,7 +97,7 @@ select policies_are('public', 'm2_chaves_api',
   array['m2_chaves_api_leitura_admin', 'm2_chaves_api_insercao_admin', 'm2_chaves_api_atualizacao_admin'], 'm2_chaves_api: leitura e escrita admin (6.4)');
 select is(
   (select count(*)::int from pg_policies where schemaname = 'public' and policyname like '%\_leitura\_admin' and cmd = 'SELECT'),
-  14, '12 tabelas de dados + chaves_api + fila de calibração (8.20) com política de leitura admin (6.4)');
+  15, '12 tabelas de dados + chaves_api + fila de calibração (8.20) + IPCA (8.21) com política de leitura admin (6.4)');
 
 -- Grants: ninguém além do service role escreve, exceto o admin em m2_chaves_api (5, 6.4).
 select is(
