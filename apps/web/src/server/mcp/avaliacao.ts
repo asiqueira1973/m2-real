@@ -148,8 +148,9 @@ export function appraise(e: { vendas: readonly VendaAval[]; nivel: Nivel; area: 
     e.nivel === "mesma_planta" && m2.length >= AVALIACAO_CONFIANCA_MIN_VENDAS && areaForte && dispersao <= AVALIACAO_DISPERSAO_ALTA ? "alta"
       : (m2.length >= AVALIACAO_CONFIANCA_MIN_VENDAS && dispersao <= AVALIACAO_DISPERSAO_MEDIA) || e.nivel === "mesma_planta" ? "media"
         : "baixa";
-  const rotuloArea = ROTULO_SELO[e.seloPlanta as Selo] ?? e.seloPlanta;
-  const motivo_confianca = `${m2.length} vendas ${DESCRICAO_NIVEL[e.nivel]}, com variação de ${Math.round(dispersao * 100)}% entre o 1º e o 3º quartil; área privativa ${rotuloArea}.`;
+  const selo = ROTULO_SELO[e.seloPlanta as Selo];
+  const sobreArea = selo ? `selo da área privativa: ${selo}` : `área privativa ${e.seloPlanta}`;
+  const motivo_confianca = `${m2.length} vendas ${DESCRICAO_NIVEL[e.nivel]}, com variação de ${Math.round(dispersao * 100)}% entre o 1º e o 3º quartil; ${sobreArea}.`;
 
   const preco_provavel = arredonda(mediana * e.area);
   const faixa_min = arredonda(p25 * e.area);
@@ -328,7 +329,8 @@ export function whatsappSummary(e: { nome: string | null; endereco: string; bair
   const lugar = [titleCase(e.endereco), e.bairro].filter(Boolean).join(" · ");
   const linhas = [
     e.nome ? `*${e.nome}* · ${lugar}` : `*${lugar}*`,
-    `Apartamento de ${milhar.format(a.area_privativa)} m² privativos (área ${ROTULO_SELO[a.selo_area as Selo] ?? a.selo_area})`,
+    // Selo (princípio 1) como rótulo próprio, com o nome do selo; a área informada pelo usuário fica como frase.
+    `Apartamento de ${milhar.format(a.area_privativa)} m² privativos (${ROTULO_SELO[a.selo_area as Selo] ? `selo da área: ${ROTULO_SELO[a.selo_area as Selo]}` : `área ${a.selo_area}`})`,
     `Preço provável: *${money(a.preco_provavel)}* (de ${money(a.faixa_min)} a ${money(a.faixa_max)})`,
     `${money(a.m2_privativo)}/m², com ${a.n_vendas} vendas ${DESCRICAO_NIVEL[e.nivel]} registradas na Prefeitura, corrigidas pelo IPCA`,
   ];
