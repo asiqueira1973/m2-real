@@ -28,8 +28,8 @@ const json = (r) => JSON.parse(r.content.find((c) => c.type === "text").text);
 
 const { tools } = await cliente.listTools();
 const nomes = tools.map((t) => t.name).sort();
-// As 5 da 13.2 mais a `sobre` (acréscimo de 23/11/2026, spec 13.2).
-conferir(JSON.stringify(nomes) === JSON.stringify(["buscar_predio", "comparaveis", "ficha_predio", "m2_bairro", "sobre", "vendas_predio"]), `6 ferramentas: ${nomes.join(", ")}`);
+// As 5 da 13.2, a `sobre` (acréscimo de 23/11/2026) e a `avaliar_apartamento` (8.21).
+conferir(JSON.stringify(nomes) === JSON.stringify(["avaliar_apartamento", "buscar_predio", "comparaveis", "ficha_predio", "m2_bairro", "sobre", "vendas_predio"]), `7 ferramentas: ${nomes.join(", ")}`);
 conferir(tools.every((t) => t.inputSchema?.type === "object"), "todas com inputSchema");
 
 // 3) buscar_predio("rua caiubi 324") → Caiubi, 324 em 1º.

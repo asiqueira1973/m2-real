@@ -2,7 +2,7 @@
  * Ponto de entrada da ingestão: `tsx src/cli.ts <rotina> [argumentos]` (seção 18.3).
  *
  * Valida o nome da rotina contra a seção 4.4 e despacha. Ligadas: 8.2 (iptu), 8.3 (itbi), 8.4 e 8.6 (calibracao), 8.5 (anuncios), 8.5.1 (leiloes)
- * e a vigia (observabilidade O3).
+ * a vigia (observabilidade O3) e o ipca (8.21; regra 11.25), que também roda ao fim da carga do ITBI.
  * Variáveis de ambiente: .env.local na raiz (carregado pelo script "cli"), seção 18.4.
  */
 import { appendFileSync } from "node:fs";
@@ -78,6 +78,13 @@ export async function main(argv: readonly string[]): Promise<number> {
       for (const l of linhas) console.log(l);
       return codigo;
     }
+    // 8.21 (11.25): o IPCA também não é rotina da 4.4. `npm run ingestao -- ipca` recarrega a série inteira.
+    if (argv[0] === "ipca") {
+      const { refreshIpca } = await import("./shared/ipca.js");
+      const r = await refreshIpca(createServiceClient());
+      console.log(r.ok ? `IPCA: ${r.meses} meses gravados, até ${r.ultimo_mes}.` : `IPCA: ${r.erro}`);
+      return r.ok ? 0 : 1;
+    }
     const { rotina, args } = parseArgs(argv);
     switch (rotina) {
       case "ingestao-iptu": {
@@ -106,6 +113,10 @@ export async function main(argv: readonly string[]): Promise<number> {
           paginaUrl: process.env.ITBI_PAGINA_URL || undefined,
           forcar: args.includes("--forcar"),
         });
+        // 8.21 (11.25): a série do IPCA é atualizada junto, uma vez por mês. Uma falha só vira aviso no log.
+        const { refreshIpca } = await import("./shared/ipca.js");
+        const ipca = await refreshIpca(createServiceClient());
+        console.log(ipca.ok ? `IPCA atualizado até ${ipca.ultimo_mes}.` : `Aviso: IPCA não atualizado (${ipca.erro}).`);
         // Seção 9.2: sem planilha nova, a calibração não roda — o workflow lê "calibrar".
         if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, githubOutputLine("calibrar", itbiChanged(resumo)));
         return 0;

@@ -78,7 +78,7 @@ describe("mcpHandler (6.3; 11.22)", () => {
     // A resposta vem em JSON ou em SSE (linha "data: {...}"), conforme o transporte.
     const json = JSON.parse(texto.trim().startsWith("{") ? texto : texto.split("\n").find((l) => l.startsWith("data: "))!.slice(6));
     const ferramentas = json.result.tools as { name: string; title?: string; annotations?: Record<string, unknown>; inputSchema: { properties?: Record<string, { description?: string }> } }[];
-    expect(ferramentas.map((f) => f.name).sort()).toEqual(["buscar_predio", "comparaveis", "ficha_predio", "m2_bairro", "sobre", "vendas_predio"]);
+    expect(ferramentas.map((f) => f.name).sort()).toEqual(["avaliar_apartamento", "buscar_predio", "comparaveis", "ficha_predio", "m2_bairro", "sobre", "vendas_predio"]);
     for (const f of ferramentas) {
       expect(f.title, f.name).toBeTruthy();
       expect(f.title, f.name).not.toBe(f.name);

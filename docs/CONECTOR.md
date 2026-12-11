@@ -29,6 +29,7 @@ Todas só leem a base do Fechou por Quanto. Nenhuma grava dados nem acessa outro
 | `vendas_predio` | Vendas do prédio | Vendas reais (ITBI) do prédio, com m² privativo, selo e mediana |
 | `m2_bairro` | m² do bairro | Mediana, p25 e p75 do m² privativo do bairro |
 | `comparaveis` | Vendas comparáveis | Vendas parecidas no bairro (área ±20%, década ±1) |
+| `avaliar_apartamento` | Avaliar apartamento | Preço provável de um apartamento, com faixa, confiança, comparação com o preço pedido, liquidez, a história do prédio e um resumo para WhatsApp (estimativa de mercado, não laudo) |
 
 ## Perguntas de exemplo
 
@@ -39,6 +40,7 @@ Todas só leem a base do Fechou por Quanto. Nenhuma grava dados nem acessa outro
 - "Quais plantas tem o prédio da Rua Caiubi, 324, e qual a área privativa de cada uma?" → `ficha_predio`
 - "Qual o m² mediano dos apartamentos vendidos em Campo Belo nos últimos dois anos?" → `m2_bairro`
 - "Quais vendas parecidas com o prédio da Rua Caiubi, 324 aconteceram em Perdizes?" → `buscar_predio`, depois `comparaveis`
+- "Quanto vale um apartamento de 133 m² na Rua Camburiu, 651? Está anunciado por R$ 2 milhões." → `buscar_predio`, depois `avaliar_apartamento`
 
 ## Bairros cobertos
 

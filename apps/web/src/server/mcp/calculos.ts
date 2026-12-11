@@ -57,6 +57,7 @@ export function decade(ano: number | null): number | null {
 /** Candidata a comparável: a venda e o prédio dela. */
 export interface Candidata extends VendaMcp {
   predio_id: string;
+  planta_id?: string | null;
   logradouro: string;
   numero: number | null;
   ano_construcao: number | null;
@@ -99,8 +100,13 @@ export function m2WithoutSeal(valor: unknown, caminho = "$"): string[] {
   const o = valor as Record<string, unknown>;
   const problemas: string[] = [];
   for (const [k, v] of Object.entries(o)) {
-    if (k === "m2_privativo" && v !== null && !("selo_area" in o && "area_privativa" in o)) problemas.push(`${caminho}.${k}`);
-    if (k === "mediana_m2_privativo" && v !== null && !("distribuicao_selos" in o)) problemas.push(`${caminho}.${k}`);
+    // m² de uma venda (m2_privativo, m2_privativo_corrigido): selo e área ao lado. Qualquer outro m² privativo
+    // (medianas, valorização da história; o m2_iptu não conta): a distribuição por selo, ou selo e área.
+    const comSeloEArea = "selo_area" in o && "area_privativa" in o;
+    if (typeof v === "number" && /m2/.test(k) && k !== "m2_iptu") {
+      const ok = k.startsWith("m2_privativo") ? comSeloEArea : comSeloEArea || "distribuicao_selos" in o;
+      if (!ok) problemas.push(`${caminho}.${k}`);
+    }
     problemas.push(...m2WithoutSeal(v, `${caminho}.${k}`));
   }
   return problemas;
