@@ -39,14 +39,14 @@ isOneToOne: false
                   ]
                 },"m2_bairros": {
                   Row: {
-                    "ativo": boolean,"atualizado_em": string,"criado_em": string,"id": number,"nome": string,"padroes_nome": (string)[],"prefixos_cep": (string)[],"slug": string
+                    "ativo": boolean,"atualizado_em": string,"criado_em": string,"id": number,"nome": string,"padroes_nome": (string)[],"prefixos_cep": (string)[],"quadras": (string)[],"slug": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "ativo"?: boolean,"atualizado_em"?: string,"criado_em"?: string,"id"?: never,"nome": string,"padroes_nome": (string)[],"prefixos_cep": (string)[],"slug": string
+                    "ativo"?: boolean,"atualizado_em"?: string,"criado_em"?: string,"id"?: never,"nome": string,"padroes_nome": (string)[],"prefixos_cep": (string)[],"quadras"?: (string)[],"slug": string
                   }
                   Update: {
-                    "ativo"?: boolean,"atualizado_em"?: string,"criado_em"?: string,"id"?: never,"nome"?: string,"padroes_nome"?: (string)[],"prefixos_cep"?: (string)[],"slug"?: string
+                    "ativo"?: boolean,"atualizado_em"?: string,"criado_em"?: string,"id"?: never,"nome"?: string,"padroes_nome"?: (string)[],"prefixos_cep"?: (string)[],"quadras"?: (string)[],"slug"?: string
                   }
                   Relationships: [
                     

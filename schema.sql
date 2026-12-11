@@ -1338,11 +1338,15 @@ CREATE TABLE IF NOT EXISTS "public"."m2_bairros" (
     "ativo" boolean DEFAULT true NOT NULL,
     "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
     "atualizado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "quadras" "text"[] DEFAULT '{}'::"text"[] NOT NULL,
     CONSTRAINT "m2_bairros_slug_formato" CHECK (("slug" ~ '^[a-z0-9-]+$'::"text"))
 );
 
 
 ALTER TABLE "public"."m2_bairros" OWNER TO "postgres";
+
+
+COMMENT ON COLUMN "public"."m2_bairros"."quadras" IS 'Regra 11.2, passo 5: quadras ("setor-quadra", ex. 024-059) do bairro, usadas só quando campo e votos não decidem.';
 
 
 ALTER TABLE "public"."m2_bairros" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDENTITY (

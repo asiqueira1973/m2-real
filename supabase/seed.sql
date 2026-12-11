@@ -11,7 +11,7 @@ insert into public.m2_bairros (nome, slug, prefixos_cep, padroes_nome) values
   ('Pinheiros',         'pinheiros',         array['054'],                array['^PINHEIROS$']),
   ('Vila Madalena',     'vila-madalena',     array['054'],                array['^(VILA|VL\.?) MADALENA$']),
   ('Alto de Pinheiros', 'alto-de-pinheiros', array['054'],                array['^ALTO (DE |DOS )?PINHEIROS$']),
-  ('Alto da Lapa',      'alto-da-lapa',      array['050', '054'],         array['^ALTO DA LAPA$']),
+  ('Alto da Lapa',      'alto-da-lapa',      array['050', '054'],         array['^ALT[OA] DA LAPA$', '^(VILA |VL\.? |V\.? )IPOJUCA( LAPA)?$', '^(BAIRRO )?BELA ALIANCA$', '^CITY LAPA$']),
   ('Higienópolis',      'higienopolis',      array['012', '013'],         array['^HIGIENOPOLIS$']),
   ('Jardins',           'jardins',           array['014'],                array['^(JARDIM|JD\.?) (PAULISTA|AMERICA|EUROPA|PAULISTANO)$']),
   ('Cerqueira César',   'cerqueira-cesar',   array['013', '014', '0540'], array['^CERQUEIRA CE[SZ]AR$']),
@@ -26,3 +26,7 @@ on conflict (slug) do update
   set nome = excluded.nome,
       prefixos_cep = excluded.prefixos_cep,
       padroes_nome = excluded.padroes_nome;
+
+-- Regra 11.2, passo 5: quadras do Alto da Lapa (Vila Ipojuca, Bela Aliança, City Lapa); ver a migration
+-- 20261210100000_m2_bairros_quadras_alto_da_lapa.sql (num banco novo ela roda antes deste seed).
+update public.m2_bairros set quadras = array['024-001', '024-004', '024-005', '024-006', '024-007', '024-008', '024-009', '024-010', '024-011', '024-012', '024-013', '024-014', '024-015', '024-016', '024-017', '024-021', '024-022', '024-023', '024-024', '024-025', '024-026', '024-027', '024-035', '024-037', '024-038', '024-039', '024-040', '024-041', '024-042', '024-043', '024-049', '024-051', '024-052', '024-054', '024-055', '024-056', '024-059', '024-060', '024-061', '024-062', '024-063', '024-064', '024-065', '024-066', '024-071', '024-072', '024-073', '080-003', '080-004', '080-005', '080-007', '080-008', '080-010', '080-019', '080-021', '080-022', '080-023', '080-024', '080-025', '080-026', '080-028', '080-029', '080-030', '080-032', '080-049', '080-051', '080-052', '080-054', '080-057', '080-058', '080-059', '080-064', '080-069', '080-072', '080-075', '080-076', '080-078', '080-084', '080-087', '080-088', '080-096', '080-097', '080-098', '080-100', '080-101', '080-102', '080-103', '080-106', '080-107', '080-108', '080-110', '080-111', '080-112', '080-113', '080-114', '080-115', '080-116', '080-117', '080-120', '080-121', '080-122', '080-123', '080-124', '080-126', '080-128', '080-129', '080-131', '080-132', '080-133', '080-134', '080-135', '080-136', '080-137', '080-138', '080-139', '080-142', '080-143', '080-151', '080-152'] where slug = 'alto-da-lapa';

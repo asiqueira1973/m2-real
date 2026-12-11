@@ -4,14 +4,15 @@
  *  (2) senão, o SQL existe em m2_unidades → bairro do prédio → "iptu";
  *  (3) senão, voto por CEP de 8 dígitos entre guias do mesmo ano com bairro conhecido
  *      (≥ 60% e ≥ 2 votos) → "cep";
- *  (4) senão, voto por setor+quadra (6 primeiros dígitos do SQL), mesmo critério → "quadra".
+ *  (4) senão, voto por setor+quadra (6 primeiros dígitos do SQL), mesmo critério → "quadra";
+ *  (5) senão, a quadra está na lista m2_bairros.quadras de um bairro (último recurso) → "quadra".
  * Em todos os casos o CEP da guia precisa começar com um prefixo do bairro escolhido; se não
  * começar, a guia é descartada (o primeiro passo que acha um bairro decide).
  * Os votos vêm das guias resolvidas nos passos 1 e 2 ("bairro conhecido").
  */
 import { BAIRRO_VOTO_FRACAO_MINIMA, BAIRRO_VOTO_MINIMO } from "../config/regras.js";
 import { normalizeText } from "../shared/endereco.js";
-import type { Neighborhood } from "../iptu/montagem.js";
+import { listedBlockNeighborhood, type Neighborhood } from "../iptu/montagem.js";
 import type { Guia } from "./guias.js";
 
 export type OrigemBairro = "campo" | "iptu" | "cep" | "quadra";
@@ -67,8 +68,11 @@ export function assignNeighborhoods(
   }
   for (const g of pendentes) {
     const porCep = g.cep ? vote(votosCep.get(g.cep) ?? []) : null;
+    const porQuadra = porCep === null ? vote(votosQuadra.get(g.sql.slice(0, 6)) ?? []) : null;
+    // Passo 5: a lista de quadras só decide quando nenhum voto decidiu (já checa o prefixo de CEP).
+    const porLista = porCep === null && porQuadra === null ? listedBlockNeighborhood(`${g.sql.slice(0, 3)}-${g.sql.slice(3, 6)}`, g.cep, bairros) : null;
     const candidato: [number, OrigemBairro] | null =
-      porCep !== null ? [porCep, "cep"] : ((q) => (q !== null ? [q, "quadra"] : null))(vote(votosQuadra.get(g.sql.slice(0, 6)) ?? []));
+      porCep !== null ? [porCep, "cep"] : porQuadra !== null ? [porQuadra, "quadra"] : porLista !== null ? [porLista, "quadra"] : null;
     if (!candidato) {
       descartar("fora dos bairros cobertos (nenhum passo da 11.2 achou bairro)");
       continue;
