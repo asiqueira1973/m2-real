@@ -6,8 +6,9 @@
  */
 import {
   AVALIACAO_ARREDONDAMENTO, AVALIACAO_CONFIANCA_MIN_VENDAS, AVALIACAO_DISPERSAO_ALTA, AVALIACAO_DISPERSAO_MEDIA, AVALIACAO_MIN_VENDAS_BAIRRO,
-  AVALIACAO_MIN_VENDAS_PLANTA, AVALIACAO_MIN_VENDAS_PREDIO, HISTORIA_MIN_VENDAS_PERIODO, LIQUIDEZ_BAIRRO_MESES, MCP_COMPARAVEIS_FAIXA_AREA, MEDIANA_SELOS,
+  AVALIACAO_MIN_VENDAS_PLANTA, AVALIACAO_MIN_VENDAS_PREDIO, HISTORIA_MIN_VENDAS_PERIODO, LIQUIDEZ_BAIRRO_MESES, LIQUIDEZ_MESES, MCP_COMPARAVEIS_FAIXA_AREA, MEDIANA_SELOS,
 } from "@m2-real/ingestao/regras";
+import { monthsBefore } from "@/lib/estatistica";
 import { ROTULO_SELO, type Selo } from "@/lib/selos";
 import type { VendaMcp } from "./calculos";
 
@@ -140,8 +141,7 @@ export function appraise(e: { vendas: readonly VendaAval[]; nivel: Nivel; area: 
   const p25 = percentil(m2, 0.25);
   const p75 = percentil(m2, 0.75);
   const dispersao = mediana > 0 ? (p75 - p25) / mediana : 1;
-  const distribuicao_selos: Record<string, number> = {};
-  for (const v of e.vendas) distribuicao_selos[v.selo_area] = (distribuicao_selos[v.selo_area] ?? 0) + 1;
+  const distribuicao_selos = contaSelos(e.vendas);
 
   const areaForte = e.seloPlanta === "calibrada" || e.seloPlanta === "confirmada";
   const confianca =
@@ -223,6 +223,23 @@ export const money = (v: number) => `R$ ${milhar.format(v)}`;
 const mesAno = (data: string) => `${MESES[Number(data.slice(5, 7)) - 1]} de ${data.slice(0, 4)}`;
 const pct = (v: number) => `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(Math.abs(v))}%`;
 
+/** Contagem de vendas por selo (distribuicao_selos, princípio 1). */
+function contaSelos(vendas: readonly Pick<VendaMcp, "selo_area">[]): Record<string, number> {
+  const d: Record<string, number> = {};
+  for (const v of vendas) d[v.selo_area] = (d[v.selo_area] ?? 0) + 1;
+  return d;
+}
+
+/** Preposição de cada bairro coberto (tabela 11.2), para o texto da história; os demais usam "em". */
+const PREPOSICAO_BAIRRO: Record<string, string> = {
+  Pompeia: "na", "Vila Madalena": "na", "Vila Nova Conceição": "na", "República": "na",
+  "Alto de Pinheiros": "no", "Alto da Lapa": "no", "Itaim Bibi": "no", Brooklin: "no", "Campo Belo": "no",
+  Jardins: "nos",
+};
+
+/** "Perdizes" → "em Perdizes"; "Pompeia" → "na Pompeia"; "Jardins" → "nos Jardins". */
+export const noBairro = (bairro: string) => `${PREPOSICAO_BAIRRO[bairro] ?? "em"} ${bairro}`;
+
 /** Mediana simples de uma lista (nula se vazia). */
 const medianaDe = (xs: readonly number[]) => (xs.length ? percentil([...xs].sort((a, b) => a - b), 0.5) : null);
 
@@ -241,14 +258,17 @@ export function buildingStory(
   const naMediana = ordem.filter(entersMedian);
   const maior = ordem.filter((v) => !v.fora_da_curva).sort((a, b) => b.valor_total - a.valor_total)[0] ?? null;
 
-  // Valorização: m² mediano do primeiro ano com vendas contra o dos últimos 12 meses, nominal e acima da inflação.
-  let valorizacao: { de: number; m2_inicio: number; m2_recente: number; nominal_pct: number; acima_da_inflacao_pct: number } | null = null;
-  if (naMediana.length) {
-    const ano = Number(naMediana[0]!.data.slice(0, 4));
-    const corte = new Date(Date.UTC(agora.getUTCFullYear() - 1, agora.getUTCMonth(), agora.getUTCDate())).toISOString().slice(0, 10);
-    const inicio = naMediana.filter((v) => Number(v.data.slice(0, 4)) === ano);
-    const recentes = naMediana.filter((v) => v.data >= corte);
-    if (inicio.length >= HISTORIA_MIN_VENDAS_PERIODO && recentes.length >= HISTORIA_MIN_VENDAS_PERIODO && Number(ano) < agora.getUTCFullYear() - 1) {
+  // Valorização (11.25): m² mediano do 1º ano com 3+ vendas (antes da janela recente) contra o dos últimos
+  // 12 meses (3+ vendas), nominal e acima da inflação, com a distribuição por selo das vendas usadas (princípio 1).
+  let valorizacao: { de: number; m2_inicio: number; m2_recente: number; nominal_pct: number; acima_da_inflacao_pct: number; distribuicao_selos: Record<string, number> } | null = null;
+  const corte = monthsBefore(agora, LIQUIDEZ_MESES);
+  const recentes = naMediana.filter((v) => v.data >= corte);
+  const porAno = new Map<number, VendaAval[]>();
+  for (const v of naMediana) if (v.data < corte) porAno.set(Number(v.data.slice(0, 4)), [...(porAno.get(Number(v.data.slice(0, 4))) ?? []), v]);
+  const primeiroAno = [...porAno.entries()].sort((a, b) => a[0] - b[0]).find(([, vs]) => vs.length >= HISTORIA_MIN_VENDAS_PERIODO);
+  if (primeiroAno && recentes.length >= HISTORIA_MIN_VENDAS_PERIODO) {
+    const [ano, inicio] = primeiroAno;
+    {
       const m2Inicio = medianaDe(inicio.map((v) => Number(v.m2_privativo)))!;
       const m2Recente = medianaDe(recentes.map((v) => Number(v.m2_privativo)))!;
       const realInicio = medianaDe(inicio.map((v) => Number(v.m2_privativo_corrigido ?? v.m2_privativo)))!;
@@ -256,6 +276,7 @@ export function buildingStory(
       valorizacao = {
         de: ano, m2_inicio: Math.round(m2Inicio), m2_recente: Math.round(m2Recente),
         nominal_pct: umaCasa((m2Recente / m2Inicio - 1) * 100), acima_da_inflacao_pct: umaCasa((realRecente / realInicio - 1) * 100),
+        distribuicao_selos: contaSelos([...inicio, ...recentes]),
       };
     }
   }
@@ -273,7 +294,7 @@ export function buildingStory(
   // Texto corrido: só os fatos conhecidos, em frases curtas.
   const endereco = titleCase(p.endereco);
   const frases: string[] = [];
-  const onde = p.bairro ? `${endereco}, no ${p.bairro}` : endereco;
+  const onde = p.bairro ? `${endereco}, ${noBairro(p.bairro)}` : endereco;
   frases.push(p.nome ? `O ${p.nome} fica na ${onde}.` : `O prédio da ${onde}.`.replace("O prédio da", "Este prédio fica na"));
   const corpo: string[] = [];
   if (p.qtd_pavimentos) corpo.push(`${p.qtd_pavimentos} andares`);

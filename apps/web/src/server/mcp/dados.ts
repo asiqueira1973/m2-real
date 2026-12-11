@@ -3,6 +3,7 @@
  * Leituras paginadas em 1.000 (max_rows do PostgREST corta em silêncio) e sempre por índice.
  */
 import type { M2Client } from "@m2-real/db";
+import { LOTE_IN_IDS } from "@m2-real/ingestao/regras";
 import { monthsBefore } from "@/lib/estatistica";
 import type { Indice } from "./avaliacao";
 import type { Candidata, VendaMcp } from "./calculos";
@@ -73,10 +74,10 @@ export async function buildingFile(db: M2Client, predioId: string) {
 
 /** vendas_predio (13.2). Recebe: cliente, prédio e meses. Devolve: as vendas da janela, da mais recente. */
 export async function buildingSales(db: M2Client, predioId: string, meses: number | null, agora = new Date()) {
-  // meses nulo: todas as vendas registradas do prédio (história do prédio, 8.21).
-  const desde = meses === null ? "1900-01-01" : monthsBefore(agora, meses);
+  // meses nulo: todas as vendas registradas do prédio (história do prédio, 8.21), sem filtro de data.
+  const desde = meses === null ? null : monthsBefore(agora, meses);
   const linhas = await todas<LinhaVenda>(
-    (de, ate) => db.from("m2_vendas_consolidadas").select(CAMPOS_VENDA).eq("predio_id", predioId).gte("data_transacao", desde)
+    (de, ate) => (desde ? db.from("m2_vendas_consolidadas").select(CAMPOS_VENDA).eq("predio_id", predioId).gte("data_transacao", desde) : db.from("m2_vendas_consolidadas").select(CAMPOS_VENDA).eq("predio_id", predioId))
       .order("data_transacao", { ascending: false }).order("id").range(de, ate) as never,
     "vendas do prédio",
   );
@@ -250,13 +251,13 @@ export async function neighborhoodListings(db: M2Client, bairroId: number, desde
 }
 
 /**
- * Vendas de várias plantas na janela (margem: m² fechado de cada planta anunciada). Lotes de até 100 ids
+ * Vendas de várias plantas na janela (margem: m² fechado de cada planta anunciada). Lotes de LOTE_IN_IDS ids
  * (o filtro .in vai na URL). Recebe: cliente, plantas e data. Devolve: as vendas.
  */
 export async function plantSales(db: M2Client, plantaIds: readonly string[], desde: string) {
   const vendas: (VendaMcp & { planta_id: string | null })[] = [];
-  for (let i = 0; i < plantaIds.length; i += 100) {
-    const lote = plantaIds.slice(i, i + 100);
+  for (let i = 0; i < plantaIds.length; i += LOTE_IN_IDS) {
+    const lote = plantaIds.slice(i, i + LOTE_IN_IDS);
     const linhas = await todas<LinhaVenda>(
       (de, ate) => db.from("m2_vendas_consolidadas").select(CAMPOS_VENDA).in("planta_id", lote).gte("data_transacao", desde).order("id").range(de, ate) as never,
       "vendas das plantas",

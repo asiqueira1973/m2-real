@@ -567,3 +567,6 @@ export const HISTORIA_MIN_VENDAS_PERIODO = 3;
 
 /** 8.21: primeiro mês da série do IPCA (as vendas da base começam em 2021, D1). */
 export const IPCA_INICIO = "2021-01-01";
+
+/** 8.21: tempo-limite da consulta ao Banco Central (SGS 433); um BCB parado não pode prender a carga do ITBI. */
+export const IPCA_TEMPO_LIMITE_MS = 30_000;

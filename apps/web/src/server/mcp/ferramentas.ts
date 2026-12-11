@@ -233,6 +233,9 @@ function storyFrom(p: PredioHistoria, vendas: readonly VendaAval[], nome: string
   };
 }
 
+/** Um dia em milissegundos (conversão de unidade, não limiar). */
+const DIA_MS = 24 * 60 * 60 * 1000;
+
 /** Mediana do m² corrigido das vendas válidas (11.17) de uma planta, ou nulo abaixo do mínimo. */
 function plantClosedM2(vendas: readonly VendaAval[], plantaId: string): number | null {
   const m2 = vendas.filter((v) => v.planta_id === plantaId && entersMedian(v)).map((v) => Number(v.m2_privativo_corrigido ?? v.m2_privativo)).sort((a, b) => a - b);
@@ -259,7 +262,7 @@ function askingPairs(anuncios: readonly AnuncioPreco[], vendas: readonly VendaAv
  * Recebe: cliente, bairro, anúncios e vendas do prédio (corrigidas), série do IPCA e instante. Devolve: { margem, origem }.
  */
 async function askingMarginFor(db: M2Client, bairroId: number, anuncios: readonly AnuncioPreco[], vendasPredio: readonly VendaAval[], ipca: readonly Indice[], agora: Date) {
-  const desdeAnuncio = new Date(agora.getTime() - MARGEM_ANUNCIOS_DIAS * 86_400_000).toISOString();
+  const desdeAnuncio = new Date(agora.getTime() - MARGEM_ANUNCIOS_DIAS * DIA_MS).toISOString();
   const doPredio = askingMargin(askingPairs(anuncios, vendasPredio, desdeAnuncio), MARGEM_MIN_PARES_PREDIO);
   if (doPredio !== null) return { margem: doPredio, origem: "predio" as const };
   try {
@@ -297,10 +300,13 @@ async function appraisalResponse(db: M2Client, x: Entrada<"avaliar_apartamento">
   // Planta: pela unidade informada; senão pela área informada; senão a planta com mais unidades.
   const daUnidade = x.unidade ? b.plantas.find((pl) => pl.id === findUnitPlant(unidades, x.unidade!)) ?? null : null;
   const planta = daUnidade ?? pickPlant(b.plantas, x.area_privativa ?? null);
-  const origem = daUnidade ? "unidade" : x.area_privativa !== undefined ? "area_informada" : "planta_mais_comum";
-  const area = x.area_privativa ?? planta?.area_privativa ?? null;
+  const origem = daUnidade?.area_privativa != null ? "unidade" : x.area_privativa !== undefined ? "area_informada" : "planta_mais_comum";
+  // Com a unidade achada, valem a área e o selo da planta dela; a área informada só entra sem unidade
+  // (ou com a planta da unidade ainda sem área), com o selo "informada" (princípio 1: selo da área usada).
+  const areaDaUnidade = daUnidade?.area_privativa ?? null;
+  const area = areaDaUnidade ?? x.area_privativa ?? planta?.area_privativa ?? null;
   if (area === null) return { ...cabecalho, mensagem: MENSAGENS_MCP.semAreaParaAvaliar, ...extras, ...calibracao };
-  const seloPlanta = x.area_privativa !== undefined && !daUnidade ? "informada" : planta!.selo;
+  const seloPlanta = areaDaUnidade !== null ? daUnidade!.selo : x.area_privativa !== undefined ? "informada" : planta!.selo;
 
   const desde = monthsBefore(agora, AVALIACAO_MESES);
   const janela = vendas.filter((v) => v.data >= desde);
@@ -313,7 +319,7 @@ async function appraisalResponse(db: M2Client, x: Entrada<"avaliar_apartamento">
   const plantaSaida = { area_privativa: area, selo: seloPlanta, quartos: planta?.quartos ?? null, origem };
   if (!escolha) return { ...cabecalho, planta: plantaSaida, mensagem: MENSAGENS_MCP.semVendasParaAvaliar, ...extras, ...calibracao };
 
-  const { margem, origem: origemMargem } = await askingMarginFor(db, p.bairro_id, anuncios, vendas, ipca, agora);
+  const { margem, origem: origemMargem } = await askingMarginFor(db, p.bairro_id, anuncios, janela, ipca, agora);
   const avaliacao = { ...appraise({ vendas: escolha.vendas, nivel: escolha.nivel, area, seloPlanta, precoPedido: x.preco_pedido ?? null, margem }), origem_margem: origemMargem };
   const vendas_base = [...escolha.vendas].sort((a, b) => b.data.localeCompare(a.data)).slice(0, AVALIACAO_VENDAS_RESPOSTA).map((v) => ({
     data: v.data, unidade: v.unidade, valor_total: v.valor_total, valor_corrigido: v.valor_corrigido, area_privativa: v.area_privativa,

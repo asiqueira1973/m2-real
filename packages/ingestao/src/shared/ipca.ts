@@ -5,7 +5,7 @@
  * nunca derruba a carga: a falha volta como resultado, para o log.
  */
 import type { M2Client } from "@m2-real/db";
-import { IPCA_INICIO } from "../config/regras.js";
+import { IPCA_INICIO, IPCA_TEMPO_LIMITE_MS } from "../config/regras.js";
 
 const [ANO_INICIO, MES_INICIO] = IPCA_INICIO.split("-");
 
@@ -43,15 +43,18 @@ export function chainIndex(meses: readonly MesIpca[]): IndiceIpca[] {
   });
 }
 
-type Buscar = (url: string) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
+type Buscar = (url: string, init?: { signal?: AbortSignal }) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
 
 /**
- * Atualiza m2_ipca (idempotente: upsert por mês). Recebe: cliente service role e, nos testes, o fetch.
+ * Atualiza m2_ipca (idempotente: upsert por mês). Recebe: cliente service role e, nos testes, o fetch e o
+ * tempo-limite (IPCA_TEMPO_LIMITE_MS: passado dele, a consulta é abortada e vira erro).
  * Devolve: { ok, meses, ultimo_mes } ou { ok: false, erro } — nunca lança (a carga do ITBI continua).
  */
-export async function refreshIpca(db: M2Client, buscar: Buscar = fetch as never): Promise<{ ok: true; meses: number; ultimo_mes: string } | { ok: false; erro: string }> {
+export async function refreshIpca(db: M2Client, buscar: Buscar = fetch as never, tempoLimiteMs = IPCA_TEMPO_LIMITE_MS): Promise<{ ok: true; meses: number; ultimo_mes: string } | { ok: false; erro: string }> {
+  const controle = new AbortController();
+  const relogio = setTimeout(() => controle.abort(), tempoLimiteMs);
   try {
-    const resposta = await buscar(IPCA_URL);
+    const resposta = await buscar(IPCA_URL, { signal: controle.signal });
     if (!resposta.ok) throw new Error(`Banco Central respondeu ${resposta.status} na série do IPCA.`);
     const linhas = chainIndex(parseSgs(await resposta.json()));
     if (!linhas.length) throw new Error("A série do IPCA veio vazia.");
@@ -59,6 +62,9 @@ export async function refreshIpca(db: M2Client, buscar: Buscar = fetch as never)
     if (error) throw new Error(`Falha ao gravar o IPCA: ${error.message}`);
     return { ok: true, meses: linhas.length, ultimo_mes: linhas.at(-1)!.mes.slice(0, 7) };
   } catch (e) {
-    return { ok: false, erro: (e as Error).message };
+    const erro = controle.signal.aborted ? `Banco Central sem resposta em ${tempoLimiteMs} ms (tempo esgotado).` : (e as Error).message;
+    return { ok: false, erro };
+  } finally {
+    clearTimeout(relogio);
   }
 }
