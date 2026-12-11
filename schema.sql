@@ -910,6 +910,57 @@ $$;
 ALTER FUNCTION "public"."m2_ligar_transacoes_unidades"("p_desde" timestamp with time zone) OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."m2_ligar_transacoes_unidades_lote"("p_limite" integer, "p_desde" timestamp with time zone DEFAULT NULL::timestamp with time zone, "p_cursor_criado_em" timestamp with time zone DEFAULT NULL::timestamp with time zone, "p_cursor_id" "uuid" DEFAULT NULL::"uuid") RETURNS TABLE("processadas" integer, "ligadas" integer, "cursor_criado_em" timestamp with time zone, "cursor_id" "uuid")
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_primeiro boolean := p_cursor_criado_em is null;
+  v_criado timestamptz;
+  v_id uuid;
+begin
+  if p_limite is null or p_limite < 1 then
+    raise exception 'p_limite precisa ser positivo' using errcode = '22023';
+  end if;
+  if (p_cursor_criado_em is null) <> (p_cursor_id is null) then
+    raise exception 'cursor incompleto: informe p_cursor_criado_em e p_cursor_id juntos' using errcode = '22023';
+  end if;
+  v_criado := coalesce(p_cursor_criado_em, p_desde, '-infinity'::timestamptz);
+  v_id := p_cursor_id;
+
+  return query
+  with lote as (
+    -- O cursor é (criado_em, id) porque um lote do IPTU inteiro nasce com o mesmo now() (até 2.000
+    -- unidades no mesmo instante). "criado_em >= v_criado" à parte deixa o plano usar
+    -- m2_unidades_criado_em_idx; a comparação de linha só descarta o que o lote anterior já viu.
+    select u.id, u.sql, u.predio_id, u.criado_em
+      from public.m2_unidades u
+     where u.criado_em >= v_criado
+       and (v_primeiro or (u.criado_em, u.id) > (v_criado, v_id))
+     order by u.criado_em, u.id
+     limit p_limite
+  ),
+  feitas as (
+    update public.m2_transacoes t
+       set unidade_id = l.id, predio_id = l.predio_id
+      from lote l
+     where t.unidade_id is null and t.sql = l.sql
+    returning t.id
+  ),
+  ultima as (
+    select l.criado_em, l.id from lote l order by l.criado_em desc, l.id desc limit 1
+  )
+  select (select count(*)::integer from lote),
+         (select count(*)::integer from feitas),
+         (select x.criado_em from ultima x),
+         (select x.id from ultima x);
+end;
+$$;
+
+
+ALTER FUNCTION "public"."m2_ligar_transacoes_unidades_lote"("p_limite" integer, "p_desde" timestamp with time zone, "p_cursor_criado_em" timestamp with time zone, "p_cursor_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."m2_listar_predios"("bairro" integer, "selo" "public"."m2_selo_area", "so_revisao" boolean, "busca" "text", "janela_meses" integer, "limite" integer, "deslocamento" integer) RETURNS TABLE("id" "uuid", "logradouro" "text", "numero" integer, "bairro_id" smallint, "bairro_nome" "text", "ano_construcao" smallint, "total_unidades" integer, "qtd_plantas" integer, "pior_selo" "public"."m2_selo_area", "vendas_janela" integer, "revisao_pendente" boolean, "total" bigint)
     LANGUAGE "sql" STABLE
     SET "search_path" TO ''
@@ -2476,6 +2527,11 @@ GRANT ALL ON FUNCTION "public"."m2_itbi_substituir_ano"("ano" integer, "execucao
 
 REVOKE ALL ON FUNCTION "public"."m2_ligar_transacoes_unidades"("p_desde" timestamp with time zone) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."m2_ligar_transacoes_unidades"("p_desde" timestamp with time zone) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."m2_ligar_transacoes_unidades_lote"("p_limite" integer, "p_desde" timestamp with time zone, "p_cursor_criado_em" timestamp with time zone, "p_cursor_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_ligar_transacoes_unidades_lote"("p_limite" integer, "p_desde" timestamp with time zone, "p_cursor_criado_em" timestamp with time zone, "p_cursor_id" "uuid") TO "service_role";
 
 
 

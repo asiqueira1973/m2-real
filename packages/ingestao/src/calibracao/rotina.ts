@@ -1,7 +1,7 @@
 /**
  * Rotina calibracao (seção 4.4: "ao fim de cada rotina acima"). Recalcula, nesta ordem:
- *  1. ligação tardia das guias às unidades do IPTU (seção 9.2; m2_ligar_transacoes_unidades),
- *     incremental desde a última calibração concluída (8.17);
+ *  1. ligação tardia das guias às unidades do IPTU (seção 9.2; m2_ligar_transacoes_unidades_lote),
+ *     incremental desde a última calibração concluída (8.17) e em lotes de unidades (8.17.1);
  *  2. recasamento dos anúncios com os fatores da execução anterior (11.8; épico 8.6);
  *  3. área, fator e selo das plantas, fator_predio, fatores de referência e revisões
  *     (11.9, 11.10, 11.11, 11.12; épico 8.6);
