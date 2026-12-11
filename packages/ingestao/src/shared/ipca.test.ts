@@ -48,4 +48,9 @@ describe("IPCA (8.21): carga", () => {
     expect(await refreshIpca(banco("permissão negada").db, resposta([{ data: "01/01/2021", valor: "0.25" }]))).toMatchObject({ ok: false, erro: expect.stringMatching(/permissão/) });
     expect(await refreshIpca(banco().db, resposta([]))).toMatchObject({ ok: false });
   });
+  it("Banco Central que não responde: desiste no tempo-limite e devolve o erro (verificação do 8.21)", async () => {
+    const trava = (_url: string, init?: { signal?: AbortSignal }) =>
+      new Promise((_ok, falha) => init?.signal?.addEventListener("abort", () => falha(new Error("tempo esgotado")))) as never;
+    expect(await refreshIpca(banco().db, trava, 20)).toMatchObject({ ok: false, erro: expect.stringMatching(/tempo/) });
+  });
 });

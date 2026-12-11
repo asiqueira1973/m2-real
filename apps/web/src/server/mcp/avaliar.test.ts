@@ -66,6 +66,13 @@ describe("8.21: avaliar_apartamento", () => {
     expect(JSON.stringify(r)).not.toMatch(ORDEM);
   });
 
+  it("unidade e área juntas: vale a planta da unidade, com a área e o selo dela (verificação do 8.21)", async () => {
+    resetHealthCache();
+    const r = await runTool(banco(tabelas, cobertura), "avaliar_apartamento", { predio_id: ID, unidade: "94", area_privativa: 90 });
+    expect(r.planta).toMatchObject({ area_privativa: 133, selo: "calibrada", origem: "unidade" });
+    expect(r.avaliacao).toMatchObject({ area_privativa: 133, selo_area: "calibrada" });
+  });
+
   it("prédio inexistente e prédio sem vendas suficientes: mensagens da seção 15", async () => {
     resetHealthCache();
     const semPredio = await runTool(banco({ ...tabelas, m2_predios: [] }), "avaliar_apartamento", { predio_id: ID });
@@ -85,6 +92,17 @@ describe("8.21: campos novos nas ferramentas existentes", () => {
     expect(antiga.valor_corrigido).toBe(1_760_000);
     expect(r.ipca_referencia).toBe(mesesAtras(2).slice(0, 7));
     expect(r.mediana).toHaveProperty("mediana_m2_corrigido");
+    expect(m2WithoutSeal(r)).toEqual([]);
+  });
+
+  it("comparaveis: valor corrigido em cada venda, mediana corrigida e mês do IPCA", async () => {
+    resetHealthCache();
+    const outro = vendas.map((v) => ({ ...v, predio_id: "outro" }));
+    const r = await runTool(banco({ ...tabelas, m2_vendas_consolidadas: outro }), "comparaveis", { predio_id: ID, meses: 36, limite: 10 });
+    expect((r.vendas as unknown[]).length).toBeGreaterThan(0);
+    expect((r.vendas as Record<string, unknown>[])[0]).toHaveProperty("valor_corrigido");
+    expect(r.mediana).toHaveProperty("mediana_m2_corrigido");
+    expect(r).toHaveProperty("ipca_referencia");
     expect(m2WithoutSeal(r)).toEqual([]);
   });
 

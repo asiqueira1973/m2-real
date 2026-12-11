@@ -173,6 +173,27 @@ describe("história do prédio (pedido do usuário: contar a história dos préd
     expect(h.texto).toMatch(/Rua Camburiu, 651/);
     expect(buildingStory(predio, [], agora)).toMatchObject({ vendas_registradas: 0, primeira_venda: null, maior_venda: null });
   });
+  // Verificação do 8.21: m² da valorização sem selo (princípio 1), ano de início e preposição do bairro.
+  it("valorização: o m² de cada ponta sai com a distribuição por selo (princípio 1)", () => {
+    const h = buildingStory(predio, vendas, agora);
+    expect(m2WithoutSeal(h)).toEqual([]);
+    expect(h.valorizacao).toMatchObject({ distribuicao_selos: { calibrada: 6 } });
+    expect(m2WithoutSeal({ valorizacao: { m2_inicio: 1 } })).toEqual(["$.valorizacao.m2_inicio"]);
+    expect(m2WithoutSeal({ m2_privativo_corrigido: 1 })).toEqual(["$.m2_privativo_corrigido"]);
+  });
+  it("valorização começa no 1º ano com 3+ vendas (um ano anterior com 1 venda não a anula)", () => {
+    const h = buildingStory(predio, [venda({ data: "2020-05-05", valor_total: 1_000_000, m2_privativo: 9_000, m2_privativo_corrigido: 12_000 }), ...vendas], agora);
+    expect(h.valorizacao).toMatchObject({ de: 2021, m2_inicio: 11_000 });
+  });
+  it("preposição certa para cada bairro (em Perdizes, na Pompeia, nos Jardins, no Alto da Lapa)", () => {
+    const texto = (bairro: string) => buildingStory({ ...predio, bairro }, vendas, agora).texto;
+    expect(texto("Perdizes")).toMatch(/, em Perdizes\./);
+    expect(texto("Pompeia")).toMatch(/, na Pompeia\./);
+    expect(texto("Vila Madalena")).toMatch(/, na Vila Madalena\./);
+    expect(texto("Jardins")).toMatch(/, nos Jardins\./);
+    expect(texto("Alto da Lapa")).toMatch(/, no Alto da Lapa\./);
+    expect(texto("Moema")).not.toMatch(/no Moema/);
+  });
 });
 
 describe("11.25: resumo para WhatsApp", () => {
