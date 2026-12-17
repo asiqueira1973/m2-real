@@ -30,7 +30,9 @@ describe("ferramenta sobre", () => {
     expect(r.bairros).toHaveLength(BAIRROS_COBERTOS.length);
     expect(BAIRROS_COBERTOS).toHaveLength(16);
     expect(r.atualizacao).toMatchObject({ venda_mais_recente: "2026-10-06", itbi: "mensal (dia 8)" });
-    expect((r.fontes as unknown[]).length).toBe(4);
+    expect((r.fontes as unknown[]).length).toBe(5);
+    // 8.22 (11.26): o Censo 2022 entra entre as fontes, com o uso no entorno.
+    expect((r.fontes as { fonte: string }[]).map((f) => f.fonte)).toContain("Censo 2022 (IBGE)");
     expect((r.selos as { selo: string }[]).map((s) => s.selo)).toEqual(["Confirmada", "Calibrada", "Indicativa", "Estimada", "Sem dado"]);
     expect(r.cobertura_atual).toEqual([{ bairro: "Pinheiros", vendas_24m: 2100, pct_cobertura: 0.4, calculado_em: "2026-11-22T10:00:00Z" }]);
     expect(r).toMatchObject({ fonte: FONTE, dados_desatualizados: false });

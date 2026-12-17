@@ -33,6 +33,17 @@ CREATE TYPE "public"."m2_categoria_cliente" AS ENUM (
 ALTER TYPE "public"."m2_categoria_cliente" OWNER TO "postgres";
 
 
+CREATE TYPE "public"."m2_censo_metodo" AS ENUM (
+    'endereco',
+    'numero_vizinho',
+    'logradouro',
+    'cep'
+);
+
+
+ALTER TYPE "public"."m2_censo_metodo" OWNER TO "postgres";
+
+
 CREATE TYPE "public"."m2_finalidade_anuncio" AS ENUM (
     'venda',
     'aluguel'
@@ -735,6 +746,58 @@ COMMENT ON FUNCTION "public"."m2_enfileira_calibracao"("p_predio" "uuid", "p_tok
 
 
 
+CREATE OR REPLACE FUNCTION "public"."m2_entorno_predio"("p_predio_id" "uuid", "p_raio_m" integer) RETURNS TABLE("area" "text", "setores" integer, "moradores" bigint, "domicilios" bigint, "domicilios_ocupados" bigint, "moradores_com_domicilio" bigint, "apartamentos" bigint, "ocupados_com_tipo" bigint, "moradores_ate_14" bigint, "moradores_60_mais" bigint, "moradores_com_idade" bigint)
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO ''
+    AS $$
+  with predio as (
+    select p.latitude::float8 as lat, p.longitude::float8 as lon
+      from public.m2_predios p
+     where p.id = p_predio_id and p.latitude is not null
+  ),
+  -- Graus por metro: 1 grau de latitude ≈ 111.320 m (constante geográfica, não regra).
+  caixa as (
+    select lat, lon,
+           p_raio_m / 111320.0 as dlat,
+           p_raio_m / (111320.0 * cos(radians(lat))) as dlon
+      from predio
+  ),
+  vizinhos as (
+    select s.*
+      from public.m2_censo_setores s, caixa c
+     where s.latitude between c.lat - c.dlat and c.lat + c.dlat
+       and s.longitude between c.lon - c.dlon and c.lon + c.dlon
+       -- Haversine com o raio médio da Terra (6.371.000 m, constante geográfica).
+       and 2 * 6371000 * asin(sqrt(
+             power(sin(radians(s.latitude::float8 - c.lat) / 2), 2)
+             + cos(radians(c.lat)) * cos(radians(s.latitude::float8)) * power(sin(radians(s.longitude::float8 - c.lon) / 2), 2)
+           )) <= p_raio_m
+  ),
+  base as (
+    select 'entorno'::text as area, v.* from vizinhos v
+    union all
+    select 'cidade'::text, s.* from public.m2_censo_setores s where exists (select 1 from predio)
+  )
+  select b.area,
+         count(*)::integer,
+         coalesce(sum(b.moradores), 0),
+         coalesce(sum(b.domicilios), 0),
+         coalesce(sum(b.domicilios_ocupados), 0),
+         coalesce(sum(b.moradores) filter (where b.domicilios_ocupados is not null), 0),
+         coalesce(sum(b.apartamentos) filter (where b.domicilios_ocupados is not null), 0),
+         coalesce(sum(b.domicilios_ocupados) filter (where b.apartamentos is not null), 0),
+         coalesce(sum(b.moradores_ate_14) filter (where b.moradores_60_mais is not null and b.moradores is not null), 0),
+         coalesce(sum(b.moradores_60_mais) filter (where b.moradores_ate_14 is not null and b.moradores is not null), 0),
+         coalesce(sum(b.moradores) filter (where b.moradores_ate_14 is not null and b.moradores_60_mais is not null), 0)
+    from base b
+   group by b.area
+   order by b.area desc;
+$$;
+
+
+ALTER FUNCTION "public"."m2_entorno_predio"("p_predio_id" "uuid", "p_raio_m" integer) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."m2_entra_cliente"("p_sub" "text", "p_email" "text", "p_limite_novos_dia" integer) RETURNS TABLE("cliente_id" "uuid", "situacao" "text")
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -880,6 +943,24 @@ $$;
 
 
 ALTER FUNCTION "public"."m2_itbi_substituir_ano"("ano" integer, "execucao_id" "uuid", "hashes" "text"[]) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."m2_ligar_predios_censo"("linhas" "jsonb") RETURNS integer
+    LANGUAGE "sql"
+    SET "search_path" TO ''
+    AS $$
+  with alterados as (
+    update public.m2_predios p
+       set censo_setor = x.censo_setor, censo_metodo = x.censo_metodo, latitude = x.latitude, longitude = x.longitude
+      from jsonb_to_recordset(linhas) as x(id uuid, censo_setor char(15), censo_metodo public.m2_censo_metodo, latitude numeric, longitude numeric)
+     where p.id = x.id
+    returning 1
+  )
+  select count(*)::integer from alterados;
+$$;
+
+
+ALTER FUNCTION "public"."m2_ligar_predios_censo"("linhas" "jsonb") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."m2_ligar_transacoes_unidades"("p_desde" timestamp with time zone DEFAULT NULL::timestamp with time zone) RETURNS integer
@@ -1349,6 +1430,7 @@ ALTER TABLE "public"."m2_bairros" OWNER TO "postgres";
 COMMENT ON COLUMN "public"."m2_bairros"."quadras" IS 'Regra 11.2, passo 5: quadras ("setor-quadra", ex. 024-059) do bairro, usadas só quando campo e votos não decidem.';
 
 
+
 ALTER TABLE "public"."m2_bairros" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME "public"."m2_bairros_id_seq"
     START WITH 1
@@ -1377,6 +1459,38 @@ CREATE TABLE IF NOT EXISTS "public"."m2_calibracoes" (
 
 
 ALTER TABLE "public"."m2_calibracoes" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."m2_censo_setores" (
+    "cd_setor" character(15) NOT NULL,
+    "latitude" numeric(9,6),
+    "longitude" numeric(9,6),
+    "moradores" integer,
+    "domicilios" integer,
+    "domicilios_ocupados" integer,
+    "apartamentos" integer,
+    "moradores_ate_14" integer,
+    "moradores_60_mais" integer,
+    "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "atualizado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "m2_censo_setores_apartamentos_check" CHECK (("apartamentos" >= 0)),
+    CONSTRAINT "m2_censo_setores_cd_setor_check" CHECK (("cd_setor" ~ '^[0-9]{15}$'::"text")),
+    CONSTRAINT "m2_censo_setores_centro_completo" CHECK ((("latitude" IS NULL) = ("longitude" IS NULL))),
+    CONSTRAINT "m2_censo_setores_domicilios_check" CHECK (("domicilios" >= 0)),
+    CONSTRAINT "m2_censo_setores_domicilios_ocupados_check" CHECK (("domicilios_ocupados" >= 0)),
+    CONSTRAINT "m2_censo_setores_latitude_check" CHECK ((("latitude" >= ('-90'::integer)::numeric) AND ("latitude" <= (90)::numeric))),
+    CONSTRAINT "m2_censo_setores_longitude_check" CHECK ((("longitude" >= ('-180'::integer)::numeric) AND ("longitude" <= (180)::numeric))),
+    CONSTRAINT "m2_censo_setores_moradores_60_mais_check" CHECK (("moradores_60_mais" >= 0)),
+    CONSTRAINT "m2_censo_setores_moradores_ate_14_check" CHECK (("moradores_ate_14" >= 0)),
+    CONSTRAINT "m2_censo_setores_moradores_check" CHECK (("moradores" >= 0))
+);
+
+
+ALTER TABLE "public"."m2_censo_setores" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."m2_censo_setores" IS 'Setores censitários de São Paulo com centro e agregados do Censo 2022 (IBGE), usados no entorno do prédio (regra 11.26; épico 8.22).';
+
 
 
 CREATE TABLE IF NOT EXISTS "public"."m2_chaves_api" (
@@ -1500,7 +1614,7 @@ CREATE TABLE IF NOT EXISTS "public"."m2_ipca" (
     "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
     "atualizado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
     CONSTRAINT "m2_ipca_indice_check" CHECK (("indice" > (0)::numeric)),
-    CONSTRAINT "m2_ipca_mes_check" CHECK ((EXTRACT(day FROM "mes") = (1)::numeric))
+    CONSTRAINT "m2_ipca_mes_check" CHECK ((EXTRACT("day" FROM "mes") = (1)::numeric))
 );
 
 
@@ -1574,7 +1688,14 @@ CREATE TABLE IF NOT EXISTS "public"."m2_predios" (
     "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
     "atualizado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
     "numeros_imovel" integer[] DEFAULT '{}'::integer[] NOT NULL,
-    "busca_nome_em" timestamp with time zone
+    "busca_nome_em" timestamp with time zone,
+    "censo_setor" character(15),
+    "censo_metodo" "public"."m2_censo_metodo",
+    "latitude" numeric(9,6),
+    "longitude" numeric(9,6),
+    CONSTRAINT "m2_predios_censo_completo" CHECK (((("censo_setor" IS NULL) AND ("censo_metodo" IS NULL) AND ("latitude" IS NULL) AND ("longitude" IS NULL)) OR (("censo_setor" IS NOT NULL) AND ("censo_metodo" IS NOT NULL) AND ("latitude" IS NOT NULL) AND ("longitude" IS NOT NULL)))),
+    CONSTRAINT "m2_predios_latitude_check" CHECK ((("latitude" >= ('-90'::integer)::numeric) AND ("latitude" <= (90)::numeric))),
+    CONSTRAINT "m2_predios_longitude_check" CHECK ((("longitude" >= ('-180'::integer)::numeric) AND ("longitude" <= (180)::numeric)))
 );
 
 
@@ -1582,6 +1703,14 @@ ALTER TABLE "public"."m2_predios" OWNER TO "postgres";
 
 
 COMMENT ON COLUMN "public"."m2_predios"."busca_nome_em" IS 'Épico 8.16 / regra 11.13: quando a coleta fez a busca pelo nome do condomínio (uma vez por prédio com planta indicativa).';
+
+
+
+COMMENT ON COLUMN "public"."m2_predios"."censo_setor" IS 'Épico 8.22 / regra 11.26: setor censitário do prédio (Censo 2022), achado pelo CNEFE.';
+
+
+
+COMMENT ON COLUMN "public"."m2_predios"."censo_metodo" IS 'Épico 8.22 / regra 11.26: como o setor foi achado (endereco, numero_vizinho, logradouro ou cep).';
 
 
 
@@ -1704,6 +1833,11 @@ ALTER TABLE ONLY "public"."m2_bairros"
 
 ALTER TABLE ONLY "public"."m2_calibracoes"
     ADD CONSTRAINT "m2_calibracoes_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."m2_censo_setores"
+    ADD CONSTRAINT "m2_censo_setores_pkey" PRIMARY KEY ("cd_setor");
 
 
 
@@ -1863,6 +1997,10 @@ CREATE INDEX "m2_calibracoes_planta_idx" ON "public"."m2_calibracoes" USING "btr
 
 
 
+CREATE INDEX "m2_censo_setores_coordenadas" ON "public"."m2_censo_setores" USING "btree" ("latitude", "longitude");
+
+
+
 CREATE INDEX "m2_chaves_api_criada_por_idx" ON "public"."m2_chaves_api" USING "btree" ("criada_por");
 
 
@@ -1932,6 +2070,10 @@ CREATE INDEX "m2_plantas_predio_idx" ON "public"."m2_plantas" USING "btree" ("pr
 
 
 CREATE INDEX "m2_predios_bairro_idx" ON "public"."m2_predios" USING "btree" ("bairro_id");
+
+
+
+CREATE INDEX "m2_predios_censo_setor" ON "public"."m2_predios" USING "btree" ("censo_setor");
 
 
 
@@ -2020,6 +2162,10 @@ CREATE OR REPLACE TRIGGER "m2_anuncios_atualizado_em" BEFORE UPDATE ON "public".
 
 
 CREATE OR REPLACE TRIGGER "m2_bairros_atualizado_em" BEFORE UPDATE ON "public"."m2_bairros" FOR EACH ROW EXECUTE FUNCTION "public"."m2_atualizar_atualizado_em"();
+
+
+
+CREATE OR REPLACE TRIGGER "m2_censo_setores_atualizado_em" BEFORE UPDATE ON "public"."m2_censo_setores" FOR EACH ROW EXECUTE FUNCTION "public"."m2_atualizar_atualizado_em"();
 
 
 
@@ -2170,6 +2316,11 @@ ALTER TABLE ONLY "public"."m2_predios"
 
 
 
+ALTER TABLE ONLY "public"."m2_predios"
+    ADD CONSTRAINT "m2_predios_censo_setor_fkey" FOREIGN KEY ("censo_setor") REFERENCES "public"."m2_censo_setores"("cd_setor") ON DELETE SET NULL;
+
+
+
 ALTER TABLE ONLY "public"."m2_testes_site"
     ADD CONSTRAINT "m2_testes_site_predio_id_fkey" FOREIGN KEY ("predio_id") REFERENCES "public"."m2_predios"("id") ON DELETE CASCADE;
 
@@ -2258,6 +2409,13 @@ ALTER TABLE "public"."m2_calibracoes" ENABLE ROW LEVEL SECURITY;
 
 
 CREATE POLICY "m2_calibracoes_leitura_admin" ON "public"."m2_calibracoes" FOR SELECT TO "authenticated" USING (( SELECT "public"."m2_eh_admin"() AS "m2_eh_admin"));
+
+
+
+ALTER TABLE "public"."m2_censo_setores" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "m2_censo_setores_leitura_admin" ON "public"."m2_censo_setores" FOR SELECT TO "authenticated" USING (( SELECT "public"."m2_eh_admin"() AS "m2_eh_admin"));
 
 
 
@@ -2487,6 +2645,11 @@ GRANT ALL ON FUNCTION "public"."m2_enfileira_calibracao"("p_predio" "uuid", "p_t
 
 
 
+REVOKE ALL ON FUNCTION "public"."m2_entorno_predio"("p_predio_id" "uuid", "p_raio_m" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_entorno_predio"("p_predio_id" "uuid", "p_raio_m" integer) TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."m2_entra_cliente"("p_sub" "text", "p_email" "text", "p_limite_novos_dia" integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."m2_entra_cliente"("p_sub" "text", "p_email" "text", "p_limite_novos_dia" integer) TO "service_role";
 
@@ -2505,6 +2668,11 @@ GRANT ALL ON FUNCTION "public"."m2_itbi_reatribuir_bairros"("p_hashes" "text"[],
 
 REVOKE ALL ON FUNCTION "public"."m2_itbi_substituir_ano"("ano" integer, "execucao_id" "uuid", "hashes" "text"[]) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."m2_itbi_substituir_ano"("ano" integer, "execucao_id" "uuid", "hashes" "text"[]) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."m2_ligar_predios_censo"("linhas" "jsonb") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_ligar_predios_censo"("linhas" "jsonb") TO "service_role";
 
 
 
@@ -2604,6 +2772,11 @@ GRANT ALL ON SEQUENCE "public"."m2_bairros_id_seq" TO "service_role";
 GRANT ALL ON TABLE "public"."m2_calibracoes" TO "service_role";
 GRANT SELECT ON TABLE "public"."m2_calibracoes" TO "anon";
 GRANT SELECT ON TABLE "public"."m2_calibracoes" TO "authenticated";
+
+
+
+GRANT ALL ON TABLE "public"."m2_censo_setores" TO "service_role";
+GRANT SELECT ON TABLE "public"."m2_censo_setores" TO "authenticated";
 
 
 
@@ -2716,6 +2889,10 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQ
 
 
 
+ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "postgres";
+ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "anon";
+ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "authenticated";
+ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "service_role";
 
 
 
@@ -2726,6 +2903,10 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUN
 
 
 
+ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "postgres";
+ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "anon";
+ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "authenticated";
+ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "service_role";
 
 
 
@@ -2736,6 +2917,10 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TAB
 
 
 
+ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin" IN SCHEMA "public" GRANT ALL ON TABLES TO "postgres";
+ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin" IN SCHEMA "public" GRANT ALL ON TABLES TO "anon";
+ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin" IN SCHEMA "public" GRANT ALL ON TABLES TO "authenticated";
+ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin" IN SCHEMA "public" GRANT ALL ON TABLES TO "service_role";
 
 
 

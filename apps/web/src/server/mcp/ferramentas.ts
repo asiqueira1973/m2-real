@@ -8,7 +8,7 @@ import type { M2Client } from "@m2-real/db";
 import {
   MCP_BAIRRO_MESES_MAX, MCP_BAIRRO_MESES_PADRAO, MCP_COMPARAVEIS_FAIXA_AREA, MCP_COMPARAVEIS_LIMITE_MAX, MCP_COMPARAVEIS_LIMITE_PADRAO,
   MCP_COMPARAVEIS_MESES_PADRAO, MCP_ENDERECO_MAX, MCP_ENDERECO_MIN, MCP_SAUDE_CACHE_MS, MCP_VENDAS_MESES_MAX, MCP_VENDAS_MESES_PADRAO,
-  FILA_PRAZO_HORAS, AVALIACAO_MESES, AVALIACAO_VENDAS_RESPOSTA, LIQUIDEZ_MESES, MARGEM_ANUNCIOS_DIAS, MARGEM_MIN_PARES_BAIRRO,
+  CENSO_RAIO_ENTORNO_M, FILA_PRAZO_HORAS, AVALIACAO_MESES, AVALIACAO_VENDAS_RESPOSTA, LIQUIDEZ_MESES, MARGEM_ANUNCIOS_DIAS, MARGEM_MIN_PARES_BAIRRO,
   MARGEM_MIN_PARES_PREDIO, MARGEM_MIN_VENDAS_PLANTA,
 } from "@m2-real/ingestao/regras";
 import { monthsBefore } from "@/lib/estatistica";
@@ -23,9 +23,10 @@ import { loadHealth } from "@m2-real/ingestao/saude";
 import { z } from "zod";
 import { decade, medianSummary, pickComparables } from "./calculos";
 import {
-  appraisalBuilding, buildingFile, buildingListings, buildingName, buildingSales, buildingUnits, comparableCandidates, currentCoverage, ipcaSeries,
+  appraisalBuilding, buildingFile, buildingListings, buildingName, buildingSales, buildingSurroundings, buildingUnits, comparableCandidates, currentCoverage, ipcaSeries,
   lastCalibration, latestSaleDate, neighborhoodListings, neighborhoodStats, plantSales, searchBuilding,
 } from "./dados";
+import { surroundings, type Entorno } from "./entorno";
 import { aboutPayload } from "./sobre";
 
 /** 13.2: fonte de toda resposta. */
@@ -95,11 +96,11 @@ export const TITULOS: Record<keyof typeof ESQUEMAS, string> = {
 export const DESCRICOES: Record<keyof typeof ESQUEMAS, string> = {
   sobre: "O que é o Fechou por Quanto: frequência de atualização (ITBI mensal) e a venda mais recente da base, bairros cobertos, fontes de dados, como o m² é calculado, o que significam os selos e a cobertura atual de cada bairro. Serve para perguntas sobre o próprio serviço.",
   buscar_predio: "Acha até 5 prédios dos bairros cobertos pelo endereço (similaridade de texto + número).",
-  ficha_predio: "Ficha do prédio: plantas com área IPTU, área privativa, fator e selo de confiança, e se as vagas têm cadastro próprio.",
+  ficha_predio: `Ficha do prédio: plantas com área IPTU, área privativa, fator e selo de confiança, se as vagas têm cadastro próprio, a história do prédio e o entorno pelo Censo 2022 (moradores, apartamentos e idades num raio de ${CENSO_RAIO_ENTORNO_M} m, com a cidade para comparar).`,
   vendas_predio: "Vendas reais (ITBI) do prédio na janela, com m² privativo e selo de cada uma, e a mediana do m² (regra 11.17).",
   m2_bairro: "Mediana, p25 e p75 do m² privativo das vendas do bairro, com o número de vendas, a distribuição por selo e a cobertura.",
   comparaveis: "Vendas parecidas no mesmo bairro: área privativa ±20% e década de construção ±1, primeiro na mesma rua, depois as mais recentes.",
-  avaliar_apartamento: "Preço provável de um apartamento, com faixa (p25 a p75), confiança e o nível usado (mesma planta, mesmo prédio ou prédios parecidos do bairro), a partir das vendas reais dos últimos 36 meses corrigidas pelo IPCA. Traz também a comparação com o preço pedido, a margem entre pedido e fechado, a liquidez, a história do prédio e um resumo pronto para WhatsApp. Estimativa de mercado, não laudo.",
+  avaliar_apartamento: "Preço provável de um apartamento, com faixa (p25 a p75), confiança e o nível usado (mesma planta, mesmo prédio ou prédios parecidos do bairro), a partir das vendas reais dos últimos 36 meses corrigidas pelo IPCA. Traz também a comparação com o preço pedido, a margem entre pedido e fechado, a liquidez, a história e o entorno do prédio (Censo 2022) e um resumo pronto para WhatsApp. Estimativa de mercado, não laudo.",
 };
 
 /** O5: avaliação de saúde guardada por instância. */
@@ -216,20 +217,40 @@ type PredioHistoria = { id: string; endereco: string; bairro: string | null; ano
  */
 async function storyFields(db: M2Client, p: PredioHistoria, agora = new Date()): Promise<Record<string, unknown>> {
   try {
-    const [vendas, ipca, anuncios, cobertura] = await Promise.all([buildingSales(db, p.id, null, agora), ipcaSeries(db), buildingListings(db, p.id), currentCoverage(db)]);
-    return storyFrom(p, withInflation(vendas, ipca), buildingName(anuncios), cobertura, agora);
+    const [vendas, ipca, anuncios, cobertura, entorno] = await Promise.all([
+      buildingSales(db, p.id, null, agora), ipcaSeries(db), buildingListings(db, p.id), currentCoverage(db), surroundingsFor(db, p.id),
+    ]);
+    return storyFrom(p, withInflation(vendas, ipca), buildingName(anuncios), cobertura, agora, entorno);
   } catch (erro) {
     console.error(`História do prédio ${p.id} indisponível: ${(erro as Error).message}`);
     return {};
   }
 }
 
-/** Monta historia e liquidez a partir das leituras já feitas. */
-function storyFrom(p: PredioHistoria, vendas: readonly VendaAval[], nome: string | null, cobertura: readonly { bairro_nome: string; vendas_24m: number }[], agora: Date) {
+/**
+ * Entorno do prédio pelo Censo 2022 (regra 11.26; épico 8.22). Recebe: cliente e prédio. Devolve: o entorno,
+ * ou nulo sem setor, abaixo do mínimo de moradores ou se a leitura falhar (é acréscimo: não derruba a resposta).
+ */
+async function surroundingsFor(db: M2Client, predioId: string): Promise<Entorno | null> {
+  try {
+    return surroundings(await buildingSurroundings(db, predioId));
+  } catch (erro) {
+    console.error(`Entorno do prédio ${predioId} indisponível: ${(erro as Error).message}`);
+    return null;
+  }
+}
+
+/**
+ * Monta historia, liquidez e entorno a partir das leituras já feitas. O parágrafo do entorno (11.26) fecha o
+ * texto da história; o campo `entorno` traz os números, a cidade ao lado e a fonte.
+ */
+function storyFrom(p: PredioHistoria, vendas: readonly VendaAval[], nome: string | null, cobertura: readonly { bairro_nome: string; vendas_24m: number }[], agora: Date, entorno: Entorno | null) {
   const desde12 = monthsBefore(agora, LIQUIDEZ_MESES);
+  const historia = buildingStory({ nome, endereco: p.endereco, bairro: p.bairro, ano_construcao: p.ano_construcao, qtd_pavimentos: p.qtd_pavimentos, total_unidades: p.total_unidades }, vendas, agora);
   return {
-    historia: buildingStory({ nome, endereco: p.endereco, bairro: p.bairro, ano_construcao: p.ano_construcao, qtd_pavimentos: p.qtd_pavimentos, total_unidades: p.total_unidades }, vendas, agora),
+    historia: entorno ? { ...historia, texto: `${historia.texto} ${entorno.texto}` } : historia,
     liquidez: liquidity({ vendas12m: vendas.filter((v) => v.data >= desde12).length, unidades: p.total_unidades, cobertura, bairro: p.bairro }),
+    ...(entorno ? { entorno } : {}),
   };
 }
 
@@ -286,14 +307,14 @@ async function askingMarginFor(db: M2Client, bairroId: number, anuncios: readonl
 async function appraisalResponse(db: M2Client, x: Entrada<"avaliar_apartamento">, ctx: ContextoMcp, agora = new Date()): Promise<Record<string, unknown>> {
   const b = await appraisalBuilding(db, x.predio_id);
   if (!b) return { mensagem: MENSAGENS_MCP.predioNaoEncontrado };
-  const [todas, ipca, anuncios, cobertura, unidades] = await Promise.all([
+  const [todas, ipca, anuncios, cobertura, unidades, entorno] = await Promise.all([
     buildingSales(db, x.predio_id, null, agora), ipcaSeries(db), buildingListings(db, x.predio_id), currentCoverage(db),
-    x.unidade ? buildingUnits(db, x.predio_id) : Promise.resolve([]),
+    x.unidade ? buildingUnits(db, x.predio_id) : Promise.resolve([]), surroundingsFor(db, x.predio_id),
   ]);
   const vendas = withInflation(todas, ipca);
   const p = b.predio;
   const nome = buildingName(anuncios);
-  const extras = storyFrom(p, vendas, nome, cobertura, agora);
+  const extras = storyFrom(p, vendas, nome, cobertura, agora, entorno);
   const calibracao = await calibrationField(db, x.predio_id, ctx);
   const cabecalho = { predio_id: p.id, endereco: p.endereco, bairro: p.bairro, nome };
 

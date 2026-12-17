@@ -3,10 +3,11 @@
  * Leituras paginadas em 1.000 (max_rows do PostgREST corta em silêncio) e sempre por índice.
  */
 import type { M2Client } from "@m2-real/db";
-import { LOTE_IN_IDS } from "@m2-real/ingestao/regras";
+import { CENSO_RAIO_ENTORNO_M, LOTE_IN_IDS } from "@m2-real/ingestao/regras";
 import { monthsBefore } from "@/lib/estatistica";
 import type { Indice } from "./avaliacao";
 import type { Candidata, VendaMcp } from "./calculos";
+import type { SomaCenso } from "./entorno";
 
 const PAGINA = 1000;
 const falha = (o: string, e: { message: string }) => new Error(`Falha ao ler ${o}: ${e.message}`);
@@ -70,6 +71,16 @@ export async function buildingFile(db: M2Client, predioId: string) {
       faixa_erro_pct: num(pl.faixa_erro_pct), vagas_inclusas: pl.vagas_inclusas, quartos: pl.quartos, qtd_unidades: pl.qtd_unidades, especial: pl.especial,
     })),
   };
+}
+
+/**
+ * Somas do Censo 2022 no raio do prédio e na cidade (regra 11.26; épico 8.22). Recebe: cliente e prédio.
+ * Devolve: as linhas de m2_entorno_predio (vazio se o prédio não tem setor).
+ */
+export async function buildingSurroundings(db: M2Client, predioId: string): Promise<SomaCenso[]> {
+  const { data, error } = await db.rpc("m2_entorno_predio", { p_predio_id: predioId, p_raio_m: CENSO_RAIO_ENTORNO_M });
+  if (error) throw falha("entorno do prédio", error);
+  return (data ?? []) as SomaCenso[];
 }
 
 /** vendas_predio (13.2). Recebe: cliente, prédio e meses. Devolve: as vendas da janela, da mais recente. */

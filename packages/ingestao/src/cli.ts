@@ -2,7 +2,7 @@
  * Ponto de entrada da ingestão: `tsx src/cli.ts <rotina> [argumentos]` (seção 18.3).
  *
  * Valida o nome da rotina contra a seção 4.4 e despacha. Ligadas: 8.2 (iptu), 8.3 (itbi), 8.4 e 8.6 (calibracao), 8.5 (anuncios), 8.5.1 (leiloes)
- * a vigia (observabilidade O3) e o ipca (8.21; regra 11.25), que também roda ao fim da carga do ITBI.
+ * a vigia (observabilidade O3), o ipca (8.21; regra 11.25), que também roda ao fim da carga do ITBI, e o censo (8.22; regra 11.26), carga avulsa do Censo 2022.
  * Variáveis de ambiente: .env.local na raiz (carregado pelo script "cli"), seção 18.4.
  */
 import { appendFileSync } from "node:fs";
@@ -84,6 +84,16 @@ export async function main(argv: readonly string[]): Promise<number> {
       const r = await refreshIpca(createServiceClient());
       console.log(r.ok ? `IPCA: ${r.meses} meses gravados, até ${r.ultimo_mes}.` : `IPCA: ${r.erro}`);
       return r.ok ? 0 : 1;
+    }
+    // 8.22 (11.26): o Censo 2022 também não é rotina da 4.4 (carga avulsa). Uso: censo <pasta com os arquivos do IBGE>.
+    if (argv[0] === "censo") {
+      if (!argv[1]) throw new Error("Informe a pasta com os arquivos do IBGE: npm run ingestao -- censo <pasta>");
+      const { runCensus } = await import("./censo/rotina.js");
+      const r = await runCensus(createServiceClient(), userPath(argv[1]));
+      const m = r.por_metodo;
+      console.log(`Censo 2022: ${r.setores} setores gravados (${r.setores_sem_centro} sem endereço com coordenada no CNEFE: contam na cidade, fora de qualquer raio), ${r.enderecos_lidos} endereços lidos.`);
+      console.log(`Prédios: ${r.predios}; endereço ${m.endereco}, número vizinho ${m.numero_vizinho}, logradouro ${m.logradouro}, CEP ${m.cep}, sem setor ${m.sem_setor}.`);
+      return 0;
     }
     const { rotina, args } = parseArgs(argv);
     switch (rotina) {

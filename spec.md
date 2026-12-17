@@ -77,6 +77,7 @@ O m² ingênuo sai até 30% errado. O que vale dinheiro é a base que converte c
 | D11 | Painel web de conferência para um perfil admin (seção 10) |
 | D12 | Indicador de cobertura por bairro: % das vendas com área "calibrada" ou "confirmada" |
 | D13 | Coleta de editais de leilão (páginas e PDFs de edital, laudo e matrícula) dos 16 bairros, extraindo só área privativa, área total, vagas, matrícula, unidade e valor de avaliação, como gabarito oficial gratuito da área (épico 8.5.1) |
+| D14 | Entorno do prédio pelo Censo 2022 (IBGE): moradores, domicílios, parte de apartamentos e faixas de idade dos setores censitários num raio de 500 m, com a cidade para comparar (épico 8.22, regra 11.26). Renda fica fora: não vem nos agregados por setor |
 
 ### Fora
 
@@ -252,6 +253,7 @@ Convenção: tabelas, colunas, enums, funções, triggers e políticas em **port
 | `categoria_cliente` | `basico`, `pro`, `admin` | Categoria da conta de cliente MCP; define o limite da regra 11.22 (8.18) |
 | `motivo_revisao` | `fator_incoerente`, `anuncios_divergentes`, `anuncio_ambiguo`, `planta_especial`, `venda_fora_da_curva`, `edital_divergente` | Por que algo foi para a fila |
 | `status_casamento_edital` | `casado_unidade`, `casado_predio`, `sem_predio`, `descartado` | Situação do vínculo de um edital (regra 11.20) |
+| `censo_metodo` | `endereco`, `numero_vizinho`, `logradouro`, `cep` | Como o setor censitário do prédio foi achado (regra 11.26; 8.22) |
 
 ### 7.2 Tabelas
 
@@ -309,6 +311,9 @@ Convenção: tabelas, colunas, enums, funções, triggers e políticas em **port
 | `ultima_coleta_leilao_em` | timestamptz | sim | | nula se nunca buscado em leilões (regra 11.19) |
 | `busca_nome_em` | timestamptz | sim | | 8.16: quando a coleta fez a busca pelo nome do condomínio (regra 11.13); nula = ainda não feita |
 | `exercicio_iptu` | smallint | não | | ano da emissão geral que gerou o registro |
+| `censo_setor` | char(15) | sim | | 8.22: fk `censo_setores.cd_setor`; setor do Censo 2022 (regra 11.26); nulo sem ligação |
+| `censo_metodo` | censo_metodo | sim | | 8.22: como o setor foi achado; com setor, sempre com método e coordenadas |
+| `latitude`, `longitude` | numeric(9,6) | sim | | 8.22: média das coordenadas dos endereços do CNEFE que ligaram o prédio |
 
 **`unidades`**: uma linha por número de cadastro do IPTU (SQL) dentro de um prédio.
 
@@ -532,6 +537,19 @@ Unique (`bairro_id`, `decada_construcao`, `vagas_cadastro_proprio`), com `nulls 
 | `variacao_pct` | numeric(8,4) | não | | variação mensal, em % |
 | `indice` | numeric(14,6) | não | | índice encadeado, base 100 antes do 1º mês; > 0 |
 
+**`censo_setores`** (8.22; regra 11.26): setores censitários da cidade de São Paulo com o centro e só os agregados do Censo 2022 que o entorno usa (princípio 4). Carregada pelo comando `npm run ingestao -- censo <pasta>` (workflow manual `ingestao-censo`). Leitura só de admin; escrita do service role.
+
+| Coluna | Tipo | Nulo | Default | Observação |
+|---|---|---|---|---|
+| `cd_setor` | char(15) | não | | pk; código IBGE do setor, sem o sufixo de situação do CNEFE |
+| `latitude`, `longitude` | numeric(9,6) | sim | | centro: média das coordenadas dos endereços do setor no CNEFE; nulos se nenhum tem coordenada (o setor conta na cidade, fora de qualquer raio) |
+| `moradores` | integer | sim | | básico V0001; nulo = protegido por sigilo ("X") |
+| `domicilios` | integer | sim | | básico V0002 |
+| `domicilios_ocupados` | integer | sim | | básico V0007 (particulares permanentes ocupados) |
+| `apartamentos` | integer | sim | | domicílio 1, V00049 (ocupados do tipo apartamento) |
+| `moradores_ate_14` | integer | sim | | demografia V01031 + V01032 + V01033; nulo se alguma faixa é protegida |
+| `moradores_60_mais` | integer | sim | | demografia V01040 + V01041 |
+
 ### 7.3 Relacionamentos
 
 ```
@@ -693,6 +711,13 @@ Critérios de aceite:
 - [ ] Toda resposta com m² traz o selo e a área usada (princípio 1).
 - [ ] Teste de cliente com `node scripts/test-client.mjs` contra o deploy de preview passa.
 
+### 8.22 Entorno do prédio pelo Censo 2022
+- [x] `censo_setores` com os setores da cidade (centro pelo CNEFE e agregados básico, domicílio 1 e demografia), carregada por `npm run ingestao -- censo <pasta>` ou pelo workflow manual `ingestao-censo`; idempotente.
+- [x] Cada prédio ligado ao setor pelo método mais forte (endereço, número vizinho, logradouro, CEP), com o método gravado; sem nenhum, fica sem setor.
+- [x] `m2_entorno_predio` soma os setores a até 500 m e a cidade, sem os valores protegidos por sigilo.
+- [x] `ficha_predio` e `avaliar_apartamento` trazem `entorno` (com a cidade ao lado e a fonte) e o parágrafo no fim da `historia`; sem setor ou com menos de 1.000 moradores no raio, nada aparece.
+- [ ] Carga em produção feita, com a % de prédios ligados por método registrada no plano.
+
 ### 8.21 Avaliação do apartamento e história do prédio
 - [x] `avaliar_apartamento` devolve preço provável, faixa p25–p75, confiança com motivo e o nível usado (mesma planta → mesmo prédio → bairro), com as vendas dos últimos 36 meses corrigidas pelo IPCA (regra 11.25).
 - [x] Com `unidade`, a planta é a da unidade; com `area_privativa`, a planta mais próxima a ±20%; sem nada, a planta com mais unidades.
@@ -814,6 +839,7 @@ As telas **[Admin]** ficam em `/painel` (épico 8.11; antes ficavam na raiz). A 
 | 11.22 | Limite de uso do MCP | Por conta de cliente, somando todos os tokens OAuth dela (inclusive os revogados), conforme a categoria (8.18, decisão do usuário em 30/11/2026): **Básico** até 30 chamadas no minuto corrente e 60 nas últimas 24 h, cerca de 20 perguntas ao assistente; **Pro** até 30 no minuto e 600 em 24 h; **Admin** sem limite (o uso continua registrado). Histórico do Básico (8.17, decisão do usuário em 30/11/2026; antes, 30 e 1.000 por token; o limite por minuto foi de 10 para 30 no mesmo dia, para o teste do revisor do diretório de conectores não cair no limite numa rajada). Só conta a chamada de ferramenta (`tools/call`): mensagens de protocolo (`initialize`, `notifications/*`, `tools/list`, `ping`) só conferem o token, para que conectar um assistente não gaste o limite (correção de 30/11/2026). A chamada recusada não conta e recebe 429 com o tempo de espera. Chaves do painel não têm limite | MCP (8.10) |
 | 11.24 | Calibração sob demanda | O prédio consultado pelo MCP (`ficha_predio`, `vendas_predio` e o prédio de referência de `comparaveis`) que tem planta não especial com selo `estimada` ou `sem_dado` entra na fila de calibração (`m2_fila_calibracao`), uma vez só, se não foi coletado nos últimos 90 dias (11.13). Só token OAuth enfileira (a chave do painel não); cada conta põe no máximo 10 prédios novos em 24 h. A rotina `coleta-fila` (de hora em hora) coleta até 30 prédios por execução, do mais antigo, com até 150 créditos do Firecrawl em 24 h; prédio que parou no teto volta para a fila. A resposta ganha `calibracao` com a situação (`na_fila`, `coletado` ou `estimada`) e a mensagem da seção 15. Substitui a coleta semanal automática de anúncios (decisão do usuário, 01/12/2026) | MCP e ingestão (8.20) |
 | 11.25 | Avaliação do apartamento | `avaliar_apartamento` usa as vendas das medianas (11.17) dos últimos 36 meses, com valor e m² corrigidos pelo IPCA (índice do último mês publicado ÷ índice do mês da venda; série 433 do SGS em `m2_ipca`). Nível: `mesma_planta` com 3+ vendas; senão `mesmo_predio` (área privativa ±20%) com 3+; senão `comparaveis_bairro` (a seleção de `comparaveis`) com 5+; senão não avalia. Área: com a unidade achada, a da planta dela (com o selo da planta); senão a informada (selo `informada`); senão a da planta com mais unidades. Preço provável = mediana do m² corrigido × área privativa; faixa = p25 e p75 × área; arredondados a R$ 1.000. Confiança `alta`: mesma planta, 5+ vendas, área `calibrada` ou `confirmada` e (p75 − p25) / mediana ≤ 15%; `media`: 5+ vendas com dispersão ≤ 30%, ou mesma planta; `baixa`: o resto. Margem pedido x fechado: mediana de (m² pedido no anúncio de venda dos últimos 180 dias ÷ m² fechado corrigido da mesma planta, com 3+ vendas na janela de 36 meses) − 1, mostrada com 3+ pares no prédio ou 20+ no bairro; preço de anúncio sugerido = preço provável × (1 + margem). Liquidez: vendas do prédio nos últimos 12 meses ÷ unidades residenciais, vendas por mês do bairro (vendas de 24 meses da cobertura ÷ 24) e posição entre os bairros. História do prédio: nome (o mais frequente nos anúncios), idade, vendas registradas, maior venda e valorização do m² mediano do 1º ano com 3+ vendas antes dos últimos 12 meses para os últimos 12 meses (3+ vendas), nominal e acima da inflação, com a distribuição por selo das vendas usadas. Não é laudo (NBR 14653) | MCP (8.21) |
+| 11.26 | Entorno do prédio (Censo 2022) | Setor do prédio pelo CNEFE 2022, nesta ordem: `endereco` (CEP + número exatos, com o número do IPTU ou um dos números do imóvel), `numero_vizinho` (mesmo CEP, número a até 30), `logradouro` (logradouro normalizado pela 11.5 + número), `cep` (setor com mais endereços do CEP); sem nenhum, sem entorno. Coordenadas do prédio = média das dos endereços que ligaram. Entorno = soma dos setores cujo centro fica a até 500 m (decisão do usuário, 17/12/2026); valores protegidos por sigilo saem da soma e de cada denominador. Entorno com menos de 1.000 moradores não é mostrado. Indicadores, sempre com a cidade ao lado: moradores, domicílios, % de apartamentos entre os domicílios ocupados, moradores por domicílio ocupado, % até 14 anos e % com 60 anos ou mais. Domicílios vagos e renda ficam fora (decisão do usuário). Fonte citada: "Censo 2022 (IBGE), setores censitários a até 500 m do prédio" | MCP e ingestão (8.22) |
 | 11.18 | O que não é automático | A **descontar o valor das vagas inclusas** no preço não é feito no MVP: o m² é devolvido com a informação `vagas_inclusas_area` e o agente decide. Os preços antigos ficam como declarados no ITBI; a correção pelo IPCA (8.21) só acrescenta campos (`valor_corrigido`, `m2_privativo_corrigido`) e é usada na avaliação da regra 11.25 | — |
 
 **Tabela 11.2: bairros, CEPs e grafias aceitas**
@@ -886,6 +912,8 @@ Autenticação: token OAuth (6.5), com os limites da regra 11.22, ou chave de AP
 Todas as respostas incluem `fonte: "ITBI Prefeitura de SP + IPTU GeoSampa + calibração Fechou por Quanto"` e `atualizado_em` (última calibração concluída).
 
 **Inflação, liquidez e história (8.21; regra 11.25):** `vendas_predio` e `comparaveis` ganham `valor_corrigido` e `m2_privativo_corrigido` em cada venda, `mediana_m2_corrigido` na mediana e `ipca_referencia` (AAAA-MM do último IPCA); sem a série, o fator é 1. `ficha_predio` ganha `historia { nome, idade_anos, vendas_registradas, primeira_venda, ultima_venda, maior_venda, valorizacao { de, m2_inicio, m2_recente, nominal_pct, acima_da_inflacao_pct, distribuicao_selos }, texto }` e `liquidez { vendas_12m_predio, giro_anual_pct, vendas_mes_bairro, posicao_bairro }`; `m2_bairro` ganha `liquidez { vendas_mes_bairro, posicao_bairro }`.
+
+**Entorno pelo Censo 2022 (8.22; regra 11.26):** `ficha_predio` e `avaliar_apartamento` ganham `entorno { raio_m, setores, moradores, domicilios, pct_apartamentos, moradores_por_domicilio, pct_ate_14_anos, pct_60_anos_ou_mais, cidade { pct_apartamentos, moradores_por_domicilio, pct_ate_14_anos, pct_60_anos_ou_mais }, fonte, texto }`, e o `texto` fecha o `historia.texto`. Sem setor, com menos de 1.000 moradores no raio ou com a leitura do entorno fora do ar, o campo não vem e a história fica como antes. O `resumo_whatsapp` não muda.
 
 **Calibração sob demanda (8.20; regra 11.24):** `ficha_predio`, `vendas_predio` e `comparaveis` ganham o campo `calibracao: { situacao, mensagem }` quando o prédio tem planta com área só estimada. `situacao` = `na_fila` (entrou ou já estava na fila), `coletado` (pesquisado em anúncios nos últimos 90 dias, sem metragem melhor) ou `estimada` (chave do painel ou limite da conta). Sem planta estimada, o campo não aparece.
 
@@ -1268,6 +1296,8 @@ O agente de código deve **perguntar em vez de assumir** quando cruzar com estes
 
 **Épico 8.21 (11/12/2026): avaliação do apartamento e história do prédio.** Depois da análise de um concorrente com MCP, o usuário pediu a avaliação de um apartamento específico (saiu do anti-escopo a restrição "não emite valor de um imóvel específico"), a correção pelo IPCA, a liquidez, o preço pedido x fechado e um resumo para WhatsApp. Pediu também que as respostas contem a história do prédio ("o meu produto está charmoso; tenho uma pegada de contar história, falar dos prédios"): nome, idade, vendas registradas, maior venda e valorização. O diferencial sobre o concorrente, que converte a área do IPTU por um fator único, é a área privativa por planta com selo e as vendas da mesma planta.
 
+**Épico 8.22 (17/12/2026): entorno do prédio pelo Censo 2022.** Depois da pesquisa dos dados públicos do IBGE, o usuário pediu o Censo por setor censitário para contar quem mora em volta do prédio. O setor sozinho é pequeno demais (o da Rua Camburiu, 651 tem 253 moradores), então o entorno soma os setores num raio de 500 m (24 setores e 6.764 moradores no Camburiu). Com os 8.256 prédios de 17/12/2026, 71,1% ligam pelo endereço exato no CNEFE e cerca de 89% com os métodos seguintes. Renda não vem nos agregados por setor; domicílios vagos ficaram fora por decisão do usuário. Plano em `plans/8.22-censo-entorno.md`.
+
 **Épico 8.20 (01/12/2026): calibração sob demanda.** Com ~40 plantas de área exata por rodada semanal, cobrir os ~8.000 prédios com venda levaria anos, e boa parte do crédito ia para prédios que ninguém consulta. A pedido do usuário, a coleta semanal automática de anúncios foi desligada (fica manual) e o prédio consultado pelo MCP com área estimada entra numa fila (regra 11.24), coletada de hora em hora; a resposta avisa que a metragem pode estar atualizada em cerca de 2 horas. Antes, no mesmo dia, o QuintoAndar saiu da coleta (406 de 854 páginas, 4 áreas úteis) e a Attria entrou (A4); o Chaves na Mão ficou de fora (os termos de uso proíbem coleta automatizada). A saúde (O2) passou a aceitar rotina sob demanda, sem cobrança de atraso; a calibração é cobrada a cada 35 dias. Cada execução passou a registrar os créditos do Firecrawl (`creditos_firecrawl`).
 
 ---
@@ -1305,6 +1335,8 @@ cole as saídas, acione o verifier e atualize a DOCUMENTACAO-TECNICA.md no mesmo
 - Lopes, página do Condomínio Edifício Mondrian (R. Joaquim Antunes, 577). https://www.lopes.com.br/condominios/sp/sao-paulo/pinheiros/REC37887/condominio-edificio-mondrian-r-joaquim-antunes-577
 - Bel Radar Pro (referência de mercado). https://bel.vc/belradar-pro
 - Análise própria da planilha "GUIAS DE ITBI PAGAS (28012026)" (2025), 20/11/2026.
+- IBGE, Censo Demográfico 2022: agregados por setores censitários (CSV) e dicionário de dados, consultados em 17/12/2026. https://ftp.ibge.gov.br/Censos/Censo_Demografico_2022/Agregados_por_Setores_Censitarios/
+- IBGE, Cadastro Nacional de Endereços para Fins Estatísticos (CNEFE) 2022, município de São Paulo, consultado em 17/12/2026. https://ftp.ibge.gov.br/Cadastro_Nacional_de_Enderecos_para_Fins_Estatisticos/Censo_Demografico_2022/Arquivos_CNEFE/
 
 ---
 

@@ -71,6 +71,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"m2_censo_setores": {
+                  Row: {
+                    "apartamentos": number | null,"atualizado_em": string,"cd_setor": string,"criado_em": string,"domicilios": number | null,"domicilios_ocupados": number | null,"latitude": number | null,"longitude": number | null,"moradores": number | null,"moradores_60_mais": number | null,"moradores_ate_14": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "apartamentos"?: number | null,"atualizado_em"?: string,"cd_setor": string,"criado_em"?: string,"domicilios"?: number | null,"domicilios_ocupados"?: number | null,"latitude"?: number | null,"longitude"?: number | null,"moradores"?: number | null,"moradores_60_mais"?: number | null,"moradores_ate_14"?: number | null
+                  }
+                  Update: {
+                    "apartamentos"?: number | null,"atualizado_em"?: string,"cd_setor"?: string,"criado_em"?: string,"domicilios"?: number | null,"domicilios_ocupados"?: number | null,"latitude"?: number | null,"longitude"?: number | null,"moradores"?: number | null,"moradores_60_mais"?: number | null,"moradores_ate_14"?: number | null
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"m2_chaves_api": {
                   Row: {
                     "ativa": boolean,"atualizado_em": string,"criada_por": string,"criado_em": string,"hash_chave": string,"id": string,"nome": string,"prefixo": string,"ultimo_uso_em": string | null
@@ -235,6 +249,7 @@ isOneToOne: true
                     "atualizado_em"?: string,"criado_em"?: string,"indice"?: number,"mes"?: string,"variacao_pct"?: number
                   }
                   Relationships: [
+                    
                   ]
                 },"m2_oauth_clientes": {
                   Row: {
@@ -318,14 +333,14 @@ isOneToOne: false
                   ]
                 },"m2_predios": {
                   Row: {
-                    "ano_construcao": number | null,"atualizado_em": string,"bairro_id": number,"busca_nome_em": string | null,"cep": string,"chave_predio": string,"criado_em": string,"exercicio_iptu": number,"fator_predio": number | null,"id": string,"logradouro": string,"numero": number | null,"numero_condominio": string,"numeros_imovel": (number)[],"padrao_iptu": string | null,"prioridade_coleta": number,"qtd_pavimentos": number | null,"quadra": string,"setor": string,"total_unidades_residenciais": number,"ultima_coleta_em": string | null,"ultima_coleta_leilao_em": string | null,"vagas_cadastro_proprio": boolean
+                    "ano_construcao": number | null,"atualizado_em": string,"bairro_id": number,"busca_nome_em": string | null,"censo_metodo": Database["public"]['Enums']["m2_censo_metodo"] | null,"censo_setor": string | null,"cep": string,"chave_predio": string,"criado_em": string,"exercicio_iptu": number,"fator_predio": number | null,"id": string,"latitude": number | null,"logradouro": string,"longitude": number | null,"numero": number | null,"numero_condominio": string,"numeros_imovel": (number)[],"padrao_iptu": string | null,"prioridade_coleta": number,"qtd_pavimentos": number | null,"quadra": string,"setor": string,"total_unidades_residenciais": number,"ultima_coleta_em": string | null,"ultima_coleta_leilao_em": string | null,"vagas_cadastro_proprio": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "ano_construcao"?: number | null,"atualizado_em"?: string,"bairro_id": number,"busca_nome_em"?: string | null,"cep": string,"chave_predio": string,"criado_em"?: string,"exercicio_iptu": number,"fator_predio"?: number | null,"id"?: string,"logradouro": string,"numero"?: number | null,"numero_condominio": string,"numeros_imovel"?: (number)[],"padrao_iptu"?: string | null,"prioridade_coleta"?: number,"qtd_pavimentos"?: number | null,"quadra": string,"setor": string,"total_unidades_residenciais"?: number,"ultima_coleta_em"?: string | null,"ultima_coleta_leilao_em"?: string | null,"vagas_cadastro_proprio"?: boolean
+                    "ano_construcao"?: number | null,"atualizado_em"?: string,"bairro_id": number,"busca_nome_em"?: string | null,"censo_metodo"?: Database["public"]['Enums']["m2_censo_metodo"] | null,"censo_setor"?: string | null,"cep": string,"chave_predio": string,"criado_em"?: string,"exercicio_iptu": number,"fator_predio"?: number | null,"id"?: string,"latitude"?: number | null,"logradouro": string,"longitude"?: number | null,"numero"?: number | null,"numero_condominio": string,"numeros_imovel"?: (number)[],"padrao_iptu"?: string | null,"prioridade_coleta"?: number,"qtd_pavimentos"?: number | null,"quadra": string,"setor": string,"total_unidades_residenciais"?: number,"ultima_coleta_em"?: string | null,"ultima_coleta_leilao_em"?: string | null,"vagas_cadastro_proprio"?: boolean
                   }
                   Update: {
-                    "ano_construcao"?: number | null,"atualizado_em"?: string,"bairro_id"?: number,"busca_nome_em"?: string | null,"cep"?: string,"chave_predio"?: string,"criado_em"?: string,"exercicio_iptu"?: number,"fator_predio"?: number | null,"id"?: string,"logradouro"?: string,"numero"?: number | null,"numero_condominio"?: string,"numeros_imovel"?: (number)[],"padrao_iptu"?: string | null,"prioridade_coleta"?: number,"qtd_pavimentos"?: number | null,"quadra"?: string,"setor"?: string,"total_unidades_residenciais"?: number,"ultima_coleta_em"?: string | null,"ultima_coleta_leilao_em"?: string | null,"vagas_cadastro_proprio"?: boolean
+                    "ano_construcao"?: number | null,"atualizado_em"?: string,"bairro_id"?: number,"busca_nome_em"?: string | null,"censo_metodo"?: Database["public"]['Enums']["m2_censo_metodo"] | null,"censo_setor"?: string | null,"cep"?: string,"chave_predio"?: string,"criado_em"?: string,"exercicio_iptu"?: number,"fator_predio"?: number | null,"id"?: string,"latitude"?: number | null,"logradouro"?: string,"longitude"?: number | null,"numero"?: number | null,"numero_condominio"?: string,"numeros_imovel"?: (number)[],"padrao_iptu"?: string | null,"prioridade_coleta"?: number,"qtd_pavimentos"?: number | null,"quadra"?: string,"setor"?: string,"total_unidades_residenciais"?: number,"ultima_coleta_em"?: string | null,"ultima_coleta_leilao_em"?: string | null,"vagas_cadastro_proprio"?: boolean
                   }
                   Relationships: [
                     {
@@ -334,6 +349,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "m2_bairros"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "m2_predios_censo_setor_fkey"
+      columns: ["censo_setor"]
+isOneToOne: false
+      referencedRelation: "m2_censo_setores"
+      referencedColumns: ["cd_setor"]
     }
                   ]
                 },"m2_testes_site": {
@@ -642,6 +663,11 @@ isOneToOne: false
 "m2_enfileira_calibracao":
 { Args: { "p_max_conta_dia": number,"p_predio": string,"p_recoleta_dias": number,"p_token": string }; Returns: string
                            },
+"m2_entorno_predio":
+{ Args: { "p_predio_id": string,"p_raio_m": number }; Returns: {
+              "apartamentos": number,"area": string,"domicilios": number,"domicilios_ocupados": number,"moradores": number,"moradores_60_mais": number,"moradores_ate_14": number,"moradores_com_domicilio": number,"moradores_com_idade": number,"ocupados_com_tipo": number,"setores": number
+            }[]
+                           },
 "m2_entra_cliente":
 { Args: { "p_email": string,"p_limite_novos_dia": number,"p_sub": string }; Returns: {
               "cliente_id": string,"situacao": string
@@ -657,6 +683,9 @@ isOneToOne: false
                            },
 "m2_itbi_substituir_ano":
 { Args: { "ano": number,"execucao_id": string,"hashes": (string)[] }; Returns: number
+                           },
+"m2_ligar_predios_censo":
+{ Args: { "linhas": Json }; Returns: number
                            },
 "m2_ligar_transacoes_unidades":
 { Args: { "p_desde"?: string }; Returns: number
@@ -760,7 +789,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "m2_categoria_cliente": "basico"|"pro"|"admin","m2_finalidade_anuncio": "venda"|"aluguel","m2_fonte_dado": "itbi"|"iptu"|"anuncio"|"pagina_condominio"|"edital_leilao"|"revisao_manual"|"fator_referencia"|"calibracao","m2_motivo_revisao": "fator_incoerente"|"anuncios_divergentes"|"anuncio_ambiguo"|"planta_especial"|"venda_fora_da_curva"|"edital_divergente","m2_origem_bairro": "campo"|"cep"|"quadra"|"iptu","m2_papel_usuario": "admin","m2_selo_area": "confirmada"|"calibrada"|"indicativa"|"estimada"|"sem_dado","m2_status_casamento": "casado_planta"|"casado_predio"|"ambiguo"|"sem_predio"|"descartado","m2_status_casamento_edital": "casado_unidade"|"casado_predio"|"sem_predio"|"descartado","m2_status_execucao": "em_andamento"|"concluida"|"falhou"|"substituida","m2_tipo_unidade": "apartamento"|"vaga"|"outro"
+            "m2_categoria_cliente": "basico"|"pro"|"admin","m2_censo_metodo": "endereco"|"numero_vizinho"|"logradouro"|"cep","m2_finalidade_anuncio": "venda"|"aluguel","m2_fonte_dado": "itbi"|"iptu"|"anuncio"|"pagina_condominio"|"edital_leilao"|"revisao_manual"|"fator_referencia"|"calibracao","m2_motivo_revisao": "fator_incoerente"|"anuncios_divergentes"|"anuncio_ambiguo"|"planta_especial"|"venda_fora_da_curva"|"edital_divergente","m2_origem_bairro": "campo"|"cep"|"quadra"|"iptu","m2_papel_usuario": "admin","m2_selo_area": "confirmada"|"calibrada"|"indicativa"|"estimada"|"sem_dado","m2_status_casamento": "casado_planta"|"casado_predio"|"ambiguo"|"sem_predio"|"descartado","m2_status_casamento_edital": "casado_unidade"|"casado_predio"|"sem_predio"|"descartado","m2_status_execucao": "em_andamento"|"concluida"|"falhou"|"substituida","m2_tipo_unidade": "apartamento"|"vaga"|"outro"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -876,7 +905,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "m2_categoria_cliente": ["basico", "pro", "admin"],"m2_finalidade_anuncio": ["venda", "aluguel"],"m2_fonte_dado": ["itbi", "iptu", "anuncio", "pagina_condominio", "edital_leilao", "revisao_manual", "fator_referencia", "calibracao"],"m2_motivo_revisao": ["fator_incoerente", "anuncios_divergentes", "anuncio_ambiguo", "planta_especial", "venda_fora_da_curva", "edital_divergente"],"m2_origem_bairro": ["campo", "cep", "quadra", "iptu"],"m2_papel_usuario": ["admin"],"m2_selo_area": ["confirmada", "calibrada", "indicativa", "estimada", "sem_dado"],"m2_status_casamento": ["casado_planta", "casado_predio", "ambiguo", "sem_predio", "descartado"],"m2_status_casamento_edital": ["casado_unidade", "casado_predio", "sem_predio", "descartado"],"m2_status_execucao": ["em_andamento", "concluida", "falhou", "substituida"],"m2_tipo_unidade": ["apartamento", "vaga", "outro"]
+            "m2_categoria_cliente": ["basico", "pro", "admin"],"m2_censo_metodo": ["endereco", "numero_vizinho", "logradouro", "cep"],"m2_finalidade_anuncio": ["venda", "aluguel"],"m2_fonte_dado": ["itbi", "iptu", "anuncio", "pagina_condominio", "edital_leilao", "revisao_manual", "fator_referencia", "calibracao"],"m2_motivo_revisao": ["fator_incoerente", "anuncios_divergentes", "anuncio_ambiguo", "planta_especial", "venda_fora_da_curva", "edital_divergente"],"m2_origem_bairro": ["campo", "cep", "quadra", "iptu"],"m2_papel_usuario": ["admin"],"m2_selo_area": ["confirmada", "calibrada", "indicativa", "estimada", "sem_dado"],"m2_status_casamento": ["casado_planta", "casado_predio", "ambiguo", "sem_predio", "descartado"],"m2_status_casamento_edital": ["casado_unidade", "casado_predio", "sem_predio", "descartado"],"m2_status_execucao": ["em_andamento", "concluida", "falhou", "substituida"],"m2_tipo_unidade": ["apartamento", "vaga", "outro"]
           }
         }
 } as const
