@@ -716,7 +716,7 @@ Critérios de aceite:
 - [x] Cada prédio ligado ao setor pelo método mais forte (endereço, número vizinho, logradouro, CEP), com o método gravado; sem nenhum, fica sem setor.
 - [x] `m2_entorno_predio` soma os setores a até 500 m e a cidade, sem os valores protegidos por sigilo.
 - [x] `ficha_predio` e `avaliar_apartamento` trazem `entorno` (com a cidade ao lado e a fonte) e o parágrafo no fim da `historia`; sem setor ou com menos de 1.000 moradores no raio, nada aparece.
-- [ ] Carga em produção feita, com a % de prédios ligados por método registrada no plano.
+- [x] Carga em produção feita, com a % de prédios ligados por método registrada no plano.
 
 ### 8.21 Avaliação do apartamento e história do prédio
 - [x] `avaliar_apartamento` devolve preço provável, faixa p25–p75, confiança com motivo e o nível usado (mesma planta → mesmo prédio → bairro), com as vendas dos últimos 36 meses corrigidas pelo IPCA (regra 11.25).
