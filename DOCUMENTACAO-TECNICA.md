@@ -42,6 +42,7 @@ Convenções que valem para todas as tabelas, e por isso não se repetem abaixo:
 | `m2_origem_bairro` | `campo`, `cep`, `quadra`, `iptu` | Como o bairro da guia do ITBI foi definido (regra 11.2) |
 | `m2_papel_usuario` | `admin` | Papel no painel (só existe um) |
 | `m2_motivo_revisao` | `fator_incoerente`, `anuncios_divergentes`, `anuncio_ambiguo`, `planta_especial`, `venda_fora_da_curva`, `edital_divergente` | Por que um item está na fila de revisão. `anuncio_ambiguo` existe no enum mas a calibração não o grava (o anúncio ambíguo aparece em "Evidências sem vínculo"); `venda_fora_da_curva` não é gravado em planta, é o motivo que a fila atribui às vendas fora da curva |
+| `m2_censo_metodo` | `endereco`, `numero_vizinho`, `logradouro`, `cep` | Como o prédio foi ligado ao setor censitário (regra 11.26; épico 8.22) |
 
 ### 1.2 Tabelas
 
@@ -105,6 +106,9 @@ Criado por `supabase/seed/primeiro_admin.sql` (o usuário precisa existir no Aut
 | `ultima_coleta_em` | timestamptz, nulo | Última coleta de anúncios concluída para o prédio |
 | `ultima_coleta_leilao_em` | timestamptz, nulo | Última busca em sites de leilão (regra 11.19) |
 | `exercicio_iptu` | smallint | Exercício do IPTU que gerou o registro (o maior das unidades) |
+| `censo_setor` | char(15), fk `m2_censo_setores` on delete set null, nulo | Setor censitário do prédio (regra 11.26) |
+| `censo_metodo` | `m2_censo_metodo`, nulo | Como a ligação foi feita |
+| `latitude`, `longitude` | double precision, nulo | Centro do prédio pelos endereços do CNEFE. Check `m2_predios_censo_completo`: setor, método e coordenadas vêm juntos ou ficam todos nulos |
 
 #### `m2_plantas` — grupo de apartamentos de mesmo tamanho dentro de um prédio
 | Coluna | Tipo | Significado |
@@ -320,6 +324,22 @@ O token não expira e não há refresh token (6.5, passo 5).
 
 Linhas com mais de 2 dias são apagadas pela própria função de uso.
 
+#### `m2_censo_setores` — setor censitário do Censo 2022 em São Paulo (épico 8.22; regra 11.26)
+Carga à mão pelo comando `censo` (seção 5.18). Uma linha por setor dos Agregados do município 3550308 (28.594 setores).
+
+| Coluna | Tipo | Significado |
+|---|---|---|
+| `cd_setor` | char(15), pk, check `^[0-9]{15}$` | Código do setor no IBGE |
+| `latitude`, `longitude` | double precision, nulo | Centro do setor: média dos endereços do CNEFE. Nulos juntos (check `m2_censo_setores_centro_completo`) quando o CNEFE não tem coordenada do setor (1.392 setores); esses entram no total da cidade, mas em nenhum raio |
+| `moradores` | integer, nulo | V0001 (`basico`) |
+| `domicilios` | integer, nulo | V0002 |
+| `domicilios_ocupados` | integer, nulo | V0007 |
+| `apartamentos` | integer, nulo | V00049 (`domicilio1`): domicílios ocupados do tipo apartamento |
+| `moradores_ate_14` | integer, nulo | V01031 + V01032 + V01033 (`demografia`) |
+| `moradores_60_mais` | integer, nulo | V01040 + V01041 |
+
+Nulo = sigilo do IBGE ("X") ou variável ausente; uma soma com qualquer parte nula fica nula. Índice em `(latitude, longitude)`.
+
 ---
 
 ## 2. Relacionamentos
@@ -410,6 +430,13 @@ Todas com `search_path = ''` e nomes qualificados. "Quem executa": `authenticate
 | `m2_atualizar_fator_predio(ids, fatores)` | `m2_predios` | Grava `fator_predio` só onde mudou |
 | `m2_substituir_fatores_referencia(linhas)` | `m2_fatores_referencia` | Apaga tudo e insere os grupos novos, numa transação |
 
+**Censo 2022 (épico 8.22; regra 11.26; SECURITY INVOKER; só service_role)**
+
+| Função | Quem executa | Tabelas | O que faz |
+|---|---|---|---|
+| `m2_ligar_predios_censo(linhas jsonb)` | só service_role | `m2_predios` | Grava `censo_setor`, `censo_metodo`, `latitude` e `longitude` de cada prédio da lista; nulos desfazem a ligação. Devolve quantas linhas mudou. A rotina chama em lotes de 500 |
+| `m2_entorno_predio(predio_id, raio_m)` | só service_role | `m2_predios`, `m2_censo_setores` | Duas linhas: `entorno` (setores com centro a até `raio_m` do prédio, por haversine depois de uma caixa) e `cidade` (todos os setores). Cada soma de razão traz o próprio denominador, só com os setores que têm os dois números (`moradores_com_domicilio`, `ocupados_com_tipo`, `moradores_com_idade`). Sem coordenada no prédio, nenhuma linha |
+
 **OAuth do MCP e contas de cliente (épico 8.10; SECURITY DEFINER; limites passados pelo servidor a partir de `regras.ts`)**
 
 | Função | Quem executa | Tabelas | O que faz |
@@ -429,7 +456,7 @@ Exclusões físicas que existem: guias e vendas em `m2_itbi_substituir_ano`; ven
 
 | Política | Tabela | Comando / papel | Regra |
 |---|---|---|---|
-| `m2_<tabela>_leitura_admin` (12 políticas: `m2_bairros`, `m2_execucoes_ingestao`, `m2_predios`, `m2_plantas`, `m2_unidades`, `m2_transacoes`, `m2_vendas_consolidadas`, `m2_anuncios`, `m2_editais_leilao`, `m2_calibracoes`, `m2_fatores_referencia`, `m2_cobertura_bairros`) | a do nome | SELECT, authenticated | `(select m2_eh_admin())` |
+| `m2_<tabela>_leitura_admin` (13 políticas: `m2_bairros`, `m2_execucoes_ingestao`, `m2_predios`, `m2_plantas`, `m2_unidades`, `m2_transacoes`, `m2_vendas_consolidadas`, `m2_anuncios`, `m2_editais_leilao`, `m2_calibracoes`, `m2_fatores_referencia`, `m2_cobertura_bairros`, `m2_censo_setores`) | a do nome | SELECT, authenticated | `(select m2_eh_admin())` |
 | `m2_perfis_leitura_propria` | `m2_perfis` | SELECT, authenticated | `id = (select auth.uid())`: cada um lê só a própria linha |
 | `m2_chaves_api_leitura_admin` | `m2_chaves_api` | SELECT, authenticated | admin |
 | `m2_chaves_api_insercao_admin` | `m2_chaves_api` | INSERT, authenticated | admin e `criada_por = auth.uid()` |
@@ -497,7 +524,7 @@ O MCP usa a **service role** (só em `src/server/`). Toda chamada lê também a 
 | Ferramenta | Tabelas / funções |
 |---|---|
 | `buscar_predio` | `m2_buscar_predio_por_endereco()` (`m2_predios`, `m2_bairros`) |
-| `ficha_predio` | `m2_predios` + `m2_bairros`, `m2_plantas` |
+| `ficha_predio` | `m2_predios` + `m2_bairros`, `m2_plantas`; entorno por `m2_entorno_predio()` (`m2_predios`, `m2_censo_setores`) |
 | `vendas_predio` | `m2_vendas_consolidadas` + `m2_unidades` |
 | `m2_bairro` | `m2_mediana_bairro()` (`m2_vendas_consolidadas`, `m2_predios`, `m2_bairros`, `m2_plantas`), `m2_bairros`, `m2_cobertura_bairros` |
 | `comparaveis` | `m2_predios`, `m2_plantas`, `m2_vendas_consolidadas` + `m2_predios` + `m2_unidades` |
@@ -698,7 +725,20 @@ Todos com Node 22, `npm ci`, `concurrency` por rotina, `permissions: contents: r
 | `coleta-leiloes.yml` | quarta 08:40 UTC, e manual | `leiloes`; depois `calibracao` |
 | `calibracao.yml` | manual ("Executar agora") | `calibracao` |
 | `vigia.yml` | todo dia 10:00 UTC (07:00 BRT), e manual | `ingestao -- vigia` |
+| `ingestao-censo.yml` | **só manual** | Baixa do FTP do IBGE os 3 zips dos Agregados por setor (`basico`, `domicilio1`, `demografia`) e o CNEFE de São Paulo (~186 MB); `ingestao -- censo <pasta>`. Rodar de novo quando entrarem prédios novos |
 | `ci.yml` | push no `main` e PR | typecheck, test, build; job à parte com `supabase start` e `supabase test db` |
+
+
+### 5.18 `censo` (épico 8.22; regra 11.26)
+`npm run ingestao -- censo <pasta>` lê da pasta os 3 arquivos dos Agregados (`.csv` ou `.zip`; prefere o `.csv`) e o CNEFE do município. Falta algum, erra dizendo qual.
+1. Lê todos os prédios (`fetchAllPages`) e monta o índice só com os CEPs e logradouros deles.
+2. Uma passada no CNEFE (5,7 milhões de endereços; `COD_SETOR` com sufixo "P", fica com os 15 primeiros caracteres): guarda os endereços que interessam e soma o centro de cada setor.
+3. Liga cada prédio, nesta ordem: mesmo CEP e número (`endereco`); mesmo CEP e número a até `CENSO_NUMERO_VIZINHO_MAX` (`numero_vizinho`); mesmo logradouro e número (`logradouro`); só o CEP (`cep`). O setor é o mais votado (empate vai para o menor código); a coordenada é a média dos endereços achados. Método cujos endereços não têm coordenada passa para o próximo.
+4. Lê os Agregados (`;`, latin1; "X" vira nulo) e grava `m2_censo_setores` (todos os setores, com ou sem centro) e `m2_ligar_predios_censo`, em lotes de 500 com `withRetry`.
+
+Não grava `m2_execucoes_ingestao` (como o IPCA): imprime o resumo no console (setores, setores sem centro, endereços lidos, prédios por método). É idempotente.
+
+No MCP, `ficha_predio` e `avaliar_apartamento` chamam `m2_entorno_predio` com `CENSO_RAIO_ENTORNO_M` (500 m). Abaixo de `CENSO_MIN_MORADORES_ENTORNO` (1.000) moradores, ou se a leitura falhar, o campo `entorno` vem nulo e o texto da história não muda. Com dado, a resposta traz `entorno` (moradores, domicílios, % de apartamentos, moradores por domicílio, % até 14 anos, % de 60 anos ou mais, cada um com o valor da cidade) e a frase entra no fim de `historia.texto`.
 
 ---
 
@@ -866,6 +906,14 @@ Junta tudo o que os planos registraram como decisão do usuário, divergência o
 | Tokens | Sem `expires_in` e sem refresh token; valem até o reuso do código ou o bloqueio da conta. Não há revogação de token individual pelo painel | Plano 8.10 (desenho do Assina): a pessoa corta o acesso pedindo o bloqueio da conta |
 | Mensagem do 401 | Token inválido recebe a mesma mensagem da chave: "Chave de API inválida ou revogada." | A seção 15 tem uma só mensagem para credencial ausente ou inválida |
 | Variáveis além da 18.4 | `NEXT_PUBLIC_SITE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET` (Vercel e `.env.local`) | Login com Google e cookie assinado |
+
+### 8.22 Entorno pelo Censo 2022
+| Ponto | O que foi feito | Por quê |
+|---|---|---|
+| Registro de execução | A carga do Censo não grava `m2_execucoes_ingestao` | Carga à mão e rara, como o IPCA; o resumo sai no console e no log do workflow |
+| Setores sem centro | 1.392 setores sem coordenada no CNEFE ficam na tabela com latitude e longitude nulas | Sem eles o total da cidade dava 11,12 milhões; com eles, 11.451.999, igual ao IBGE |
+| % de apartamentos da cidade | 36% (o plano estimava 33%) | O denominador agora só conta os setores sem sigilo nos dois números |
+| Vagos e renda | Fora | Decisão do usuário (vagos) e renda sem dado por setor no Censo 2022 |
 
 ### Divergências conhecidas e pendências
 Pontos em que o código não segue o spec, ou em que o spec, os planos ou o código ficaram desatualizados, e que **não** estão resolvidos. Cada item diz o comportamento real.

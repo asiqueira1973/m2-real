@@ -5,7 +5,7 @@
  * para que ele responda sem inventar. SÓ SERVIDOR.
  */
 import { NOMES_BAIRROS } from "@m2-real/ingestao/bairros";
-import { MCP_CHAMADAS_POR_DIA, MCP_CHAMADAS_POR_MINUTO } from "@m2-real/ingestao/regras";
+import { CENSO_RAIO_ENTORNO_M, MCP_CHAMADAS_POR_DIA, MCP_CHAMADAS_POR_MINUTO } from "@m2-real/ingestao/regras";
 
 /** Os bairros da tabela 11.2, com o nome de exibição (fonte única em @m2-real/ingestao/bairros). */
 export const BAIRROS_COBERTOS = NOMES_BAIRROS;
@@ -58,6 +58,8 @@ export function aboutPayload(cobertura: readonly CoberturaBairro[], vendaMaisRec
       { fonte: "IPTU (GeoSampa)", uso: "Prédios, unidades, área construída e ano de construção. Carga anual." },
       { fonte: "Anúncios de imóveis", uso: "Área privativa de cada planta. Coletada quando o prédio é consultado e ainda tem área estimada (fila de calibração, de hora em hora)." },
       { fonte: "Editais de leilão", uso: "Área privativa oficial da unidade (matrícula ou laudo). Coleta semanal." },
+      // 8.22 (11.26): retrato de 2022, não muda até o próximo censo.
+      { fonte: "Censo 2022 (IBGE)", uso: `Entorno do prédio: moradores, domicílios, parte de apartamentos e faixas de idade dos setores censitários num raio de ${CENSO_RAIO_ENTORNO_M} m, com a cidade para comparar.` },
     ],
     metodo: [
       "As unidades do IPTU com o mesmo setor, quadra e condomínio formam o prédio; unidades de área parecida formam uma planta.",
@@ -72,11 +74,11 @@ export function aboutPayload(cobertura: readonly CoberturaBairro[], vendaMaisRec
     cobertura_explicada: "pct_cobertura = parte das vendas dos últimos 24 meses do bairro com selo Estimada ou melhor (ou seja, com m² privativo calculado).",
     ferramentas: {
       buscar_predio: "Acha o prédio pelo endereço; o predio_id dele é a entrada das outras ferramentas.",
-      ficha_predio: "Plantas, áreas e selos de um prédio.",
+      ficha_predio: "Plantas, áreas e selos de um prédio, com a história e o entorno (Censo 2022).",
       vendas_predio: "Vendas do prédio com m² privativo e mediana.",
       m2_bairro: "Mediana, p25 e p75 do m² no bairro, com filtro de quartos.",
       comparaveis: "Vendas parecidas no bairro (área ±20%, década ±1).",
-      avaliar_apartamento: "Preço provável de um apartamento, com faixa, confiança, comparação com o preço pedido, liquidez, a história do prédio e um resumo para WhatsApp.",
+      avaliar_apartamento: "Preço provável de um apartamento, com faixa, confiança, comparação com o preço pedido, liquidez, a história e o entorno do prédio (Censo 2022) e um resumo para WhatsApp.",
       sobre: "Este resumo.",
     },
     limites: `Cada pessoa pode fazer até ${MCP_CHAMADAS_POR_MINUTO} consultas por minuto e ${MCP_CHAMADAS_POR_DIA} por dia, somando todos os assistentes conectados.`,

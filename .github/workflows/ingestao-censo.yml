@@ -1,0 +1,37 @@
+# Carga do Censo 2022 (épico 8.22; regra 11.26): SÓ MANUAL. O Censo muda uma vez por década; rodar de
+# novo serve para ligar prédios novos (IPTU do ano seguinte, bairros novos), decisão do usuário (17/12/2026).
+# Baixa do servidor público do IBGE os agregados por setor (básico, domicílio 1 e demografia) e o CNEFE
+# de São Paulo, e roda `npm run ingestao -- censo <pasta>`.
+name: ingestao-censo
+on:
+  workflow_dispatch:
+concurrency: { group: ingestao-censo, cancel-in-progress: false }
+# Token do GitHub só com leitura do código (a carga não escreve no repositório).
+permissions:
+  contents: read
+jobs:
+  censo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      AGREGADOS_URL: https://ftp.ibge.gov.br/Censos/Censo_Demografico_2022/Agregados_por_Setores_Censitarios/Agregados_por_Setor_csv/
+      CNEFE_URL: https://ftp.ibge.gov.br/Cadastro_Nacional_de_Enderecos_para_Fins_Estatisticos/Censo_Demografico_2022/Arquivos_CNEFE/CSV/Municipio/35_SP/3550308_SAO_PAULO.zip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      # O IBGE republica os agregados com a data no nome; o nome atual sai da listagem da pasta.
+      - name: Baixar os arquivos do IBGE
+        run: |
+          mkdir -p "$RUNNER_TEMP/censo"
+          for p in basico_BR caracteristicas_domicilio1_BR demografia_BR; do
+            f=$(curl -fsS "$AGREGADOS_URL" | grep -o "Agregados_por_setores_${p}[^\"]*\.zip" | head -1)
+            test -n "$f" || { echo "Arquivo ${p} não achado na pasta do IBGE"; exit 1; }
+            curl -fsS --retry 3 -o "$RUNNER_TEMP/censo/$f" "$AGREGADOS_URL$f"
+          done
+          curl -fsS --retry 3 -o "$RUNNER_TEMP/censo/3550308_SAO_PAULO.zip" "$CNEFE_URL"
+          ls -la "$RUNNER_TEMP/censo"
+      - run: npm run ingestao -- censo "$RUNNER_TEMP/censo"

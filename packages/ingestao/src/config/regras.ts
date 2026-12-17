@@ -570,3 +570,19 @@ export const IPCA_INICIO = "2021-01-01";
 
 /** 8.21: tempo-limite da consulta ao Banco Central (SGS 433); um BCB parado não pode prender a carga do ITBI. */
 export const IPCA_TEMPO_LIMITE_MS = 30_000;
+
+// ---------------------------------------------------------------------------
+// Épico 8.22 — entorno do prédio pelo Censo 2022 (regra 11.26).
+// ---------------------------------------------------------------------------
+
+/** Regra 11.26: raio do entorno, em metros; somam-se os setores cujo centro fica até esta distância do prédio (decisão do usuário, 17/12/2026). */
+export const CENSO_RAIO_ENTORNO_M = 500;
+
+/** Regra 11.26, método `numero_vizinho`: distância máxima entre o número do prédio e o do endereço do CNEFE no mesmo CEP. */
+export const CENSO_NUMERO_VIZINHO_MAX = 30;
+
+/** Regra 11.26: moradores mínimos no raio para o entorno ser mostrado (abaixo disso, a soma fala de poucos quarteirões). */
+export const CENSO_MIN_MORADORES_ENTORNO = 1_000;
+
+/** Regra 11.26: código IBGE do município de São Paulo; os setores e o CNEFE são filtrados por ele. */
+export const CENSO_MUNICIPIO_SP = "3550308";
