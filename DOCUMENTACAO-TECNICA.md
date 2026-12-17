@@ -108,7 +108,7 @@ Criado por `supabase/seed/primeiro_admin.sql` (o usuário precisa existir no Aut
 | `exercicio_iptu` | smallint | Exercício do IPTU que gerou o registro (o maior das unidades) |
 | `censo_setor` | char(15), fk `m2_censo_setores` on delete set null, nulo | Setor censitário do prédio (regra 11.26) |
 | `censo_metodo` | `m2_censo_metodo`, nulo | Como a ligação foi feita |
-| `latitude`, `longitude` | double precision, nulo | Centro do prédio pelos endereços do CNEFE. Check `m2_predios_censo_completo`: setor, método e coordenadas vêm juntos ou ficam todos nulos |
+| `latitude`, `longitude` | numeric(9,6), nulo | Centro do prédio pelos endereços do CNEFE. Check `m2_predios_censo_completo`: setor, método e coordenadas vêm juntos ou ficam todos nulos |
 
 #### `m2_plantas` — grupo de apartamentos de mesmo tamanho dentro de um prédio
 | Coluna | Tipo | Significado |
@@ -330,7 +330,7 @@ Carga à mão pelo comando `censo` (seção 5.18). Uma linha por setor dos Agreg
 | Coluna | Tipo | Significado |
 |---|---|---|
 | `cd_setor` | char(15), pk, check `^[0-9]{15}$` | Código do setor no IBGE |
-| `latitude`, `longitude` | double precision, nulo | Centro do setor: média dos endereços do CNEFE. Nulos juntos (check `m2_censo_setores_centro_completo`) quando o CNEFE não tem coordenada do setor (1.392 setores); esses entram no total da cidade, mas em nenhum raio |
+| `latitude`, `longitude` | numeric(9,6), nulo | Centro do setor: média dos endereços do CNEFE. Nulos juntos (check `m2_censo_setores_centro_completo`) quando o CNEFE não tem coordenada do setor (1.392 setores); esses entram no total da cidade, mas em nenhum raio |
 | `moradores` | integer, nulo | V0001 (`basico`) |
 | `domicilios` | integer, nulo | V0002 |
 | `domicilios_ocupados` | integer, nulo | V0007 |
