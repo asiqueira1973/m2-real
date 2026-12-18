@@ -16,7 +16,7 @@ export const HERO = {
     "Pergunte ao seu assistente de IA e receba o valor das vendas reais, prédio a prédio, com a área certa e o grau de confiança de cada número.",
   acaoPrincipal: "Conectar ao meu assistente",
   acaoSecundaria: "Ver perguntas de exemplo",
-  assistentes: "Funciona no Claude, no ChatGPT e no Grok",
+  assistentes: "Funciona no Claude, no ChatGPT e no Grok. No Claude, já está no diretório oficial de conectores.",
 };
 
 /** Mock da conversa do hero: dados reais do ITBI, sem o número da unidade. */
@@ -60,10 +60,35 @@ export const ATUALIZACAO = {
   rotulo: "Sempre recente",
   titulo: "Atualizado todo mês, assim que a Prefeitura publica.",
   texto:
-    "Todo dia 8 conferimos a planilha do ITBI e trazemos as vendas novas. A Prefeitura publica cada venda com cerca de um mês de defasagem. Anúncios e editais são conferidos toda semana, e o cadastro do IPTU é renovado uma vez por ano.",
+    "Todo dia 8 conferimos a planilha do ITBI e trazemos as vendas novas. A Prefeitura publica cada venda com cerca de um mês de defasagem. As outras fontes têm o próprio ritmo, no quadro abaixo.",
   rotuloConferencia: "Última conferência na Prefeitura",
   rotuloData: "Vendas registradas até",
 };
+
+/**
+ * Quadro "De onde vêm os dados" (seção 10, com as fontes da regra 11.25 a 11.27): o que cada fonte
+ * mostra, de onde vem e de quanto em quanto tempo é atualizada. A `chave` liga a linha à contagem
+ * lida do banco em `loadSiteData`; sem contagem, a linha aparece sem o número.
+ */
+export const FONTES = {
+  rotulo: "De onde vêm os dados",
+  titulo: "Oito fontes de dados. Cada uma no seu ritmo.",
+  texto: "Tudo vem de dados oficiais ou públicos. As vendas cobrem os dezesseis bairros desde 2021; escolas, comércio e Censo cobrem a cidade toda.",
+  colunas: { oQue: "O que mostra", registros: "Registros", ritmo: "Atualização" },
+  itens: [
+    { chave: "vendas", oQue: "Vendas dos apartamentos", fonte: "ITBI da Prefeitura", unidade: "vendas", ritmo: "Todo mês, no dia 8" },
+    { chave: "ipca", oQue: "Correção pela inflação", fonte: "IPCA do Banco Central", unidade: "meses", ritmo: "Todo mês" },
+    { chave: "comercios", oQue: "Comércio por perto", fonte: "CNPJ da Receita Federal", unidade: "empresas", ritmo: "Todo mês" },
+    { chave: "editais", oQue: "Área dos apartamentos em leilão", fonte: "Editais de leilão", unidade: "editais", ritmo: "Toda semana" },
+    { chave: "anuncios", oQue: "Área nos anúncios", fonte: "Anúncios de imóveis", unidade: "anúncios", ritmo: "Quando o prédio é consultado" },
+    { chave: "apartamentos", oQue: "Prédios e apartamentos", fonte: "IPTU (GeoSampa)", unidade: "apartamentos", ritmo: "Todo ano" },
+    { chave: "escolas", oQue: "Escolas por perto", fonte: "Censo Escolar (INEP)", unidade: "escolas", ritmo: "Todo ano" },
+    { chave: "setores", oQue: "Quem mora em volta", fonte: "Censo 2022 (IBGE)", unidade: "setores censitários", ritmo: "A cada Censo" },
+  ],
+  /** Complemento da linha do IPTU: "em 8.256 prédios". */
+  emPredios: "em",
+  predios: "prédios",
+} as const;
 
 export const SELOS = {
   rotulo: "Transparência",
@@ -120,7 +145,7 @@ export const CONECTAR = {
   titulo: "Três minutos, sem instalar nada.",
   passos: [
     { titulo: "Copie o endereço", texto: "É o mesmo para todos os assistentes." },
-    { titulo: "Cole no seu assistente", texto: "Na área de conectores ou aplicativos do Claude, do ChatGPT ou do Grok." },
+    { titulo: "Ache no seu assistente", texto: "No Claude, procure “fechou” no diretório de conectores. No ChatGPT e no Grok, cole o endereço na área de conectores ou aplicativos." },
     { titulo: "Entre com o Google", texto: "Autorize a conexão e pronto. Não pedimos cartão nem cadastro longo." },
   ],
   link: "Ver o passo a passo de cada assistente",
@@ -156,10 +181,10 @@ export const ASSISTENTES = [
     nome: "Claude",
     passos: [
       "No Claude (site ou app), abra Configurações e depois Conectores.",
-      "Clique em Adicionar conector personalizado.",
-      "Em nome, escreva Fechou por Quanto. Em URL, cole o endereço acima. Clique em Adicionar.",
-      "Clique em Conectar, entre com sua conta Google e clique em Permitir.",
+      "Abra o diretório de conectores e procure “fechou”. O Fechou por Quanto está no diretório oficial do Claude.",
+      "Abra o Fechou por Quanto, clique em Conectar, entre com sua conta Google e clique em Permitir.",
       "Numa conversa nova, abra o menu de ferramentas e deixe o Fechou por Quanto ligado.",
+      "Se não aparecer na busca, clique em Adicionar conector personalizado, escreva Fechou por Quanto no nome e cole o endereço acima na URL.",
     ],
   },
   {
