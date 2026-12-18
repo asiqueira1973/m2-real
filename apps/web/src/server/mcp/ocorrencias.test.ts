@@ -1,6 +1,6 @@
 // Épico 8.24 (regra 11.28): ocorrências registradas perto do prédio (campo, texto, fonte e aviso).
 import { describe, expect, it } from "vitest";
-import { runTool } from "./ferramentas";
+import { DESCRICOES, runTool } from "./ferramentas";
 import { AVISO_OCORRENCIAS, occurrences, type OcorrenciasRpc } from "./ocorrencias";
 
 // Resposta real de m2_ocorrencias_predio para um prédio de Pinheiros, carga local de 18/12/2026
@@ -49,6 +49,11 @@ describe("11.28: ocorrências perto do prédio", () => {
 });
 
 describe("11.28: ocorrências nas respostas do MCP", () => {
+  it("as descrições de ficha_predio e avaliar_apartamento citam as ocorrências da SSP-SP", () => {
+    expect(DESCRICOES.ficha_predio).toMatch(/ocorrências registradas pela SSP-SP a até 500 m/);
+    expect(DESCRICOES.avaliar_apartamento).toMatch(/ocorrências registradas/);
+  });
+
   const predio = {
     id: "p", logradouro: "RUA DOS PINHEIROS", numero: 100, numeros_imovel: [100], ano_construcao: 1990, qtd_pavimentos: 12, padrao_iptu: null,
     total_unidades_residenciais: 48, vagas_cadastro_proprio: false, fator_predio: null, bairro_id: 1, bairro: { nome: "Pinheiros", slug: "pinheiros" },
