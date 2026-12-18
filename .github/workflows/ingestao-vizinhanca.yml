@@ -16,7 +16,8 @@ permissions:
 jobs:
   vizinhanca:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    # Primeira carga (18/12/2026): 2h20 de download da Receita + 4 min de carga. Folga para um servidor lento.
+    timeout-minutes: 300
     env:
       NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -59,15 +60,19 @@ jobs:
           done
           test -n "$MES" || { echo "Nenhum mês da Receita com os 10 arquivos de Estabelecimentos"; exit 1; }
           echo "mes=$MES" >> "$GITHUB_OUTPUT"
-          for i in 0 1 2 3 4 5 6 7 8 9; do
-            f="Estabelecimentos$i.zip"
+          baixa() {
+            f="Estabelecimentos$1.zip"
             # O servidor corta conexões longas; -C - continua de onde parou.
             for t in 1 2 3 4 5 6; do
-              curl -fsS -C - -u "$RECEITA_COMPARTILHAMENTO:" -o "$D/$f" "$RECEITA_WEBDAV/$MES/$f" && break
-              test "$t" -lt 6 || exit 1
+              curl -fsS -C - -u "$RECEITA_COMPARTILHAMENTO:" -o "$D/$f" "$RECEITA_WEBDAV/$MES/$f" && return 0
+              test "$t" -lt 6 || return 1
               sleep $((t * 20))
             done
-          done
+          }
+          export -f baixa; export D MES
+          # O servidor limita cada conexão a ~0,7 MB/s (conexões paralelas têm a mesma taxa cada uma): em série, os 5,4 GB levaram 2h20 (18/12/2026).
+          # Quatro downloads ao mesmo tempo, o maior (o 0, ~2,3 GB) primeiro: ~1 h no total.
+          printf '%s\n' 0 1 2 3 4 5 6 7 8 9 | xargs -P 4 -I{} bash -c 'baixa {}'
           ls -la "$D"
       - name: Baixar o CNEFE de São Paulo (IBGE)
         run: curl -fsS --retry 3 -o "$RUNNER_TEMP/vizinhanca/3550308_SAO_PAULO.zip" "$CNEFE_URL"

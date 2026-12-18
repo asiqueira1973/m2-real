@@ -748,11 +748,11 @@ Critérios de aceite:
 - [ ] Teste de cliente com `node scripts/test-client.mjs` contra o deploy de preview passa.
 
 ### 8.23 Escolas e comércio perto do prédio
-- [ ] `escolas` (Censo Escolar do INEP) e `comercios` (Estabelecimentos do CNPJ da Receita, sem CNPJ nem nome) carregadas por `npm run ingestao -- vizinhanca <pasta> <AAAA-MM>`, com a localização pelo CNEFE na ordem da 11.26 e o método gravado.
-- [ ] A carga nova só vira a ativa quando está completa; a anterior é apagada depois. Falta de um dos 10 arquivos da Receita para a carga antes de mexer no banco.
-- [ ] `m2_vizinhanca_predio` conta as escolas a até 1 km (públicas e particulares, as 5 mais próximas com distância) e o comércio por grupo a até 500 m, só da carga ativa.
-- [ ] `ficha_predio` e `avaliar_apartamento` trazem `vizinhanca` com nome e rede das escolas, comércio por grupo, fontes e o parágrafo no fim da `historia`; o texto fala em empresas ativas na Receita, não em lojas abertas.
-- [ ] Workflow `ingestao-vizinhanca` todo mês (dia 20) e manual; carga em produção feita, com a % localizada por método registrada no plano.
+- [x] `escolas` (Censo Escolar do INEP) e `comercios` (Estabelecimentos do CNPJ da Receita, sem CNPJ nem nome) carregadas por `npm run ingestao -- vizinhanca <pasta> <AAAA-MM>`, com a localização pelo CNEFE na ordem da 11.26 e o método gravado.
+- [x] A carga nova só vira a ativa quando está completa; a anterior é apagada depois. Falta de um dos 10 arquivos da Receita para a carga antes de mexer no banco.
+- [x] `m2_vizinhanca_predio` conta as escolas a até 1 km (públicas e particulares, as 5 mais próximas com distância) e o comércio por grupo a até 500 m, só da carga ativa.
+- [x] `ficha_predio` e `avaliar_apartamento` trazem `vizinhanca` com nome e rede das escolas, comércio por grupo, fontes e o parágrafo no fim da `historia`; o texto fala em empresas ativas na Receita, não em lojas abertas.
+- [x] Workflow `ingestao-vizinhanca` todo mês (dia 20) e manual; carga em produção feita, com a % localizada por método registrada no plano.
 
 ### 8.22 Entorno do prédio pelo Censo 2022
 - [x] `censo_setores` com os setores da cidade (centro pelo CNEFE e agregados básico, domicílio 1 e demografia), carregada por `npm run ingestao -- censo <pasta>` ou pelo workflow manual `ingestao-censo`; idempotente.
