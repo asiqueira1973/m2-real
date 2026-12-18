@@ -1,0 +1,74 @@
+# Escolas e comércio perto do prédio (épico 8.23; regra 11.27): TODO MÊS, dia 20, e manual.
+# O comércio segue a Receita, que publica os dados abertos do CNPJ uma vez por mês (decisão do usuário,
+# 17/12/2026); o Censo Escolar do INEP muda uma vez por ano e é recarregado junto (34 MB).
+# Baixa o Censo Escolar mais recente, os 10 arquivos de Estabelecimentos do mês mais recente da Receita
+# (~5,5 GB) e o CNEFE de São Paulo, e roda `npm run ingestao -- vizinhanca <pasta> <AAAA-MM>`.
+# A carga nova só vira a ativa no fim (m2_ativar_carga_vizinhanca): se algo falhar, fica a do mês anterior.
+name: ingestao-vizinhanca
+on:
+  schedule:
+    - cron: "47 6 20 * *"
+  workflow_dispatch:
+concurrency: { group: ingestao-vizinhanca, cancel-in-progress: false }
+# Token do GitHub só com leitura do código (a carga não escreve no repositório).
+permissions:
+  contents: read
+jobs:
+  vizinhanca:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      # Índice dos endereços do CNEFE para ~150 mil empresas (medido: 0,83 GB com 1 dos 10 arquivos).
+      NODE_OPTIONS: --max-old-space-size=6144
+      INEP_URL: https://download.inep.gov.br/dados_abertos/microdados_censo_escolar_
+      # O servidor do INEP não envia o certificado intermediário (RNP ICPEdu, emitido pela GlobalSign); ele é
+      # público e vem do endereço que o próprio certificado indica (AIA). A verificação TLS continua ligada.
+      INEP_INTERMEDIARIO_URL: https://secure.globalsign.com/cacert/rnpicpedugr46ovtlsca2025.crt
+      # Compartilhamento público dos dados abertos do CNPJ (SERPRO); o "usuário" é o código público do link.
+      RECEITA_WEBDAV: https://arquivos.receitafederal.gov.br/public.php/webdav
+      RECEITA_COMPARTILHAMENTO: YggdBLfdninEJX9
+      CNEFE_URL: https://ftp.ibge.gov.br/Cadastro_Nacional_de_Enderecos_para_Fins_Estatisticos/Censo_Demografico_2022/Arquivos_CNEFE/CSV/Municipio/35_SP/3550308_SAO_PAULO.zip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Baixar o Censo Escolar mais recente (INEP)
+        run: |
+          D="$RUNNER_TEMP/vizinhanca"; mkdir -p "$D"
+          curl -fsS --retry 3 "$INEP_INTERMEDIARIO_URL" | openssl x509 -inform der -out "$RUNNER_TEMP/inep-intermediario.pem"
+          cat /etc/ssl/certs/ca-certificates.crt "$RUNNER_TEMP/inep-intermediario.pem" > "$RUNNER_TEMP/cas.pem"
+          for ano in $(seq $(date -u +%Y) -1 2024); do
+            if curl -fsSI --cacert "$RUNNER_TEMP/cas.pem" "${INEP_URL}${ano}.zip" > /dev/null; then
+              curl -fsS --retry 3 --cacert "$RUNNER_TEMP/cas.pem" -o "$D/microdados_censo_escolar_${ano}.zip" "${INEP_URL}${ano}.zip"
+              break
+            fi
+          done
+          ls "$D"/microdados_censo_escolar_*.zip
+      - name: Baixar os Estabelecimentos do mês mais recente (Receita)
+        id: receita
+        run: |
+          D="$RUNNER_TEMP/vizinhanca"
+          lista() { curl -fsS -u "$RECEITA_COMPARTILHAMENTO:" -X PROPFIND -H "Depth: 1" "$RECEITA_WEBDAV/$1"; }
+          # O mês mais recente que já tem os 10 arquivos (a Receita sobe a pasta aos poucos).
+          for mes in $(lista "" | grep -o 'webdav/[0-9]\{4\}-[0-9]\{2\}/' | cut -d/ -f2 | sort -ru); do
+            n=$(lista "$mes/" | grep -o 'Estabelecimentos[0-9]\.zip' | sort -u | wc -l)
+            if [ "$n" -eq 10 ]; then MES=$mes; break; fi
+          done
+          test -n "$MES" || { echo "Nenhum mês da Receita com os 10 arquivos de Estabelecimentos"; exit 1; }
+          echo "mes=$MES" >> "$GITHUB_OUTPUT"
+          for i in 0 1 2 3 4 5 6 7 8 9; do
+            f="Estabelecimentos$i.zip"
+            # O servidor corta conexões longas; -C - continua de onde parou.
+            for t in 1 2 3 4 5 6; do
+              curl -fsS -C - -u "$RECEITA_COMPARTILHAMENTO:" -o "$D/$f" "$RECEITA_WEBDAV/$MES/$f" && break
+              test "$t" -lt 6 || exit 1
+              sleep $((t * 20))
+            done
+          done
+          ls -la "$D"
+      - name: Baixar o CNEFE de São Paulo (IBGE)
+        run: curl -fsS --retry 3 -o "$RUNNER_TEMP/vizinhanca/3550308_SAO_PAULO.zip" "$CNEFE_URL"
+      - run: npm run ingestao -- vizinhanca "$RUNNER_TEMP/vizinhanca" "${{ steps.receita.outputs.mes }}"

@@ -586,3 +586,34 @@ export const CENSO_MIN_MORADORES_ENTORNO = 1_000;
 
 /** Regra 11.26: código IBGE do município de São Paulo; os setores e o CNEFE são filtrados por ele. */
 export const CENSO_MUNICIPIO_SP = "3550308";
+
+// ---------------------------------------------------------------------------
+// Épico 8.23 — escolas e comércio perto do prédio (regra 11.27).
+// ---------------------------------------------------------------------------
+
+/** Regra 11.27: raio das escolas, em metros (decisão do usuário, 17/12/2026). */
+export const VIZINHANCA_RAIO_ESCOLAS_M = 1_000;
+
+/** Regra 11.27: raio do comércio, em metros (decisão do usuário, 17/12/2026). */
+export const VIZINHANCA_RAIO_COMERCIO_M = 500;
+
+/** Regra 11.27, passo 4: escolas mais próximas listadas com nome, rede, etapas e distância (decisão do usuário, 17/12/2026). */
+export const VIZINHANCA_ESCOLAS_LISTADAS = 5;
+
+/** Regra 11.27: código do município de São Paulo na tabela de municípios da Receita (não é o código IBGE). */
+export const RECEITA_MUNICIPIO_SP = "7107";
+
+/** Regra 11.27: situação cadastral "ativa" no arquivo de Estabelecimentos da Receita. */
+export const RECEITA_SITUACAO_ATIVA = "02";
+
+/** Regra 11.27, passo 3: CNAE principal (7 dígitos, sem pontuação) de cada grupo do comércio. */
+export const VIZINHANCA_CNAES = {
+  mercado: ["4711301", "4711302", "4712100", "4724500"],
+  padaria: ["1091102", "4721102"],
+  farmacia: ["4771701", "4771702", "4771703"],
+  restaurante_bar: ["5611201", "5611203", "5611204", "5611205"],
+  academia: ["9313100"],
+} as const;
+
+/** Regra 11.27, passo 3: complemento que indica apartamento ("AP", "APTO", "APT", "APARTAMENTO"); a empresa fica de fora. */
+export const VIZINHANCA_COMPLEMENTO_APARTAMENTO = /\bAP(TO|T|ARTAMENTO)?\b/;

@@ -3,11 +3,12 @@
  * Leituras paginadas em 1.000 (max_rows do PostgREST corta em silêncio) e sempre por índice.
  */
 import type { M2Client } from "@m2-real/db";
-import { CENSO_RAIO_ENTORNO_M, LOTE_IN_IDS } from "@m2-real/ingestao/regras";
+import { CENSO_RAIO_ENTORNO_M, LOTE_IN_IDS, VIZINHANCA_ESCOLAS_LISTADAS, VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_ESCOLAS_M } from "@m2-real/ingestao/regras";
 import { monthsBefore } from "@/lib/estatistica";
 import type { Indice } from "./avaliacao";
 import type { Candidata, VendaMcp } from "./calculos";
 import type { SomaCenso } from "./entorno";
+import type { VizinhancaRpc } from "./vizinhanca";
 
 const PAGINA = 1000;
 const falha = (o: string, e: { message: string }) => new Error(`Falha ao ler ${o}: ${e.message}`);
@@ -81,6 +82,18 @@ export async function buildingSurroundings(db: M2Client, predioId: string): Prom
   const { data, error } = await db.rpc("m2_entorno_predio", { p_predio_id: predioId, p_raio_m: CENSO_RAIO_ENTORNO_M });
   if (error) throw falha("entorno do prédio", error);
   return (data ?? []) as SomaCenso[];
+}
+
+/**
+ * Escolas e comércio perto do prédio (regra 11.27; épico 8.23). Recebe: cliente e prédio. Devolve: a resposta
+ * de m2_vizinhanca_predio nos raios da regra (nula se o prédio não tem coordenadas).
+ */
+export async function buildingNeighborhood(db: M2Client, predioId: string): Promise<VizinhancaRpc | null> {
+  const { data, error } = await db.rpc("m2_vizinhanca_predio", {
+    p_predio_id: predioId, p_raio_escolas_m: VIZINHANCA_RAIO_ESCOLAS_M, p_raio_comercio_m: VIZINHANCA_RAIO_COMERCIO_M, p_escolas_listadas: VIZINHANCA_ESCOLAS_LISTADAS,
+  });
+  if (error) throw falha("vizinhança do prédio", error);
+  return (data ?? null) as VizinhancaRpc | null;
 }
 
 /** vendas_predio (13.2). Recebe: cliente, prédio e meses. Devolve: as vendas da janela, da mais recente. */

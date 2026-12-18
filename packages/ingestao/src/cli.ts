@@ -2,7 +2,7 @@
  * Ponto de entrada da ingestão: `tsx src/cli.ts <rotina> [argumentos]` (seção 18.3).
  *
  * Valida o nome da rotina contra a seção 4.4 e despacha. Ligadas: 8.2 (iptu), 8.3 (itbi), 8.4 e 8.6 (calibracao), 8.5 (anuncios), 8.5.1 (leiloes)
- * a vigia (observabilidade O3), o ipca (8.21; regra 11.25), que também roda ao fim da carga do ITBI, e o censo (8.22; regra 11.26), carga avulsa do Censo 2022.
+ * a vigia (observabilidade O3), o ipca (8.21; regra 11.25), que também roda ao fim da carga do ITBI, o censo (8.22; regra 11.26), carga avulsa do Censo 2022, e a vizinhanca (8.23; regra 11.27), escolas e comércio, todo mês.
  * Variáveis de ambiente: .env.local na raiz (carregado pelo script "cli"), seção 18.4.
  */
 import { appendFileSync } from "node:fs";
@@ -93,6 +93,18 @@ export async function main(argv: readonly string[]): Promise<number> {
       const m = r.por_metodo;
       console.log(`Censo 2022: ${r.setores} setores gravados (${r.setores_sem_centro} sem endereço com coordenada no CNEFE: contam na cidade, fora de qualquer raio), ${r.enderecos_lidos} endereços lidos.`);
       console.log(`Prédios: ${r.predios}; endereço ${m.endereco}, número vizinho ${m.numero_vizinho}, logradouro ${m.logradouro}, CEP ${m.cep}, sem setor ${m.sem_setor}.`);
+      return 0;
+    }
+    // 8.23 (11.27): escolas e comércio perto do prédio, fora da 4.4 (workflow mensal). Uso: vizinhanca <pasta> <AAAA-MM da Receita>.
+    if (argv[0] === "vizinhanca") {
+      if (!argv[1] || !argv[2]) throw new Error("Informe a pasta e o mês da Receita: npm run ingestao -- vizinhanca <pasta> <AAAA-MM>");
+      const { runNeighborhood } = await import("./vizinhanca/rotina.js");
+      const r = await runNeighborhood(createServiceClient(), userPath(argv[1]), argv[2]);
+      const e = r.escolas, c = r.comercio;
+      const metodos = (m: typeof e.por_metodo) => `endereço ${m.endereco}, número vizinho ${m.numero_vizinho}, logradouro ${m.logradouro}, CEP ${m.cep}, não localizadas ${m.nao_localizado}`;
+      console.log(`${e.referencia}: ${e.lidas} escolas lidas, ${e.gravadas} gravadas (${metodos(e.por_metodo)}). Por rede: ${JSON.stringify(e.por_rede)}.`);
+      console.log(`${c.referencia}: ${c.arquivos} arquivos, ${c.leitura.linhas} linhas, ${c.leitura.ativas_nos_grupos} ativas nos grupos, ${c.leitura.apartamento} fora por apartamento, ${c.leitura.ilegiveis} ilegíveis.`);
+      console.log(`Comércio gravado: ${c.gravados} (${metodos(c.por_metodo)}). Por grupo: ${JSON.stringify(c.por_grupo)}.`);
       return 0;
     }
     const { rotina, args } = parseArgs(argv);
