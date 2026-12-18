@@ -764,7 +764,7 @@ Critérios de aceite:
 - [x] `m2_ocorrencias_predio` devolve as contagens do prédio, o período, as ocorrências da janela e a mediana dos prédios do mesmo bairro, só da carga ativa.
 - [x] `ficha_predio` e `avaliar_apartamento` trazem `ocorrencias` e o parágrafo no fim da `historia`: só números, período, fonte, mediana do bairro e o aviso "São ocorrências registradas em boletim, não todas as que aconteceram"; nenhum adjetivo.
 - [x] `sobre` cita a fonte; o quadro de fontes do site ganha a linha da SSP-SP com as ocorrências da carga ativa.
-- [ ] Workflow `ingestao-ocorrencias` todo mês (dia 28) e manual; carga em produção feita, com os números registrados no plano.
+- [x] Workflow `ingestao-ocorrencias` todo mês (dia 28) e manual; carga em produção feita, com os números registrados no plano.
 
 ### 8.23 Escolas e comércio perto do prédio
 - [x] `escolas` (Censo Escolar do INEP) e `comercios` (Estabelecimentos do CNPJ da Receita, sem CNPJ nem nome) carregadas por `npm run ingestao -- vizinhanca <pasta> <AAAA-MM>`, com a localização pelo CNEFE na ordem da 11.26 e o método gravado.
