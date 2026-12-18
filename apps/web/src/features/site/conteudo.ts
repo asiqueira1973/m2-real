@@ -60,10 +60,35 @@ export const ATUALIZACAO = {
   rotulo: "Sempre recente",
   titulo: "Atualizado todo mês, assim que a Prefeitura publica.",
   texto:
-    "Todo dia 8 conferimos a planilha do ITBI e trazemos as vendas novas. A Prefeitura publica cada venda com cerca de um mês de defasagem. Anúncios e editais são conferidos toda semana, e o cadastro do IPTU é renovado uma vez por ano.",
+    "Todo dia 8 conferimos a planilha do ITBI e trazemos as vendas novas. A Prefeitura publica cada venda com cerca de um mês de defasagem. As outras fontes têm o próprio ritmo, no quadro abaixo.",
   rotuloConferencia: "Última conferência na Prefeitura",
   rotuloData: "Vendas registradas até",
 };
+
+/**
+ * Quadro "De onde vêm os dados" (seção 10, com as fontes da regra 11.25 a 11.27): o que cada fonte
+ * mostra, de onde vem e de quanto em quanto tempo é atualizada. A `chave` liga a linha à contagem
+ * lida do banco em `loadSiteData`; sem contagem, a linha aparece sem o número.
+ */
+export const FONTES = {
+  rotulo: "De onde vêm os dados",
+  titulo: "Oito fontes de dados. Cada uma no seu ritmo.",
+  texto: "Tudo vem de dados oficiais ou públicos. As vendas cobrem os dezesseis bairros desde 2021; escolas, comércio e Censo cobrem a cidade toda.",
+  colunas: { oQue: "O que mostra", registros: "Registros", ritmo: "Atualização" },
+  itens: [
+    { chave: "vendas", oQue: "Vendas dos apartamentos", fonte: "ITBI da Prefeitura", unidade: "vendas", ritmo: "Todo mês, no dia 8" },
+    { chave: "ipca", oQue: "Correção pela inflação", fonte: "IPCA do Banco Central", unidade: "meses", ritmo: "Todo mês" },
+    { chave: "comercios", oQue: "Comércio por perto", fonte: "CNPJ da Receita Federal", unidade: "empresas", ritmo: "Todo mês" },
+    { chave: "editais", oQue: "Área dos apartamentos em leilão", fonte: "Editais de leilão", unidade: "editais", ritmo: "Toda semana" },
+    { chave: "anuncios", oQue: "Área nos anúncios", fonte: "Anúncios de imóveis", unidade: "anúncios", ritmo: "Quando o prédio é consultado" },
+    { chave: "apartamentos", oQue: "Prédios e apartamentos", fonte: "IPTU (GeoSampa)", unidade: "apartamentos", ritmo: "Todo ano" },
+    { chave: "escolas", oQue: "Escolas por perto", fonte: "Censo Escolar (INEP)", unidade: "escolas", ritmo: "Todo ano" },
+    { chave: "setores", oQue: "Quem mora em volta", fonte: "Censo 2022 (IBGE)", unidade: "setores censitários", ritmo: "A cada Censo" },
+  ],
+  /** Complemento da linha do IPTU: "em 8.256 prédios". */
+  emPredios: "em",
+  predios: "prédios",
+} as const;
 
 export const SELOS = {
   rotulo: "Transparência",

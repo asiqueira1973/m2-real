@@ -2,7 +2,7 @@
 import { SITE_REVALIDAR_S } from "@m2-real/ingestao/regras";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ASSISTENTES, CONVERSA, ENDERECO_MCP, PERGUNTAS } from "./conteudo";
+import { ASSISTENTES, CONVERSA, ENDERECO_MCP, FONTES, PERGUNTAS } from "./conteudo";
 
 
 describe("site (8.11)", () => {
@@ -26,5 +26,30 @@ describe("dados do site (8.11)", () => {
   it("data da conferência no fuso de São Paulo (22h de 22/11 em SP é 01h de 23/11 em UTC)", async () => {
     const { dataSaoPaulo } = await import("@/server/site/dados");
     expect(dataSaoPaulo("2026-11-23T01:00:00Z")).toBe("2026-11-22");
+  });
+});
+
+describe("quadro de fontes (seção 10)", () => {
+  it("oito fontes, cada uma com ritmo de atualização e uma contagem própria", () => {
+    expect(FONTES.itens).toHaveLength(8);
+    expect(new Set(FONTES.itens.map((f) => f.chave)).size).toBe(8);
+    for (const f of FONTES.itens) expect(f.ritmo.length).toBeGreaterThan(0);
+  });
+  it("contagem que falha vira null e não derruba as outras", async () => {
+    const { loadSourceCounts } = await import("@/server/site/dados");
+    // Cliente falso: toda consulta é encadeável e resolve com a contagem da tabela; m2_escolas falha.
+    const fake = {
+      from(tabela: string) {
+        const r = tabela === "m2_escolas" ? { count: null, error: { message: "timeout" } } : { count: tabela.length, error: null };
+        const q: Record<string, unknown> = { then: (ok: (v: unknown) => unknown) => Promise.resolve(r).then(ok) };
+        for (const m of ["select", "eq", "gte"]) q[m] = () => q;
+        return q;
+      },
+    };
+    const c = await loadSourceCounts(fake as never);
+    expect(c.escolas).toBeNull();
+    expect(c.comercios).toBe("m2_comercios".length);
+    expect(c.vendas).toBe("m2_vendas_consolidadas".length);
+    expect(Object.keys(c).sort()).toEqual([...FONTES.itens.map((f) => f.chave), "predios"].sort());
   });
 });

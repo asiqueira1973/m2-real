@@ -1,13 +1,13 @@
 /**
  * [Público] Site do Fechou por Quanto (épico 8.11; seção 10): explica o produto em linguagem de
  * negócio, mostra uma conversa de exemplo com vendas reais do ITBI, os selos (11.9), perguntas de
- * exemplo, os bairros cobertos com as vendas de 24 meses, o "Teste aqui" (8.13) e o resumo de como conectar. Relido uma vez por dia.
+ * exemplo, o quadro de fontes com os registros e o ritmo de cada uma, os bairros cobertos com as vendas de 24 meses, o "Teste aqui" (8.13) e o resumo de como conectar. Relido uma vez por dia.
  */
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  ATUALIZACAO, BAIRROS, COMO_FUNCIONA, CONECTAR, CONVERSA, ENDERECO_MCP, FAQ, HERO, PAGINA_CONECTAR, PERGUNTAS, PROBLEMA, SELOS, TESTE,
+  ATUALIZACAO, BAIRROS, COMO_FUNCIONA, CONECTAR, CONVERSA, ENDERECO_MCP, FAQ, FONTES, HERO, PAGINA_CONECTAR, PERGUNTAS, PROBLEMA, SELOS, TESTE,
 } from "@/features/site/conteudo";
 import { Copiar } from "@/features/site/copiar";
 import { TesteEndereco } from "@/features/site/teste";
@@ -33,7 +33,7 @@ function dataPorExtenso(iso: string): string {
 }
 
 export default async function SitePage() {
-  const { cobertura, vendaMaisRecente, ultimaConferenciaItbi } = await loadSiteData();
+  const { cobertura, vendaMaisRecente, ultimaConferenciaItbi, fontes } = await loadSiteData();
   return (
     <main>
       <section className={s.hero}>
@@ -127,6 +127,31 @@ export default async function SitePage() {
             )}
           </div>
           <Image src="/site/rua.webp" alt="Rua arborizada de um bairro residencial de São Paulo" width={1800} height={1160} sizes="(max-width: 860px) 100vw, 540px" />
+        </div>
+        <div id="fontes" className={`${s.wrap} ${s.fontesBloco}`}>
+          <p className={s.rotulo}>{FONTES.rotulo}</p>
+          <h2 className={`${s.display} ${s.titulo}`}>{FONTES.titulo}</h2>
+          <p className={s.lead}>{FONTES.texto}</p>
+          <table className={s.fontes}>
+            <thead>
+              <tr><th scope="col">{FONTES.colunas.oQue}</th><th scope="col">{FONTES.colunas.registros}</th><th scope="col">{FONTES.colunas.ritmo}</th></tr>
+            </thead>
+            <tbody>
+              {FONTES.itens.map((f) => {
+                const n = fontes[f.chave];
+                return (
+                  <tr key={f.chave}>
+                    <td><span className={s.fonteOQue}>{f.oQue}</span><span className={s.fonteNome}>{f.fonte}</span></td>
+                    <td className={s.num}>
+                      {n !== null && <><strong className={s.fonteNum}>{numero.format(n)}</strong> {f.unidade}</>}
+                      {f.chave === "apartamentos" && n !== null && fontes.predios !== null && <> {FONTES.emPredios} {numero.format(fontes.predios)} {FONTES.predios}</>}
+                    </td>
+                    <td>{f.ritmo}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </section>
 

@@ -92,6 +92,22 @@
 .dataGrande { font-family: var(--font-display), sans-serif; font-size: clamp(40px, 5vw, 64px); line-height: 1; margin: 8px 0 0; }
 .dataRotulo { font-size: 14px; color: var(--ink-45); margin-top: 32px; }
 
+/* Quadro de fontes (dentro da seção de atualização) */
+.fontesBloco { margin-top: 96px; }
+.fontes { width: 100%; border-collapse: collapse; border-top: 1px solid var(--ink); }
+.fontes th { text-align: left; font-size: 13px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-45); padding: 14px 16px 14px 0; border-bottom: 1px solid var(--line); }
+.fontes td { padding: 18px 16px 18px 0; border-bottom: 1px solid var(--line); vertical-align: baseline; color: var(--ink-70); }
+.fontes td:nth-child(2) { width: 30%; }
+.fontes td:nth-child(3) { width: 24%; color: var(--ink); }
+.fonteOQue { display: block; color: var(--ink); font-weight: 500; }
+.fonteNome { display: block; font-size: 14px; color: var(--ink-45); margin-top: 2px; }
+.fonteNum { font-family: var(--font-display), sans-serif; font-weight: 500; font-size: 22px; color: var(--ink); }
+@media (max-width: 640px) {
+  .fontes thead { display: none; }
+  .fontes tr { display: grid; grid-template-columns: 1fr; gap: 4px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+  .fontes td { padding: 0; border: 0; width: auto !important; }
+}
+
 /* Selos */
 .selos { border-top: 1px solid var(--ink); }
 .selo { display: grid; grid-template-columns: 180px 1fr; gap: 24px; padding: 20px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
