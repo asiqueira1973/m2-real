@@ -16,7 +16,7 @@ export const HERO = {
     "Pergunte ao seu assistente de IA e receba o valor das vendas reais, prédio a prédio, com a área certa e o grau de confiança de cada número.",
   acaoPrincipal: "Conectar ao meu assistente",
   acaoSecundaria: "Ver perguntas de exemplo",
-  assistentes: "Funciona no Claude, no ChatGPT e no Grok",
+  assistentes: "Funciona no Claude, no ChatGPT e no Grok. No Claude, já está no diretório oficial de conectores.",
 };
 
 /** Mock da conversa do hero: dados reais do ITBI, sem o número da unidade. */
@@ -145,7 +145,7 @@ export const CONECTAR = {
   titulo: "Três minutos, sem instalar nada.",
   passos: [
     { titulo: "Copie o endereço", texto: "É o mesmo para todos os assistentes." },
-    { titulo: "Cole no seu assistente", texto: "Na área de conectores ou aplicativos do Claude, do ChatGPT ou do Grok." },
+    { titulo: "Ache no seu assistente", texto: "No Claude, procure “fechou” no diretório de conectores. No ChatGPT e no Grok, cole o endereço na área de conectores ou aplicativos." },
     { titulo: "Entre com o Google", texto: "Autorize a conexão e pronto. Não pedimos cartão nem cadastro longo." },
   ],
   link: "Ver o passo a passo de cada assistente",
@@ -181,10 +181,10 @@ export const ASSISTENTES = [
     nome: "Claude",
     passos: [
       "No Claude (site ou app), abra Configurações e depois Conectores.",
-      "Clique em Adicionar conector personalizado.",
-      "Em nome, escreva Fechou por Quanto. Em URL, cole o endereço acima. Clique em Adicionar.",
-      "Clique em Conectar, entre com sua conta Google e clique em Permitir.",
+      "Abra o diretório de conectores e procure “fechou”. O Fechou por Quanto está no diretório oficial do Claude.",
+      "Abra o Fechou por Quanto, clique em Conectar, entre com sua conta Google e clique em Permitir.",
       "Numa conversa nova, abra o menu de ferramentas e deixe o Fechou por Quanto ligado.",
+      "Se não aparecer na busca, clique em Adicionar conector personalizado, escreva Fechou por Quanto no nome e cole o endereço acima na URL.",
     ],
   },
   {
