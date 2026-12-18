@@ -17,6 +17,7 @@ import { readCnefe } from "../censo/leitor.js";
 import { linkBuilding, newCnefeIndex, type LigacaoCenso, type MetodoCenso } from "../censo/ligacao.js";
 import { openZippedCsv } from "../iptu/leitor.js";
 import { withRetry } from "../shared/retry.js";
+import { RECEITA_EMPRESAS_ACHADAS_MIN } from "../config/regras.js";
 import {
   openZipEntry, readCompanies, readEstablishments, readSchools,
   type ComercioReceita, type EnderecoFonte, type EscolaInep, type GrupoComercio, type LeituraEmpresas, type LeituraReceita,
@@ -111,6 +112,31 @@ export function commerceName(c: Pick<ComercioReceita, "cnpj_basico" | "nome_fant
   return c.nome_fantasia;
 }
 
+/**
+ * Situação do nome no resumo da carga (regra 11.27, passo 4; épico 8.25). Recebe: o estabelecimento e os
+ * dois conjuntos da leitura das Empresas. Devolve: com_nome, de_pessoa (firma de uma pessoa só),
+ * sem_empresa (natureza não achada ou ilegível) ou sem_nome (sem nome fantasia aproveitável).
+ */
+export function nameStatus(c: Pick<ComercioReceita, "cnpj_basico" | "nome_fantasia">, dePessoa: ReadonlySet<string>, achados: ReadonlySet<string>): "com_nome" | "de_pessoa" | "sem_empresa" | "sem_nome" {
+  if (commerceName(c, dePessoa, achados)) return "com_nome";
+  if (!achados.has(c.cnpj_basico)) return "sem_empresa";
+  if (dePessoa.has(c.cnpj_basico)) return "de_pessoa";
+  return "sem_nome";
+}
+
+/**
+ * Confere a leitura das Empresas (regra 11.27, passo 4; RECEITA_EMPRESAS_ACHADAS_MIN). Recebe: quantos CNPJs
+ * do comércio eram procurados e as contagens da leitura. Lança erro se a fração achada com natureza legível
+ * ficar abaixo do mínimo (layout mudou ou faltou arquivo), antes de gravar qualquer coisa.
+ */
+export function checkCompaniesRead(procurados: number, leitura: LeituraEmpresas): void {
+  if (procurados === 0) return;
+  const fracao = leitura.achadas / procurados;
+  if (fracao < RECEITA_EMPRESAS_ACHADAS_MIN) {
+    throw new Error(`Empresas da Receita: só ${leitura.achadas} de ${procurados} CNPJs do comércio achados com natureza jurídica legível (${leitura.ilegiveis} linhas ilegíveis). O layout mudou ou faltou arquivo.`);
+  }
+}
+
 type Fonte = "escolas" | "comercios";
 
 /** Apaga, em lotes, as linhas que não são da carga ativa (a anterior e restos de carga que falhou). */
@@ -148,7 +174,7 @@ export interface ResumoVizinhanca {
   comercio: {
     referencia: string; arquivos: number; leitura: LeituraReceita; empresas: LeituraEmpresas; gravados: number; por_metodo: PorMetodo; por_grupo: Record<GrupoComercio, number>;
     /** 8.25: gravados com nome fantasia; sem nome porque a firma é de uma pessoa só; sem nome fantasia na Receita (ou sem a natureza achada). */
-    nomes: { com_nome: number; de_pessoa: number; sem_nome: number };
+    nomes: { com_nome: number; de_pessoa: number; sem_empresa: number; sem_nome: number };
   };
 }
 
@@ -186,7 +212,8 @@ export async function runNeighborhood(db: M2Client, pasta: string, mesReceita: s
   for (const n of arq.empresas) {
     await readCompanies(await openZipEntry(caminho(n), () => true), procurados, dePessoa, achados, leituraEmpresas);
   }
-  const nomes = { com_nome: 0, de_pessoa: 0, sem_nome: 0 };
+  checkCompaniesRead(procurados.size, leituraEmpresas);
+  const nomes = { com_nome: 0, de_pessoa: 0, sem_empresa: 0, sem_nome: 0 };
 
   const listaEscolas = [...escolas.values()];
   const cnefe = caminho(arq.cnefe);
@@ -202,9 +229,7 @@ export async function runNeighborhood(db: M2Client, pasta: string, mesReceita: s
     const l = ligComercios[i]!;
     if (!l.censo_metodo) return [];
     const nome = commerceName(c, dePessoa, achados);
-    if (nome) nomes.com_nome++;
-    else if (dePessoa.has(c.cnpj_basico)) nomes.de_pessoa++;
-    else nomes.sem_nome++;
+    nomes[nameStatus(c, dePessoa, achados)]++;
     // O CNPJ básico não vai para o banco (princípio 4): só grupo, nome e posição.
     return [{ grupo: c.grupo, nome, latitude: l.latitude, longitude: l.longitude, metodo: l.censo_metodo }];
   });

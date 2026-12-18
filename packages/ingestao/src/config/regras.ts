@@ -661,3 +661,10 @@ export const OCORRENCIAS_RUBRICAS_CELULAR = {
   roubos_celular: /^Roubo \(art\. 157/,
   furtos_celular: /^Furto \(art\. 155/,
 } as const;
+
+/**
+ * Regra 11.27, passo 4 (épico 8.25; verificação de 18/12/2026): fração mínima dos CNPJs do comércio que
+ * precisa ser achada nas Empresas do mesmo mês, com natureza jurídica legível. Abaixo disso o layout mudou
+ * ou faltou arquivo, e a carga para em vez de gravar nomes sem saber se a firma é de uma pessoa só.
+ */
+export const RECEITA_EMPRESAS_ACHADAS_MIN = 0.95;

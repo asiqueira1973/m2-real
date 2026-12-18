@@ -155,11 +155,14 @@ export function splitReceitaLine(linha: string): string[] | null {
 /**
  * Nome fantasia como a Receita publica, só com os espaços arrumados (regra 11.27, passo 4; épico 8.25).
  * Recebe: o campo. Devolve: o nome, ou nulo se vier vazio, sem letra ou com uma sequência de 11 dígitos ou
- * mais (CPF ou CNPJ colado no nome: dado de pessoa, princípio 4).
+ * mais, ignorando pontos, traços, barras e espaços (CPF ou CNPJ colado no nome: dado de pessoa, princípio 4).
  */
+/** 11 dígitos seguidos: tamanho do CPF (o CNPJ tem 14). É tamanho de documento, não limiar de regra. */
+const DIGITOS_DE_DOCUMENTO = /\d{11,}/;
+
 export function tradeName(v: string | undefined): string | null {
   const t = (v ?? "").replace(/\s+/g, " ").trim();
-  if (!/\p{L}/u.test(t) || /\d{11,}/.test(t.replace(/[.\-/]/g, ""))) return null;
+  if (!/\p{L}/u.test(t) || DIGITOS_DE_DOCUMENTO.test(t.replace(/[.\-/ ]/g, ""))) return null;
   return t;
 }
 
@@ -236,9 +239,16 @@ export async function readCompanies(input: Readable, procurados: ReadonlySet<str
       conta.ilegiveis++;
       continue;
     }
+    // A natureza tem 4 dígitos; outra coisa nesta posição quer dizer layout novo: fica ilegível (sem nome),
+    // nunca "não é de pessoa".
+    const natureza = campos[campos.length - (COLUNAS_EMPRESAS - POSICAO_NATUREZA)]!;
+    if (!/^\d{4}$/.test(natureza)) {
+      conta.ilegiveis++;
+      continue;
+    }
     conta.achadas++;
     achados.add(cnpj);
-    if (RECEITA_NATUREZAS_SEM_NOME.includes(campos[campos.length - (COLUNAS_EMPRESAS - POSICAO_NATUREZA)]!)) dePessoa.add(cnpj);
+    if (RECEITA_NATUREZAS_SEM_NOME.includes(natureza)) dePessoa.add(cnpj);
   }
 }
 
