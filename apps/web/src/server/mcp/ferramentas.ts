@@ -5,13 +5,7 @@
  * motivo_desatualizacao. Princípio 1: todo m² sai com selo e área.
  */
 import type { M2Client } from "@m2-real/db";
-import {
-  MCP_BAIRRO_MESES_MAX, MCP_BAIRRO_MESES_PADRAO, MCP_COMPARAVEIS_FAIXA_AREA, MCP_COMPARAVEIS_LIMITE_MAX, MCP_COMPARAVEIS_LIMITE_PADRAO,
-  MCP_COMPARAVEIS_MESES_PADRAO, MCP_ENDERECO_MAX, MCP_ENDERECO_MIN, MCP_SAUDE_CACHE_MS, MCP_VENDAS_MESES_MAX, MCP_VENDAS_MESES_PADRAO,
-  CENSO_RAIO_ENTORNO_M, FILA_PRAZO_HORAS, AVALIACAO_MESES, AVALIACAO_VENDAS_RESPOSTA, LIQUIDEZ_MESES, MARGEM_ANUNCIOS_DIAS, MARGEM_MIN_PARES_BAIRRO,
-  MARGEM_MIN_PARES_PREDIO, MARGEM_MIN_VENDAS_PLANTA,
-  VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_ESCOLAS_M,
-} from "@m2-real/ingestao/regras";
+import { AVALIACAO_MESES, AVALIACAO_VENDAS_RESPOSTA, CENSO_RAIO_ENTORNO_M, FILA_PRAZO_HORAS, LIQUIDEZ_MESES, MARGEM_ANUNCIOS_DIAS, MARGEM_MIN_PARES_BAIRRO, MARGEM_MIN_PARES_PREDIO, MARGEM_MIN_VENDAS_PLANTA, MCP_BAIRRO_MESES_MAX, MCP_BAIRRO_MESES_PADRAO, MCP_COMPARAVEIS_FAIXA_AREA, MCP_COMPARAVEIS_LIMITE_MAX, MCP_COMPARAVEIS_LIMITE_PADRAO, MCP_COMPARAVEIS_MESES_PADRAO, MCP_ENDERECO_MAX, MCP_ENDERECO_MIN, MCP_SAUDE_CACHE_MS, MCP_VENDAS_MESES_MAX, MCP_VENDAS_MESES_PADRAO, OCORRENCIAS_JANELA_MESES, OCORRENCIAS_RAIO_M, VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_ESCOLAS_M } from "@m2-real/ingestao/regras";
 import { monthsBefore } from "@/lib/estatistica";
 import {
   appraise, askingMargin, buildingStory, chooseLevel, entersMedian, findUnitPlant, ipcaReference, liquidity, pickPlant, whatsappSummary, withInflation,
@@ -99,11 +93,11 @@ export const TITULOS: Record<keyof typeof ESQUEMAS, string> = {
 export const DESCRICOES: Record<keyof typeof ESQUEMAS, string> = {
   sobre: "O que é o Fechou por Quanto: frequência de atualização (ITBI mensal) e a venda mais recente da base, bairros cobertos, fontes de dados, como o m² é calculado, o que significam os selos e a cobertura atual de cada bairro. Serve para perguntas sobre o próprio serviço.",
   buscar_predio: "Acha até 5 prédios dos bairros cobertos pelo endereço (similaridade de texto + número).",
-  ficha_predio: `Ficha do prédio: plantas com área IPTU, área privativa, fator e selo de confiança, se as vagas têm cadastro próprio, a história do prédio, o entorno pelo Censo 2022 (moradores, apartamentos e idades num raio de ${CENSO_RAIO_ENTORNO_M} m, com a cidade para comparar) e a vizinhança: escolas a até ${VIZINHANCA_RAIO_ESCOLAS_M} m (públicas e particulares, as mais próximas com nome) e mercados, padarias, farmácias, restaurantes e academias com empresa ativa na Receita a até ${VIZINHANCA_RAIO_COMERCIO_M} m.`,
+  ficha_predio: `Ficha do prédio: plantas com área IPTU, área privativa, fator e selo de confiança, se as vagas têm cadastro próprio, a história do prédio, o entorno pelo Censo 2022 (moradores, apartamentos e idades num raio de ${CENSO_RAIO_ENTORNO_M} m, com a cidade para comparar) e a vizinhança: escolas a até ${VIZINHANCA_RAIO_ESCOLAS_M} m (públicas e particulares, as mais próximas com nome) e mercados, padarias, farmácias, restaurantes e academias com empresa ativa na Receita a até ${VIZINHANCA_RAIO_COMERCIO_M} m, além das ocorrências registradas pela SSP-SP a até ${OCORRENCIAS_RAIO_M} m (roubos, furtos, veículos e celulares nos últimos ${OCORRENCIAS_JANELA_MESES} meses publicados, com a mediana do bairro para comparar).`,
   vendas_predio: "Vendas reais (ITBI) do prédio na janela, com m² privativo e selo de cada uma, e a mediana do m² (regra 11.17).",
   m2_bairro: "Mediana, p25 e p75 do m² privativo das vendas do bairro, com o número de vendas, a distribuição por selo e a cobertura.",
   comparaveis: "Vendas parecidas no mesmo bairro: área privativa ±20% e década de construção ±1, primeiro na mesma rua, depois as mais recentes.",
-  avaliar_apartamento: "Preço provável de um apartamento, com faixa (p25 a p75), confiança e o nível usado (mesma planta, mesmo prédio ou prédios parecidos do bairro), a partir das vendas reais dos últimos 36 meses corrigidas pelo IPCA. Traz também a comparação com o preço pedido, a margem entre pedido e fechado, a liquidez, a história, o entorno (Censo 2022) e a vizinhança do prédio (escolas e comércio por perto) e um resumo pronto para WhatsApp. Estimativa de mercado, não laudo.",
+  avaliar_apartamento: "Preço provável de um apartamento, com faixa (p25 a p75), confiança e o nível usado (mesma planta, mesmo prédio ou prédios parecidos do bairro), a partir das vendas reais dos últimos 36 meses corrigidas pelo IPCA. Traz também a comparação com o preço pedido, a margem entre pedido e fechado, a liquidez, a história, o entorno (Censo 2022) a vizinhança do prédio (escolas e comércio por perto) e as ocorrências registradas pela SSP-SP por perto, e um resumo pronto para WhatsApp. Estimativa de mercado, não laudo.",
 };
 
 /** O5: avaliação de saúde guardada por instância. */
