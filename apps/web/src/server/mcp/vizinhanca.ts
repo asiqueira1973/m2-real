@@ -1,5 +1,5 @@
 /**
- * Escolas e comércio perto do prédio (regra 11.27, passos 4 a 6; épico 8.23). Recebe o que
+ * Escolas e comércio perto do prédio (regra 11.27, passos 4 a 6; épicos 8.23 e 8.25). Recebe o que
  * m2_vizinhanca_predio devolve e monta o campo `vizinhanca` e o parágrafo que fecha a história do prédio.
  * Função pura, testada sem banco.
  */
@@ -24,6 +24,8 @@ export interface VizinhancaRpc {
   escolas: EscolaRpc[] | null;
   comercio_referencia: string | null;
   comercio: Partial<Record<GrupoComercio, number>> | null;
+  /** 8.25: por grupo, os mais próximos com nome fantasia (ausente na RPC antiga). */
+  comercio_proximos?: Partial<Record<GrupoComercio, { nome: string; distancia_m: number }[]>> | null;
 }
 
 type GrupoComercio = "mercado" | "padaria" | "farmacia" | "restaurante_bar" | "academia";
@@ -54,6 +56,28 @@ export function schoolName(nome: string): string {
       if (SIGLAS.has(p) || p.length === 1) return p;
       if (i > 0 && MINUSCULAS.has(p)) return p.toLowerCase();
       return p.charAt(0) + p.slice(1).toLowerCase();
+    })
+    .join(" ");
+}
+
+/** Vogais (com e sem acento): palavra curta sem nenhuma é sigla ("BK", "KFC"). */
+const VOGAIS = /[AEIOUYÁÉÍÓÚÂÊÔÃÕÀ]/i;
+
+/**
+ * Nome fantasia para leitura (regra 11.27, passo 4; épico 8.25): a Receita publica em maiúsculas e sem
+ * acento ("PAO DE ACUCAR"); as palavras viram iniciais maiúsculas, as preposições minúsculas, e ficam como
+ * estão as siglas curtas sem vogal e as palavras com número ou símbolo. Não acrescenta acento nem palavra
+ * (princípio 5). Recebe: o nome gravado. Devolve: o nome legível.
+ */
+export function tradeNameForReading(nome: string): string {
+  return nome
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((p, i) => {
+      const w = p.toUpperCase();
+      if (/[^\p{L}]/u.test(w) || (w.length <= 3 && !VOGAIS.test(w))) return w;
+      if (i > 0 && MINUSCULAS.has(w)) return w.toLowerCase();
+      return w.charAt(0) + w.slice(1).toLowerCase();
     })
     .join(" ");
 }
@@ -110,17 +134,30 @@ export function neighborhood(v: VizinhancaRpc | null) {
   let comercio = null;
   if (v.comercio_referencia) {
     const conta = (g: GrupoComercio) => Number(v.comercio?.[g] ?? 0);
+    // 8.25: por grupo, os mais próximos com nome fantasia, já legíveis.
+    const proximos = GRUPOS.flatMap((g) => {
+      const itens = (v.comercio_proximos?.[g.grupo] ?? []).map((c) => ({ nome: tradeNameForReading(c.nome), distancia_m: c.distancia_m }));
+      return itens.length ? [{ g, itens }] : [];
+    });
     comercio = {
       raio_m: VIZINHANCA_RAIO_COMERCIO_M,
       ...Object.fromEntries(GRUPOS.map((g) => [g.campo, conta(g.grupo)])),
+      mais_proximos: Object.fromEntries(proximos.map((p) => [p.g.campo, p.itens])),
       fonte: `${v.comercio_referencia}, empresas ativas pelo CNAE principal, localizadas pelo CNEFE 2022 (IBGE)`,
       // 11.27, passo 5: "ativa" na Receita não quer dizer aberta hoje.
       aviso: "Empresa ativa na Receita não quer dizer loja aberta hoje.",
+      // 11.27, passo 4 (8.25): de onde vem o nome e por que alguns não aparecem (princípio 4).
+      nomes: "Nome fantasia registrado na Receita. MEI e firma de uma pessoa só entram na contagem, sem o nome.",
     };
     const itens = GRUPOS.filter((g) => conta(g.grupo) > 0).map((g) => `${conta(g.grupo)} ${conta(g.grupo) === 1 ? g.um : g.varios}`);
     frases.push(itens.length
       ? `A até ${raio(VIZINHANCA_RAIO_COMERCIO_M)}, a Receita Federal registra empresas ativas de ${lista(itens)}.`
       : `A até ${raio(VIZINHANCA_RAIO_COMERCIO_M)}, a Receita Federal não registra empresa ativa de mercado, padaria, farmácia, restaurante ou academia.`);
+    // No texto, só o mais próximo de cada grupo; o campo traz até VIZINHANCA_COMERCIOS_LISTADOS.
+    if (proximos.length) {
+      const nomes = proximos.map((p) => `${p.g.um} ${p.itens[0]!.nome}, a ${metros(p.itens[0]!.distancia_m)}`);
+      frases.push(`${nomes.length === 1 ? "O mais próximo" : "Os mais próximos"} com nome: ${nomes.join("; ")}.`);
+    }
   }
 
   return { ...(escolas ? { escolas } : {}), ...(comercio ? { comercio } : {}), texto: frases.join(" ") };

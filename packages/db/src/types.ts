@@ -155,14 +155,14 @@ isOneToOne: false
                   ]
                 },"m2_comercios": {
                   Row: {
-                    "carga": string,"criado_em": string,"grupo": Database["public"]['Enums']["m2_grupo_comercio"],"id": string,"latitude": number,"longitude": number,"metodo": Database["public"]['Enums']["m2_censo_metodo"]
+                    "carga": string,"criado_em": string,"grupo": Database["public"]['Enums']["m2_grupo_comercio"],"id": string,"latitude": number,"longitude": number,"metodo": Database["public"]['Enums']["m2_censo_metodo"],"nome": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "carga": string,"criado_em"?: string,"grupo": Database["public"]['Enums']["m2_grupo_comercio"],"id"?: string,"latitude": number,"longitude": number,"metodo": Database["public"]['Enums']["m2_censo_metodo"]
+                    "carga": string,"criado_em"?: string,"grupo": Database["public"]['Enums']["m2_grupo_comercio"],"id"?: string,"latitude": number,"longitude": number,"metodo": Database["public"]['Enums']["m2_censo_metodo"],"nome"?: string | null
                   }
                   Update: {
-                    "carga"?: string,"criado_em"?: string,"grupo"?: Database["public"]['Enums']["m2_grupo_comercio"],"id"?: string,"latitude"?: number,"longitude"?: number,"metodo"?: Database["public"]['Enums']["m2_censo_metodo"]
+                    "carga"?: string,"criado_em"?: string,"grupo"?: Database["public"]['Enums']["m2_grupo_comercio"],"id"?: string,"latitude"?: number,"longitude"?: number,"metodo"?: Database["public"]['Enums']["m2_censo_metodo"],"nome"?: string | null
                   }
                   Relationships: [
                     
@@ -859,7 +859,7 @@ isOneToOne: false
 { Args: { "manter": (string)[] }; Returns: number
                            },
 "m2_vizinhanca_predio":
-{ Args: { "p_escolas_listadas": number,"p_predio_id": string,"p_raio_comercio_m": number,"p_raio_escolas_m": number }; Returns: Json
+{ Args: { "p_comercios_listados"?: number,"p_escolas_listadas": number,"p_predio_id": string,"p_raio_comercio_m": number,"p_raio_escolas_m": number }; Returns: Json
                            }
           }
           Enums: {

@@ -1,8 +1,9 @@
 // Épico 8.23 (regra 11.27): leitura do Censo Escolar e dos Estabelecimentos da Receita e localização pelo CNEFE.
+// Épico 8.25: nome fantasia do comércio, sem o de firma de uma pessoa só (natureza jurídica das Empresas).
 import { Readable } from "node:stream";
 import { describe, expect, it } from "vitest";
-import { classifyEstablishment, readEstablishments, readSchools, splitReceitaLine, type ComercioReceita, type EscolaInep, type LeituraReceita } from "./leitor.js";
-import { countLocated, findNeighborhoodFiles, locate, receitaReference } from "./rotina.js";
+import { classifyEstablishment, readCompanies, readEstablishments, readSchools, splitReceitaLine, tradeName, type ComercioReceita, type EscolaInep, type LeituraEmpresas, type LeituraReceita } from "./leitor.js";
+import { commerceName, countLocated, findNeighborhoodFiles, locate, receitaReference } from "./rotina.js";
 
 const fluxo = (linhas: string[]) => Readable.from([Buffer.from(linhas.join("\r\n") + "\r\n", "latin1")]);
 
@@ -37,10 +38,10 @@ describe("11.27: Censo Escolar", () => {
 });
 
 /** Linha da Receita com as 30 colunas; só as posições da allowlist têm valor de verdade. */
-function linhaReceita(c: { situacao?: string; cnae?: string; tipo?: string; logradouro?: string; numero?: string; complemento?: string; cep?: string; municipio?: string }): string {
+function linhaReceita(c: { cnpj?: string; fantasia?: string; situacao?: string; cnae?: string; tipo?: string; logradouro?: string; numero?: string; complemento?: string; cep?: string; municipio?: string }): string {
   const campos = Array.from({ length: 30 }, () => "");
-  campos[0] = "12345678";
-  campos[4] = "NOME FANTASIA";
+  campos[0] = c.cnpj ?? "12345678";
+  campos[4] = c.fantasia ?? "PADARIA BELLA VISTA";
   campos[5] = c.situacao ?? "02";
   campos[11] = c.cnae ?? "4721102";
   campos[13] = c.tipo ?? "RUA";
@@ -60,9 +61,9 @@ describe("11.27: Estabelecimentos da Receita", () => {
     expect(splitReceitaLine(linhaReceita({ logradouro: 'A";"B' }))).toBeNull();
   });
 
-  it("fica com as ativas de São Paulo nos cinco grupos, pelo CNAE principal, só com grupo e endereço", () => {
+  it("fica com as ativas de São Paulo nos cinco grupos, pelo CNAE principal, com grupo, endereço e nome fantasia", () => {
     const c = (o: Parameters<typeof linhaReceita>[0]) => classifyEstablishment(splitReceitaLine(linhaReceita(o))!);
-    expect(c({})).toEqual({ grupo: "padaria", cep: "05058020", numero: 100, logradouro: "RUA CAMBURIU" });
+    expect(c({})).toEqual({ grupo: "padaria", cnpj_basico: "12345678", nome_fantasia: "PADARIA BELLA VISTA", cep: "05058020", numero: 100, logradouro: "RUA CAMBURIU" });
     expect(c({ cnae: "4711302" })).toMatchObject({ grupo: "mercado" });
     expect(c({ cnae: "4771701" })).toMatchObject({ grupo: "farmacia" });
     expect(c({ cnae: "5611201" })).toMatchObject({ grupo: "restaurante_bar" });
@@ -71,8 +72,10 @@ describe("11.27: Estabelecimentos da Receita", () => {
     expect(c({ situacao: "08" })).toBeNull(); // baixada
     expect(c({ municipio: "7005" })).toBeNull(); // outro município
     expect(c({ numero: "S/N", cep: "5058020" })).toMatchObject({ numero: null, cep: "05058020" });
-    // O resultado não leva CNPJ nem nome (princípio 4).
-    expect(Object.keys(c({}) as ComercioReceita).sort()).toEqual(["cep", "grupo", "logradouro", "numero"]);
+    // Allowlist (princípio 4): só o CNPJ básico (em memória, para cruzar com as Empresas), o nome fantasia,
+    // o grupo e o endereço; nada de razão social, e-mail ou telefone.
+    expect(Object.keys(c({}) as ComercioReceita).sort()).toEqual(["cep", "cnpj_basico", "grupo", "logradouro", "nome_fantasia", "numero"]);
+    expect(c({ fantasia: "" })).toMatchObject({ nome_fantasia: null });
   });
 
   it("deixa de fora quem tem apartamento no complemento", () => {
@@ -93,6 +96,46 @@ describe("11.27: Estabelecimentos da Receita", () => {
     ]), (c) => achados.push(c), conta);
     expect(conta).toEqual({ linhas: 5, ativas_nos_grupos: 2, apartamento: 1, ilegiveis: 1 });
     expect(achados.map((a) => a.grupo)).toEqual(["padaria", "restaurante_bar"]);
+  });
+});
+
+/** Linha do arquivo de Empresas: cnpj_basico, razão social, natureza, qualificação, capital, porte, ente. */
+const linhaEmpresa = (cnpj: string, natureza: string, razao = "PADARIA BELLA VISTA LTDA") =>
+  [cnpj, razao, natureza, "49", "10000,00", "01", ""].map((x) => `"${x}"`).join(";");
+
+describe("8.25: nome fantasia do comércio, sem firma de uma pessoa só", () => {
+  it("arruma os espaços e descarta nome vazio, sem letra ou com CPF/CNPJ colado", () => {
+    expect(tradeName("  PADARIA   BELLA  VISTA ")).toBe("PADARIA BELLA VISTA");
+    expect(tradeName("")).toBeNull();
+    expect(tradeName("***")).toBeNull();
+    expect(tradeName("12.345.678 00012345678")).toBeNull();
+    expect(tradeName("MERCADO 123.456.789-01")).toBeNull();
+    expect(tradeName("PADARIA 24 HORAS")).toBe("PADARIA 24 HORAS");
+  });
+
+  it("lê a natureza jurídica só dos CNPJs procurados, contando do fim (a razão social pode ter aspas)", async () => {
+    const dePessoa = new Set<string>();
+    const achados = new Set<string>();
+    const conta: LeituraEmpresas = { linhas: 0, achadas: 0, ilegiveis: 0 };
+    await readCompanies(fluxo([
+      linhaEmpresa("11111111", "2062"), // Ltda
+      linhaEmpresa("22222222", "2135", "MARIA DA SILVA 12345678901"), // MEI / empresário individual
+      linhaEmpresa("33333333", "2305", 'JOAO ";" EIRELI'), // EIRELI, com aspas no nome
+      linhaEmpresa("44444444", "2135"), // não procurado
+      '"55555555";"QUEBRADA"',
+    ]), new Set(["11111111", "22222222", "33333333", "55555555"]), dePessoa, achados, conta);
+    expect(conta).toEqual({ linhas: 5, achadas: 3, ilegiveis: 1 });
+    expect([...achados].sort()).toEqual(["11111111", "22222222", "33333333"]);
+    expect([...dePessoa].sort()).toEqual(["22222222", "33333333"]);
+  });
+
+  it("grava o nome só de empresa achada que não é firma de uma pessoa só", () => {
+    const achados = new Set(["11111111", "22222222"]);
+    const dePessoa = new Set(["22222222"]);
+    expect(commerceName({ cnpj_basico: "11111111", nome_fantasia: "PADARIA BELLA VISTA" }, dePessoa, achados)).toBe("PADARIA BELLA VISTA");
+    expect(commerceName({ cnpj_basico: "22222222", nome_fantasia: "DOCES DA MARIA" }, dePessoa, achados)).toBeNull();
+    expect(commerceName({ cnpj_basico: "99999999", nome_fantasia: "SEM NATUREZA" }, dePessoa, achados)).toBeNull(); // na dúvida, sem nome
+    expect(commerceName({ cnpj_basico: "11111111", nome_fantasia: null }, dePessoa, achados)).toBeNull();
   });
 });
 
@@ -121,11 +164,15 @@ describe("11.27: localização e arquivos", () => {
   it("acha os arquivos, prefere o Censo Escolar mais recente e exige os 10 Estabelecimentos", () => {
     const est = Array.from({ length: 10 }, (_, i) => `Estabelecimentos${i}.zip`);
     const cnefe = "3550308_SAO_PAULO.zip";
-    const r = findNeighborhoodFiles(["microdados_censo_escolar_2023.zip", "microdados_censo_escolar_2024.zip", ...est, cnefe, "Empresas0.zip"]);
+    const emp = Array.from({ length: 10 }, (_, i) => `Empresas${i}.zip`);
+    const r = findNeighborhoodFiles(["microdados_censo_escolar_2023.zip", "microdados_censo_escolar_2024.zip", ...est, ...emp, cnefe, "Socios0.zip"]);
     expect(r).toMatchObject({ inep: "microdados_censo_escolar_2024.zip", ano_inep: 2024, cnefe });
     expect(r.estabelecimentos).toHaveLength(10);
-    expect(() => findNeighborhoodFiles(["microdados_censo_escolar_2024.zip", ...est.slice(1), cnefe])).toThrow(/achados 9 de 10/);
-    expect(() => findNeighborhoodFiles([...est, cnefe])).toThrow(/Censo Escolar/);
+    expect(r.empresas).toHaveLength(10);
+    expect(() => findNeighborhoodFiles(["microdados_censo_escolar_2024.zip", ...est.slice(1), ...emp, cnefe])).toThrow(/achados 9 de 10/);
+    // 8.25: sem as 10 Empresas, a natureza jurídica faltaria para parte do comércio.
+    expect(() => findNeighborhoodFiles(["microdados_censo_escolar_2024.zip", ...est, ...emp.slice(1), cnefe])).toThrow(/Empresas da Receita \(achadas 9 de 10\)/);
+    expect(() => findNeighborhoodFiles([...est, ...emp, cnefe])).toThrow(/Censo Escolar/);
   });
 
   it("escreve a referência do mês da Receita", () => {

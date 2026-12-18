@@ -594,8 +594,11 @@ export const CENSO_MUNICIPIO_SP = "3550308";
 /** Regra 11.27: raio das escolas, em metros (decisão do usuário, 17/12/2026). */
 export const VIZINHANCA_RAIO_ESCOLAS_M = 1_000;
 
-/** Regra 11.27: raio do comércio, em metros (decisão do usuário, 17/12/2026). */
-export const VIZINHANCA_RAIO_COMERCIO_M = 500;
+/** Regra 11.27: raio do comércio, em metros (decisão do usuário, 18/12/2026: "o raio de 500m esta grande...pode ser 300"; era 500 no 8.23). */
+export const VIZINHANCA_RAIO_COMERCIO_M = 300;
+
+/** Regra 11.27, passo 4: estabelecimentos mais próximos listados com nome fantasia, por grupo (épico 8.25). */
+export const VIZINHANCA_COMERCIOS_LISTADOS = 3;
 
 /** Regra 11.27, passo 4: escolas mais próximas listadas com nome, rede, etapas e distância (decisão do usuário, 17/12/2026). */
 export const VIZINHANCA_ESCOLAS_LISTADAS = 5;
@@ -605,6 +608,14 @@ export const RECEITA_MUNICIPIO_SP = "7107";
 
 /** Regra 11.27: situação cadastral "ativa" no arquivo de Estabelecimentos da Receita. */
 export const RECEITA_SITUACAO_ATIVA = "02";
+
+/**
+ * Regra 11.27, passo 4 (épico 8.25): naturezas jurídicas (tabela da Receita, arquivo Empresas) de firma
+ * de uma pessoa só, cujo nome fantasia não é gravado (princípio 4: o nome costuma ser o da pessoa):
+ * 2135 Empresário (Individual), que inclui todo MEI, e 2305 Empresa Individual de Responsabilidade
+ * Limitada (EIRELI). O estabelecimento continua na contagem, só sem nome.
+ */
+export const RECEITA_NATUREZAS_SEM_NOME: readonly string[] = ["2135", "2305"];
 
 /** Regra 11.27, passo 3: CNAE principal (7 dígitos, sem pontuação) de cada grupo do comércio. */
 export const VIZINHANCA_CNAES = {
