@@ -8,7 +8,7 @@ Visão rápida das peças:
 
 | Peça | Onde | O que faz |
 |---|---|---|
-| Banco | Supabase (Postgres) — local (Docker) e o projeto remoto **BANCO DE TESTE** | 20 tabelas `m2_*`, 10 enums, 30 funções, 14 triggers, 17 políticas RLS |
+| Banco | Supabase (Postgres) — local (Docker) e o projeto remoto **BANCO DE TESTE** | 26 tabelas `m2_*`, 15 enums, 38 funções, 17 triggers, 22 políticas RLS (contagem do banco local em 18/12/2026, depois do 8.23) |
 | Ingestão | `packages/ingestao/src/`, entrada em `cli.ts` | Rotinas `ingestao-iptu`, `ingestao-itbi`, `coleta-anuncios`, `coleta-leiloes`, `calibracao`, `coleta-fila` (8.20) e a `vigia` |
 | Automação | `.github/workflows/` | Agenda as rotinas no GitHub Actions; CI |
 | Painel | `apps/web/src/app/(auth)` e `(painel)` | Telas do admin (Next.js 16), leitura com a sessão do usuário (RLS) |
@@ -42,7 +42,10 @@ Convenções que valem para todas as tabelas, e por isso não se repetem abaixo:
 | `m2_origem_bairro` | `campo`, `cep`, `quadra`, `iptu` | Como o bairro da guia do ITBI foi definido (regra 11.2) |
 | `m2_papel_usuario` | `admin` | Papel no painel (só existe um) |
 | `m2_motivo_revisao` | `fator_incoerente`, `anuncios_divergentes`, `anuncio_ambiguo`, `planta_especial`, `venda_fora_da_curva`, `edital_divergente` | Por que um item está na fila de revisão. `anuncio_ambiguo` existe no enum mas a calibração não o grava (o anúncio ambíguo aparece em "Evidências sem vínculo"); `venda_fora_da_curva` não é gravado em planta, é o motivo que a fila atribui às vendas fora da curva |
-| `m2_censo_metodo` | `endereco`, `numero_vizinho`, `logradouro`, `cep` | Como o prédio foi ligado ao setor censitário (regra 11.26; épico 8.22) |
+| `m2_censo_metodo` | `endereco`, `numero_vizinho`, `logradouro`, `cep` | Como o prédio foi ligado ao setor censitário (regra 11.26; épico 8.22); também como a escola e a empresa foram localizadas (11.27; 8.23) |
+| `m2_rede_escola` | `federal`, `estadual`, `municipal`, `particular` | Rede da escola, pelo `TP_DEPENDENCIA` (1 a 4) do INEP (regra 11.27) |
+| `m2_grupo_comercio` | `mercado`, `padaria`, `farmacia`, `restaurante_bar`, `academia` | Grupo do comércio pelo CNAE principal (`VIZINHANCA_CNAES`) |
+| `m2_fonte_vizinhanca` | `escolas`, `comercios` | Fonte de uma carga da vizinhança (8.23) |
 
 ### 1.2 Tabelas
 
@@ -340,6 +343,37 @@ Carga à mão pelo comando `censo` (seção 5.18). Uma linha por setor dos Agreg
 
 Nulo = sigilo do IBGE ("X") ou variável ausente; uma soma com qualquer parte nula fica nula. Índice em `(latitude, longitude)`.
 
+#### `m2_cargas_vizinhanca` — carga ativa de escolas e comércio (épico 8.23; regra 11.27)
+Uma linha por fonte. As linhas de `m2_escolas` e `m2_comercios` levam o id da carga; só as da carga ativa são consultadas. Trigger `m2_cargas_vizinhanca_atualizado_em`.
+
+| Coluna | Tipo | Significado |
+|---|---|---|
+| `fonte` | `m2_fonte_vizinhanca`, pk | `escolas` ou `comercios` |
+| `carga` | uuid | Carga ativa |
+| `referencia` | text | Citada na resposta: "Censo Escolar 2024 (INEP)", "CNPJ da Receita Federal, dez/2026" |
+| `linhas` | integer, check ≥ 0 | Linhas da carga ativa |
+| `criado_em`, `atualizado_em` | timestamptz | |
+
+#### `m2_escolas` — escolas de educação básica em atividade (épico 8.23; regra 11.27)
+Carga pelo comando `vizinhanca` (seção 5.19). Escolas de São Paulo do Censo Escolar, ensino regular, localizadas pelo CNEFE 2022.
+
+| Coluna | Tipo | Significado |
+|---|---|---|
+| `id` | uuid, pk | |
+| `carga` | uuid | Carga; único `(carga, co_entidade)` |
+| `co_entidade` | integer | Código INEP |
+| `nome` | text | Como o INEP publica (o MCP só ajusta maiúsculas) |
+| `rede` | `m2_rede_escola` | |
+| `infantil`, `fundamental`, `medio` | boolean | `IN_INF`, `IN_FUND`, `IN_MED` |
+| `latitude`, `longitude` | numeric(9,6) | Do CNEFE, pela ordem da 11.26 |
+| `metodo` | `m2_censo_metodo` | Como foi localizada |
+| `criado_em` | timestamptz | |
+
+Índice `m2_escolas_coordenadas` em `(carga, latitude, longitude)`.
+
+#### `m2_comercios` — comércio ativo na Receita, por grupo (épico 8.23; regra 11.27)
+Só grupo e posição: sem CNPJ, razão social, nome fantasia ou contato (princípio 4). Colunas `id`, `carga`, `grupo` (`m2_grupo_comercio`), `latitude`, `longitude`, `metodo` e `criado_em`; índice `m2_comercios_coordenadas` em `(carga, latitude, longitude)`.
+
 ---
 
 ## 2. Relacionamentos
@@ -437,6 +471,14 @@ Todas com `search_path = ''` e nomes qualificados. "Quem executa": `authenticate
 | `m2_ligar_predios_censo(linhas jsonb)` | só service_role | `m2_predios` | Grava `censo_setor`, `censo_metodo`, `latitude` e `longitude` de cada prédio da lista; nulos desfazem a ligação. Devolve quantas linhas mudou. A rotina chama em lotes de 500 |
 | `m2_entorno_predio(predio_id, raio_m)` | só service_role | `m2_predios`, `m2_censo_setores` | Duas linhas: `entorno` (setores com centro a até `raio_m` do prédio, por haversine depois de uma caixa) e `cidade` (todos os setores). Cada soma de razão traz o próprio denominador, só com os setores que têm os dois números (`moradores_com_domicilio`, `ocupados_com_tipo`, `moradores_com_idade`). Sem coordenada no prédio, nenhuma linha |
 
+**Escolas e comércio (épico 8.23; regra 11.27; SECURITY INVOKER; só service_role)**
+
+| Função | Quem executa | Tabelas | O que faz |
+|---|---|---|---|
+| `m2_ativar_carga_vizinhanca(fonte, carga, referencia)` | só service_role | `m2_cargas_vizinhanca`, lê `m2_escolas` ou `m2_comercios` | Conta as linhas da carga; com zero, lança exceção (carga vazia nunca vira a ativa). Senão grava a carga ativa e a referência e devolve as linhas |
+| `m2_apagar_cargas_inativas(fonte, limite)` | só service_role | `m2_escolas` ou `m2_comercios` | Apaga até `limite` linhas que não são da carga ativa e devolve quantas; sem carga ativa, não apaga nada. A rotina chama em laço, de 5.000 em 5.000 |
+| `m2_vizinhanca_predio(predio_id, raio_escolas_m, raio_comercio_m, escolas_listadas)` | só service_role | `m2_predios`, `m2_cargas_vizinhanca`, `m2_escolas`, `m2_comercios` | jsonb com `escolas_referencia`, `escolas_total`, `escolas_publicas`, `escolas_particulares`, `escolas` (as `escolas_listadas` mais próximas, com nome, rede, etapas e `distancia_m`), `comercio_referencia` e `comercio` (grupo → quantidade). Só a carga ativa; caixa de latitude e longitude pelo índice, depois haversine. Prédio sem coordenadas: nulo |
+
 **OAuth do MCP e contas de cliente (épico 8.10; SECURITY DEFINER; limites passados pelo servidor a partir de `regras.ts`)**
 
 | Função | Quem executa | Tabelas | O que faz |
@@ -450,13 +492,13 @@ Todas com `search_path = ''` e nomes qualificados. "Quem executa": `authenticate
 | `m2_clientes_mcp(limite, deslocamento)` | authenticated, service_role | `m2_clientes`, `m2_tokens_mcp`, `m2_uso_mcp` | Tela Chaves de API, "Contas conectadas". Só com `m2_eh_admin()` (senão vazia). Uma página das contas, das mais recentes, com e-mail, criação, bloqueio, último uso (máximo dos tokens), chamadas nas últimas 24 h, tokens não revogados, o `total` de contas e a `categoria` (8.18, migration `20261201100000`). Substituiu a versão sem paginação (migration `20261123110000`) |
 | `m2_bloqueia_cliente(cliente_id, bloquear)` | authenticated, service_role | `m2_clientes` | Seção 5. Sem admin, lança `acesso_negado` (SQLSTATE P0001, diferente do 42501 das outras funções de escrita). Bloquear grava `bloqueado_em` (mantém a data se já estava bloqueada); desbloquear limpa. Id inexistente não dá erro |
 
-Exclusões físicas que existem: guias e vendas em `m2_itbi_substituir_ano`; vendas obsoletas em `m2_vendas_remover_obsoletas`; o conteúdo de `m2_fatores_referencia` na substituição; no OAuth, apps sem uso há 30 dias (`m2_registra_cliente_oauth`), códigos vencidos há mais de 1 dia (`m2_cria_codigo_oauth`) e contagens com mais de 2 dias (`m2_usa_token_mcp`). Nada é apagado pelo painel nem pelo MCP.
+Exclusões físicas que existem: guias e vendas em `m2_itbi_substituir_ano`; escolas e comércio de cargas inativas em `m2_apagar_cargas_inativas`; vendas obsoletas em `m2_vendas_remover_obsoletas`; o conteúdo de `m2_fatores_referencia` na substituição; no OAuth, apps sem uso há 30 dias (`m2_registra_cliente_oauth`), códigos vencidos há mais de 1 dia (`m2_cria_codigo_oauth`) e contagens com mais de 2 dias (`m2_usa_token_mcp`). Nada é apagado pelo painel nem pelo MCP.
 
-### 3.4 Políticas (RLS ligado em todas as 20 tabelas)
+### 3.4 Políticas (RLS ligado em todas as 26 tabelas)
 
 | Política | Tabela | Comando / papel | Regra |
 |---|---|---|---|
-| `m2_<tabela>_leitura_admin` (13 políticas: `m2_bairros`, `m2_execucoes_ingestao`, `m2_predios`, `m2_plantas`, `m2_unidades`, `m2_transacoes`, `m2_vendas_consolidadas`, `m2_anuncios`, `m2_editais_leilao`, `m2_calibracoes`, `m2_fatores_referencia`, `m2_cobertura_bairros`, `m2_censo_setores`) | a do nome | SELECT, authenticated | `(select m2_eh_admin())` |
+| `m2_<tabela>_leitura_admin` (16 políticas: `m2_bairros`, `m2_execucoes_ingestao`, `m2_predios`, `m2_plantas`, `m2_unidades`, `m2_transacoes`, `m2_vendas_consolidadas`, `m2_anuncios`, `m2_editais_leilao`, `m2_calibracoes`, `m2_fatores_referencia`, `m2_cobertura_bairros`, `m2_censo_setores`, `m2_cargas_vizinhanca`, `m2_escolas`, `m2_comercios`) | a do nome | SELECT, authenticated | `(select m2_eh_admin())` |
 | `m2_perfis_leitura_propria` | `m2_perfis` | SELECT, authenticated | `id = (select auth.uid())`: cada um lê só a própria linha |
 | `m2_chaves_api_leitura_admin` | `m2_chaves_api` | SELECT, authenticated | admin |
 | `m2_chaves_api_insercao_admin` | `m2_chaves_api` | INSERT, authenticated | admin e `criada_por = auth.uid()` |
@@ -524,7 +566,7 @@ O MCP usa a **service role** (só em `src/server/`). Toda chamada lê também a 
 | Ferramenta | Tabelas / funções |
 |---|---|
 | `buscar_predio` | `m2_buscar_predio_por_endereco()` (`m2_predios`, `m2_bairros`) |
-| `ficha_predio` | `m2_predios` + `m2_bairros`, `m2_plantas`; entorno por `m2_entorno_predio()` (`m2_predios`, `m2_censo_setores`) |
+| `ficha_predio` | `m2_predios` + `m2_bairros`, `m2_plantas`; entorno por `m2_entorno_predio()` (`m2_predios`, `m2_censo_setores`); vizinhança por `m2_vizinhanca_predio()` (`m2_cargas_vizinhanca`, `m2_escolas`, `m2_comercios`) |
 | `vendas_predio` | `m2_vendas_consolidadas` + `m2_unidades` |
 | `m2_bairro` | `m2_mediana_bairro()` (`m2_vendas_consolidadas`, `m2_predios`, `m2_bairros`, `m2_plantas`), `m2_bairros`, `m2_cobertura_bairros` |
 | `comparaveis` | `m2_predios`, `m2_plantas`, `m2_vendas_consolidadas` + `m2_predios` + `m2_unidades` |
@@ -726,6 +768,7 @@ Todos com Node 22, `npm ci`, `concurrency` por rotina, `permissions: contents: r
 | `calibracao.yml` | manual ("Executar agora") | `calibracao` |
 | `vigia.yml` | todo dia 10:00 UTC (07:00 BRT), e manual | `ingestao -- vigia` |
 | `ingestao-censo.yml` | **só manual** | Baixa do FTP do IBGE os 3 zips dos Agregados por setor (`basico`, `domicilio1`, `demografia`) e o CNEFE de São Paulo (~186 MB); `ingestao -- censo <pasta>`. Rodar de novo quando entrarem prédios novos |
+| `ingestao-vizinhanca.yml` | dia 20, 06:47 UTC (03:47 BRT), e manual | Baixa o Censo Escolar mais recente do INEP (com o intermediário da GlobalSign tirado do AIA, porque o servidor não o envia; a verificação TLS fica ligada), os 10 `Estabelecimentos*.zip` do mês mais recente completo da Receita (WebDAV público do SERPRO, ~5,5 GB, com `curl -C -` e novas tentativas) e o CNEFE; `ingestao -- vizinhanca <pasta> <AAAA-MM>`. `NODE_OPTIONS=--max-old-space-size=6144`; limite de 180 min |
 | `ci.yml` | push no `main` e PR | typecheck, test, build; job à parte com `supabase start` e `supabase test db` |
 
 
@@ -739,6 +782,17 @@ Todos com Node 22, `npm ci`, `concurrency` por rotina, `permissions: contents: r
 Não grava `m2_execucoes_ingestao` (como o IPCA): imprime o resumo no console (setores, setores sem centro, endereços lidos, prédios por método). É idempotente.
 
 No MCP, `ficha_predio` e `avaliar_apartamento` chamam `m2_entorno_predio` com `CENSO_RAIO_ENTORNO_M` (500 m). Abaixo de `CENSO_MIN_MORADORES_ENTORNO` (1.000) moradores, ou se a leitura falhar, o campo `entorno` vem nulo e o texto da história não muda. Com dado, a resposta traz `entorno` (moradores, domicílios, % de apartamentos, moradores por domicílio, % até 14 anos, % de 60 anos ou mais, cada um com o valor da cidade) e a frase entra no fim de `historia.texto`.
+
+### 5.19 `vizinhanca` (épico 8.23; regra 11.27)
+`npm run ingestao -- vizinhanca <pasta> <AAAA-MM>` lê da pasta o Censo Escolar (`microdados_censo_escolar_<ano>.zip`, o ano mais alto, ou o `microdados_ed_basica_<ano>.csv`), os 10 `Estabelecimentos0..9.zip` da Receita do mês informado e o CNEFE. Faltando um dos 10, erra antes de mexer no banco (um arquivo a menos apagaria comércio de verdade).
+1. Censo Escolar (`;`, latin1, pelo nome da coluna): só `CO_MUNICIPIO = 3550308`, `TP_SITUACAO_FUNCIONAMENTO = 1` e `IN_REGULAR = 1` (7.052 escolas em 2024). O tipo do logradouro, quando o INEP o põe em `DS_COMPLEMENTO`, volta para o logradouro.
+2. Estabelecimentos (sem cabeçalho, pela posição do layout da Receita, `POSICOES_RECEITA`): pré-filtro barato pelo código `"7107"` antes de quebrar a linha; depois situação `02`, CNAE principal num dos grupos e complemento sem apartamento (`VIZINHANCA_COMPLEMENTO_APARTAMENTO`). Linha que não quebra em 30 colunas conta como ilegível.
+3. Uma passada no CNEFE com o índice só dos CEPs e logradouros das escolas e empresas; cada uma é localizada com a ordem da 11.26 (`linkBuilding`). A não localizada fica fora.
+4. Para cada fonte: apaga restos de cargas que falharam, insere a carga nova (id novo) em lotes de 500 com `withRetry`, ativa com `m2_ativar_carga_vizinhanca` e apaga a anterior.
+
+Não grava `m2_execucoes_ingestao` (como o Censo): imprime o resumo (lidas, gravadas, por método, por rede e por grupo). Medição local de 18/12/2026, com 1 dos 10 arquivos da Receita: escolas 4.948 por endereço, 1.180 por número vizinho, 107 por logradouro, 759 por CEP e 58 não localizadas (99,2%); comércio 10.348 empresas, 98,2% localizadas; pico de 0,83 GB de memória e 2 minutos.
+
+No MCP, `ficha_predio` e `avaliar_apartamento` chamam `m2_vizinhanca_predio` com `VIZINHANCA_RAIO_ESCOLAS_M` (1.000), `VIZINHANCA_RAIO_COMERCIO_M` (500) e `VIZINHANCA_ESCOLAS_LISTADAS` (5). O campo `vizinhanca` traz as escolas (total, públicas, particulares e as mais próximas com nome, rede por extenso, etapas e distância) e o comércio por grupo, com as fontes e o aviso de que empresa ativa não quer dizer loja aberta; a frase entra no fim de `historia.texto`, depois do entorno. Sem coordenadas, sem carga ou com a leitura fora do ar, o campo não vem.
 
 ---
 
@@ -914,6 +968,15 @@ Junta tudo o que os planos registraram como decisão do usuário, divergência o
 | Setores sem centro | 1.392 setores sem coordenada no CNEFE ficam na tabela com latitude e longitude nulas | Sem eles o total da cidade dava 11,12 milhões; com eles, 11.451.999, igual ao IBGE |
 | % de apartamentos da cidade | 36% (o plano estimava 33%) | O denominador agora só conta os setores sem sigilo nos dois números |
 | Vagos e renda | Fora | Decisão do usuário (vagos) e renda sem dado por setor no Censo 2022 |
+
+### 8.23 Escolas e comércio por perto
+| Ponto | O que foi feito | Por quê |
+|---|---|---|
+| Troca de carga | Tabelas com `carga` e uma linha ativa por fonte em `m2_cargas_vizinhanca`, no lugar de apagar e regravar | O comércio é recarregado todo mês; quem consulta durante a carga não pode ver tabela vazia ou dobrada |
+| Chave das escolas | `id` uuid e único `(carga, co_entidade)`, não `co_entidade` como pk (o plano dizia pk) | Duas cargas convivem até a anterior ser apagada |
+| Ano e mês | Não ficam em cada linha: a referência fica na carga ativa | Toda linha da carga tem o mesmo ano ou mês |
+| Nome da escola | Gravado como o INEP publica; o MCP só passa para iniciais maiúsculas, com siglas (EMEI, EE, EFM...) como estão | Não inventar prefixo: o INEP não põe "EE" nas estaduais |
+| Workflow | Agendado todo mês (o plano dizia só manual) | Decisão do usuário (17/12/2026): comércio atualizado todo mês |
 
 ### Divergências conhecidas e pendências
 Pontos em que o código não segue o spec, ou em que o spec, os planos ou o código ficaram desatualizados, e que **não** estão resolvidos. Cada item diz o comportamento real.

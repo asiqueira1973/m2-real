@@ -78,6 +78,7 @@ O m² ingênuo sai até 30% errado. O que vale dinheiro é a base que converte c
 | D12 | Indicador de cobertura por bairro: % das vendas com área "calibrada" ou "confirmada" |
 | D13 | Coleta de editais de leilão (páginas e PDFs de edital, laudo e matrícula) dos 16 bairros, extraindo só área privativa, área total, vagas, matrícula, unidade e valor de avaliação, como gabarito oficial gratuito da área (épico 8.5.1) |
 | D14 | Entorno do prédio pelo Censo 2022 (IBGE): moradores, domicílios, parte de apartamentos e faixas de idade dos setores censitários num raio de 500 m, com a cidade para comparar (épico 8.22, regra 11.26). Renda fica fora: não vem nos agregados por setor |
+| D15 | Escolas e comércio perto do prédio: escolas de educação básica a até 1 km pelo Censo Escolar do INEP (públicas e particulares, as 5 mais próximas com nome, rede, etapas e distância) e mercados, padarias, farmácias, restaurantes e bares e academias com empresa ativa na Receita Federal a até 500 m, pelo CNPJ, atualizado todo mês (épico 8.23, regra 11.27) |
 
 ### Fora
 
@@ -253,7 +254,10 @@ Convenção: tabelas, colunas, enums, funções, triggers e políticas em **port
 | `categoria_cliente` | `basico`, `pro`, `admin` | Categoria da conta de cliente MCP; define o limite da regra 11.22 (8.18) |
 | `motivo_revisao` | `fator_incoerente`, `anuncios_divergentes`, `anuncio_ambiguo`, `planta_especial`, `venda_fora_da_curva`, `edital_divergente` | Por que algo foi para a fila |
 | `status_casamento_edital` | `casado_unidade`, `casado_predio`, `sem_predio`, `descartado` | Situação do vínculo de um edital (regra 11.20) |
-| `censo_metodo` | `endereco`, `numero_vizinho`, `logradouro`, `cep` | Como o setor censitário do prédio foi achado (regra 11.26; 8.22) |
+| `censo_metodo` | `endereco`, `numero_vizinho`, `logradouro`, `cep` | Como o setor censitário do prédio foi achado (regra 11.26; 8.22); também como a escola e a empresa foram localizadas (11.27; 8.23) |
+| `rede_escola` | `federal`, `estadual`, `municipal`, `particular` | Rede da escola pelo `TP_DEPENDENCIA` do INEP (regra 11.27; 8.23) |
+| `grupo_comercio` | `mercado`, `padaria`, `farmacia`, `restaurante_bar`, `academia` | Grupo do comércio pelo CNAE principal (regra 11.27; 8.23) |
+| `fonte_vizinhanca` | `escolas`, `comercios` | Fonte de uma carga da vizinhança (8.23) |
 
 ### 7.2 Tabelas
 
@@ -550,6 +554,38 @@ Unique (`bairro_id`, `decada_construcao`, `vagas_cadastro_proprio`), com `nulls 
 | `moradores_ate_14` | integer | sim | | demografia V01031 + V01032 + V01033; nulo se alguma faixa é protegida |
 | `moradores_60_mais` | integer | sim | | demografia V01040 + V01041 |
 
+**`escolas`** (8.23; regra 11.27): escolas de educação básica da cidade em atividade e de ensino regular, do Censo Escolar do INEP, localizadas pelo CNEFE 2022 (a não localizada fica fora). Leitura só de admin; escrita do service role.
+
+| Coluna | Tipo | Nulo | Default | Observação |
+|---|---|---|---|---|
+| `id` | uuid | não | `gen_random_uuid()` | pk |
+| `carga` | uuid | não | | carga a que a linha pertence; só a ativa (`cargas_vizinhanca`) é consultada; único com `co_entidade` |
+| `co_entidade` | integer | não | | código INEP da escola |
+| `nome` | text | não | | como o INEP publica |
+| `rede` | rede_escola | não | | |
+| `infantil`, `fundamental`, `medio` | boolean | não | | etapas oferecidas |
+| `latitude`, `longitude` | numeric(9,6) | não | | do CNEFE, pela ordem da 11.26 |
+| `metodo` | censo_metodo | não | | como a escola foi localizada |
+
+**`comercios`** (8.23; regra 11.27): estabelecimentos ativos do CNPJ da cidade nos cinco grupos, só com grupo e posição: sem CNPJ, razão social nem nome fantasia (princípio 4). Leitura só de admin; escrita do service role.
+
+| Coluna | Tipo | Nulo | Default | Observação |
+|---|---|---|---|---|
+| `id` | uuid | não | `gen_random_uuid()` | pk |
+| `carga` | uuid | não | | como em `escolas` |
+| `grupo` | grupo_comercio | não | | pelo CNAE principal |
+| `latitude`, `longitude` | numeric(9,6) | não | | do CNEFE |
+| `metodo` | censo_metodo | não | | |
+
+**`cargas_vizinhanca`** (8.23): a carga ativa de cada fonte. A carga nova é gravada inteira e só então ativada (`m2_ativar_carga_vizinhanca`); a anterior é apagada em lotes (`m2_apagar_cargas_inativas`). Quem consulta nunca vê carga pela metade.
+
+| Coluna | Tipo | Nulo | Default | Observação |
+|---|---|---|---|---|
+| `fonte` | fonte_vizinhanca | não | | pk |
+| `carga` | uuid | não | | |
+| `referencia` | text | não | | citada na resposta: "Censo Escolar 2024 (INEP)", "CNPJ da Receita Federal, dez/2026" |
+| `linhas` | integer | não | | linhas da carga ativa; > 0 |
+
 ### 7.3 Relacionamentos
 
 ```
@@ -711,6 +747,13 @@ Critérios de aceite:
 - [ ] Toda resposta com m² traz o selo e a área usada (princípio 1).
 - [ ] Teste de cliente com `node scripts/test-client.mjs` contra o deploy de preview passa.
 
+### 8.23 Escolas e comércio perto do prédio
+- [ ] `escolas` (Censo Escolar do INEP) e `comercios` (Estabelecimentos do CNPJ da Receita, sem CNPJ nem nome) carregadas por `npm run ingestao -- vizinhanca <pasta> <AAAA-MM>`, com a localização pelo CNEFE na ordem da 11.26 e o método gravado.
+- [ ] A carga nova só vira a ativa quando está completa; a anterior é apagada depois. Falta de um dos 10 arquivos da Receita para a carga antes de mexer no banco.
+- [ ] `m2_vizinhanca_predio` conta as escolas a até 1 km (públicas e particulares, as 5 mais próximas com distância) e o comércio por grupo a até 500 m, só da carga ativa.
+- [ ] `ficha_predio` e `avaliar_apartamento` trazem `vizinhanca` com nome e rede das escolas, comércio por grupo, fontes e o parágrafo no fim da `historia`; o texto fala em empresas ativas na Receita, não em lojas abertas.
+- [ ] Workflow `ingestao-vizinhanca` todo mês (dia 20) e manual; carga em produção feita, com a % localizada por método registrada no plano.
+
 ### 8.22 Entorno do prédio pelo Censo 2022
 - [x] `censo_setores` com os setores da cidade (centro pelo CNEFE e agregados básico, domicílio 1 e demografia), carregada por `npm run ingestao -- censo <pasta>` ou pelo workflow manual `ingestao-censo`; idempotente.
 - [x] Cada prédio ligado ao setor pelo método mais forte (endereço, número vizinho, logradouro, CEP), com o método gravado; sem nenhum, fica sem setor.
@@ -840,6 +883,7 @@ As telas **[Admin]** ficam em `/painel` (épico 8.11; antes ficavam na raiz). A 
 | 11.24 | Calibração sob demanda | O prédio consultado pelo MCP (`ficha_predio`, `vendas_predio` e o prédio de referência de `comparaveis`) que tem planta não especial com selo `estimada` ou `sem_dado` entra na fila de calibração (`m2_fila_calibracao`), uma vez só, se não foi coletado nos últimos 90 dias (11.13). Só token OAuth enfileira (a chave do painel não); cada conta põe no máximo 10 prédios novos em 24 h. A rotina `coleta-fila` (de hora em hora) coleta até 30 prédios por execução, do mais antigo, com até 150 créditos do Firecrawl em 24 h; prédio que parou no teto volta para a fila. A resposta ganha `calibracao` com a situação (`na_fila`, `coletado` ou `estimada`) e a mensagem da seção 15. Substitui a coleta semanal automática de anúncios (decisão do usuário, 01/12/2026) | MCP e ingestão (8.20) |
 | 11.25 | Avaliação do apartamento | `avaliar_apartamento` usa as vendas das medianas (11.17) dos últimos 36 meses, com valor e m² corrigidos pelo IPCA (índice do último mês publicado ÷ índice do mês da venda; série 433 do SGS em `m2_ipca`). Nível: `mesma_planta` com 3+ vendas; senão `mesmo_predio` (área privativa ±20%) com 3+; senão `comparaveis_bairro` (a seleção de `comparaveis`) com 5+; senão não avalia. Área: com a unidade achada, a da planta dela (com o selo da planta); senão a informada (selo `informada`); senão a da planta com mais unidades. Preço provável = mediana do m² corrigido × área privativa; faixa = p25 e p75 × área; arredondados a R$ 1.000. Confiança `alta`: mesma planta, 5+ vendas, área `calibrada` ou `confirmada` e (p75 − p25) / mediana ≤ 15%; `media`: 5+ vendas com dispersão ≤ 30%, ou mesma planta; `baixa`: o resto. Margem pedido x fechado: mediana de (m² pedido no anúncio de venda dos últimos 180 dias ÷ m² fechado corrigido da mesma planta, com 3+ vendas na janela de 36 meses) − 1, mostrada com 3+ pares no prédio ou 20+ no bairro; preço de anúncio sugerido = preço provável × (1 + margem). Liquidez: vendas do prédio nos últimos 12 meses ÷ unidades residenciais, vendas por mês do bairro (vendas de 24 meses da cobertura ÷ 24) e posição entre os bairros. História do prédio: nome (o mais frequente nos anúncios), idade, vendas registradas, maior venda e valorização do m² mediano do 1º ano com 3+ vendas antes dos últimos 12 meses para os últimos 12 meses (3+ vendas), nominal e acima da inflação, com a distribuição por selo das vendas usadas. Não é laudo (NBR 14653) | MCP (8.21) |
 | 11.26 | Entorno do prédio (Censo 2022) | Setor do prédio pelo CNEFE 2022, nesta ordem: `endereco` (CEP + número exatos, com o número do IPTU ou um dos números do imóvel), `numero_vizinho` (mesmo CEP, número a até 30), `logradouro` (logradouro normalizado pela 11.5 + número), `cep` (setor com mais endereços do CEP); sem nenhum, sem entorno. Coordenadas do prédio = média das dos endereços que ligaram. Entorno = soma dos setores cujo centro fica a até 500 m (decisão do usuário, 17/12/2026); valores protegidos por sigilo saem da soma e de cada denominador. Entorno com menos de 1.000 moradores não é mostrado. Indicadores, sempre com a cidade ao lado: moradores, domicílios, % de apartamentos entre os domicílios ocupados, moradores por domicílio ocupado, % até 14 anos e % com 60 anos ou mais. Domicílios vagos e renda ficam fora (decisão do usuário). Fonte citada: "Censo 2022 (IBGE), setores censitários a até 500 m do prédio" | MCP e ingestão (8.22) |
+| 11.27 | Escolas e comércio perto do prédio | Cada escola e cada empresa é localizada pelo CNEFE 2022 na ordem da 11.26 (`endereco`, `numero_vizinho`, `logradouro`, `cep`); a não localizada fica fora e entra na contagem da carga. **Escolas**: do Censo Escolar do INEP, as de São Paulo em atividade e de ensino regular, a até 1 km do prédio; rede pública (federal, estadual ou municipal) ou particular; etapas infantil, fundamental e médio. Mostra-se quantas há, quantas públicas e particulares, e as 5 mais próximas com nome, rede, etapas e distância (decisão do usuário, 17/12/2026: "é importante ter nome e se é privada ou pública"). **Comércio**: empresas com situação ativa na Receita, município 7107, a até 500 m, pelo CNAE principal: mercados (4711-3/01, 4711-3/02, 4712-1/00, 4724-5/00), padarias (1091-1/02, 4721-1/02), farmácias (4771-7/01 a 03), restaurantes e bares (5611-2/01, 03, 04 e 05) e academias (9313-1/00); fica de fora a empresa com apartamento no complemento. O texto diz "empresas ativas registradas na Receita", nunca "lojas abertas" (ativa não quer dizer aberta hoje). Fontes citadas: o ano do Censo Escolar e o mês do arquivo da Receita, localizados pelo CNEFE 2022 | MCP e ingestão (8.23) |
 | 11.18 | O que não é automático | A **descontar o valor das vagas inclusas** no preço não é feito no MVP: o m² é devolvido com a informação `vagas_inclusas_area` e o agente decide. Os preços antigos ficam como declarados no ITBI; a correção pelo IPCA (8.21) só acrescenta campos (`valor_corrigido`, `m2_privativo_corrigido`) e é usada na avaliação da regra 11.25 | — |
 
 **Tabela 11.2: bairros, CEPs e grafias aceitas**
@@ -914,6 +958,8 @@ Todas as respostas incluem `fonte: "ITBI Prefeitura de SP + IPTU GeoSampa + cali
 **Inflação, liquidez e história (8.21; regra 11.25):** `vendas_predio` e `comparaveis` ganham `valor_corrigido` e `m2_privativo_corrigido` em cada venda, `mediana_m2_corrigido` na mediana e `ipca_referencia` (AAAA-MM do último IPCA); sem a série, o fator é 1. `ficha_predio` ganha `historia { nome, idade_anos, vendas_registradas, primeira_venda, ultima_venda, maior_venda, valorizacao { de, m2_inicio, m2_recente, nominal_pct, acima_da_inflacao_pct, distribuicao_selos }, texto }` e `liquidez { vendas_12m_predio, giro_anual_pct, vendas_mes_bairro, posicao_bairro }`; `m2_bairro` ganha `liquidez { vendas_mes_bairro, posicao_bairro }`.
 
 **Entorno pelo Censo 2022 (8.22; regra 11.26):** `ficha_predio` e `avaliar_apartamento` ganham `entorno { raio_m, setores, moradores, domicilios, pct_apartamentos, moradores_por_domicilio, pct_ate_14_anos, pct_60_anos_ou_mais, cidade { pct_apartamentos, moradores_por_domicilio, pct_ate_14_anos, pct_60_anos_ou_mais }, fonte, texto }`, e o `texto` fecha o `historia.texto`. Sem setor, com menos de 1.000 moradores no raio ou com a leitura do entorno fora do ar, o campo não vem e a história fica como antes. O `resumo_whatsapp` não muda.
+
+**Escolas e comércio por perto (8.23; regra 11.27):** `ficha_predio` e `avaliar_apartamento` ganham `vizinhanca { escolas { raio_m, total, publicas, particulares, mais_proximas [{ nome, rede, publica, etapas, distancia_m }] (até 5), fonte }, comercio { raio_m, mercados, padarias, farmacias, restaurantes_e_bares, academias, fonte, aviso }, texto }`, e o `texto` fecha o `historia.texto`, depois do entorno. Sem coordenadas do prédio, sem nenhuma carga ou com a leitura fora do ar, o campo não vem; sem a carga de uma das fontes, só a outra aparece. O `resumo_whatsapp` não muda.
 
 **Calibração sob demanda (8.20; regra 11.24):** `ficha_predio`, `vendas_predio` e `comparaveis` ganham o campo `calibracao: { situacao, mensagem }` quando o prédio tem planta com área só estimada. `situacao` = `na_fila` (entrou ou já estava na fila), `coletado` (pesquisado em anúncios nos últimos 90 dias, sem metragem melhor) ou `estimada` (chave do painel ou limite da conta). Sem planta estimada, o campo não aparece.
 
@@ -1298,6 +1344,8 @@ O agente de código deve **perguntar em vez de assumir** quando cruzar com estes
 
 **Épico 8.22 (17/12/2026): entorno do prédio pelo Censo 2022.** Depois da pesquisa dos dados públicos do IBGE, o usuário pediu o Censo por setor censitário para contar quem mora em volta do prédio. O setor sozinho é pequeno demais (o da Rua Camburiu, 651 tem 253 moradores), então o entorno soma os setores num raio de 500 m (24 setores e 6.764 moradores no Camburiu). Com os 8.256 prédios de 17/12/2026, 71,1% ligam pelo endereço exato no CNEFE e cerca de 89% com os métodos seguintes. Renda não vem nos agregados por setor; domicílios vagos ficaram fora por decisão do usuário. Plano em `plans/8.22-censo-entorno.md`.
 
+**Épico 8.23 (17/12/2026): escolas e comércio perto do prédio.** Depois do entorno, o usuário pediu o que há por perto. Escolas vêm do Censo Escolar do INEP e comércio do CNPJ da Receita (o CNEFE foi medido e descartado: escolas repetidas, sem rede, e comércio misturado com loja vaga e escritório); os dois são localizados pelo CNEFE. Raios de 1 km para escolas e 500 m para comércio; nome e rede das escolas mais próximas e comércio atualizado todo mês, por decisão do usuário. Plano em `plans/8.23-escolas-comercio.md`.
+
 **Épico 8.20 (01/12/2026): calibração sob demanda.** Com ~40 plantas de área exata por rodada semanal, cobrir os ~8.000 prédios com venda levaria anos, e boa parte do crédito ia para prédios que ninguém consulta. A pedido do usuário, a coleta semanal automática de anúncios foi desligada (fica manual) e o prédio consultado pelo MCP com área estimada entra numa fila (regra 11.24), coletada de hora em hora; a resposta avisa que a metragem pode estar atualizada em cerca de 2 horas. Antes, no mesmo dia, o QuintoAndar saiu da coleta (406 de 854 páginas, 4 áreas úteis) e a Attria entrou (A4); o Chaves na Mão ficou de fora (os termos de uso proíbem coleta automatizada). A saúde (O2) passou a aceitar rotina sob demanda, sem cobrança de atraso; a calibração é cobrada a cada 35 dias. Cada execução passou a registrar os créditos do Firecrawl (`creditos_firecrawl`).
 
 ---
@@ -1337,6 +1385,8 @@ cole as saídas, acione o verifier e atualize a DOCUMENTACAO-TECNICA.md no mesmo
 - Análise própria da planilha "GUIAS DE ITBI PAGAS (28012026)" (2025), 20/11/2026.
 - IBGE, Censo Demográfico 2022: agregados por setores censitários (CSV) e dicionário de dados, consultados em 17/12/2026. https://ftp.ibge.gov.br/Censos/Censo_Demografico_2022/Agregados_por_Setores_Censitarios/
 - IBGE, Cadastro Nacional de Endereços para Fins Estatísticos (CNEFE) 2022, município de São Paulo, consultado em 17/12/2026. https://ftp.ibge.gov.br/Cadastro_Nacional_de_Enderecos_para_Fins_Estatisticos/Censo_Demografico_2022/Arquivos_CNEFE/
+- INEP, microdados do Censo Escolar 2024 (educação básica), consultados em 17/12/2026. https://download.inep.gov.br/dados_abertos/microdados_censo_escolar_2024.zip
+- Receita Federal, dados abertos do CNPJ (Estabelecimentos, dez/2026) e layout dos arquivos, consultados em 17/12/2026. https://arquivos.receitafederal.gov.br/
 
 ---
 

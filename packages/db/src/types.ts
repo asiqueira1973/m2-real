@@ -71,6 +71,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"m2_cargas_vizinhanca": {
+                  Row: {
+                    "atualizado_em": string,"carga": string,"criado_em": string,"fonte": Database["public"]['Enums']["m2_fonte_vizinhanca"],"linhas": number,"referencia": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "atualizado_em"?: string,"carga": string,"criado_em"?: string,"fonte": Database["public"]['Enums']["m2_fonte_vizinhanca"],"linhas": number,"referencia": string
+                  }
+                  Update: {
+                    "atualizado_em"?: string,"carga"?: string,"criado_em"?: string,"fonte"?: Database["public"]['Enums']["m2_fonte_vizinhanca"],"linhas"?: number,"referencia"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"m2_censo_setores": {
                   Row: {
                     "apartamentos": number | null,"atualizado_em": string,"cd_setor": string,"criado_em": string,"domicilios": number | null,"domicilios_ocupados": number | null,"latitude": number | null,"longitude": number | null,"moradores": number | null,"moradores_60_mais": number | null,"moradores_ate_14": number | null
@@ -139,6 +153,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"m2_comercios": {
+                  Row: {
+                    "carga": string,"criado_em": string,"grupo": Database["public"]['Enums']["m2_grupo_comercio"],"id": string,"latitude": number,"longitude": number,"metodo": Database["public"]['Enums']["m2_censo_metodo"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "carga": string,"criado_em"?: string,"grupo": Database["public"]['Enums']["m2_grupo_comercio"],"id"?: string,"latitude": number,"longitude": number,"metodo": Database["public"]['Enums']["m2_censo_metodo"]
+                  }
+                  Update: {
+                    "carga"?: string,"criado_em"?: string,"grupo"?: Database["public"]['Enums']["m2_grupo_comercio"],"id"?: string,"latitude"?: number,"longitude"?: number,"metodo"?: Database["public"]['Enums']["m2_censo_metodo"]
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"m2_editais_leilao": {
                   Row: {
                     "area_comum": number | null,"area_privativa": number | null,"area_total": number | null,"atualizado_em": string,"cartorio": string | null,"casado_manual": boolean,"coletado_em": string,"complemento_extraido": string | null,"criado_em": string,"data_leilao": string | null,"dominio": string,"execucao_id": string,"fracao_ideal": number | null,"id": string,"logradouro_extraido": string | null,"matricula": string | null,"numero_extraido": number | null,"origem_documento": string,"predio_id": string | null,"status_casamento": Database["public"]['Enums']["m2_status_casamento_edital"],"unidade_id": string | null,"url": string,"url_documento": string | null,"vagas": number | null,"vagas_vinculadas_area": boolean | null,"valor_avaliacao": number | null
@@ -170,6 +198,20 @@ isOneToOne: false
       referencedRelation: "m2_unidades"
       referencedColumns: ["id"]
     }
+                  ]
+                },"m2_escolas": {
+                  Row: {
+                    "carga": string,"co_entidade": number,"criado_em": string,"fundamental": boolean,"id": string,"infantil": boolean,"latitude": number,"longitude": number,"medio": boolean,"metodo": Database["public"]['Enums']["m2_censo_metodo"],"nome": string,"rede": Database["public"]['Enums']["m2_rede_escola"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "carga": string,"co_entidade": number,"criado_em"?: string,"fundamental": boolean,"id"?: string,"infantil": boolean,"latitude": number,"longitude": number,"medio": boolean,"metodo": Database["public"]['Enums']["m2_censo_metodo"],"nome": string,"rede": Database["public"]['Enums']["m2_rede_escola"]
+                  }
+                  Update: {
+                    "carga"?: string,"co_entidade"?: number,"criado_em"?: string,"fundamental"?: boolean,"id"?: string,"infantil"?: boolean,"latitude"?: number,"longitude"?: number,"medio"?: boolean,"metodo"?: Database["public"]['Enums']["m2_censo_metodo"],"nome"?: string,"rede"?: Database["public"]['Enums']["m2_rede_escola"]
+                  }
+                  Relationships: [
+                    
                   ]
                 },"m2_execucoes_ingestao": {
                   Row: {
@@ -531,8 +573,14 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "m2_aplicar_calibracao_plantas":
+            "m2_apagar_cargas_inativas":
+{ Args: { "p_fonte": Database["public"]['Enums']["m2_fonte_vizinhanca"],"p_limite": number }; Returns: number
+                           },
+"m2_aplicar_calibracao_plantas":
 { Args: { "historico": Json,"plantas": Json }; Returns: number
+                           },
+"m2_ativar_carga_vizinhanca":
+{ Args: { "p_carga": string,"p_fonte": Database["public"]['Enums']["m2_fonte_vizinhanca"],"p_referencia": string }; Returns: number
                            },
 "m2_atualizar_fator_predio":
 { Args: { "fatores": (number)[],"ids": (string)[] }; Returns: number
@@ -786,10 +834,13 @@ isOneToOne: false
                            },
 "m2_vendas_remover_obsoletas":
 { Args: { "manter": (string)[] }; Returns: number
+                           },
+"m2_vizinhanca_predio":
+{ Args: { "p_escolas_listadas": number,"p_predio_id": string,"p_raio_comercio_m": number,"p_raio_escolas_m": number }; Returns: Json
                            }
           }
           Enums: {
-            "m2_categoria_cliente": "basico"|"pro"|"admin","m2_censo_metodo": "endereco"|"numero_vizinho"|"logradouro"|"cep","m2_finalidade_anuncio": "venda"|"aluguel","m2_fonte_dado": "itbi"|"iptu"|"anuncio"|"pagina_condominio"|"edital_leilao"|"revisao_manual"|"fator_referencia"|"calibracao","m2_motivo_revisao": "fator_incoerente"|"anuncios_divergentes"|"anuncio_ambiguo"|"planta_especial"|"venda_fora_da_curva"|"edital_divergente","m2_origem_bairro": "campo"|"cep"|"quadra"|"iptu","m2_papel_usuario": "admin","m2_selo_area": "confirmada"|"calibrada"|"indicativa"|"estimada"|"sem_dado","m2_status_casamento": "casado_planta"|"casado_predio"|"ambiguo"|"sem_predio"|"descartado","m2_status_casamento_edital": "casado_unidade"|"casado_predio"|"sem_predio"|"descartado","m2_status_execucao": "em_andamento"|"concluida"|"falhou"|"substituida","m2_tipo_unidade": "apartamento"|"vaga"|"outro"
+            "m2_categoria_cliente": "basico"|"pro"|"admin","m2_censo_metodo": "endereco"|"numero_vizinho"|"logradouro"|"cep","m2_finalidade_anuncio": "venda"|"aluguel","m2_fonte_dado": "itbi"|"iptu"|"anuncio"|"pagina_condominio"|"edital_leilao"|"revisao_manual"|"fator_referencia"|"calibracao","m2_fonte_vizinhanca": "escolas"|"comercios","m2_grupo_comercio": "mercado"|"padaria"|"farmacia"|"restaurante_bar"|"academia","m2_motivo_revisao": "fator_incoerente"|"anuncios_divergentes"|"anuncio_ambiguo"|"planta_especial"|"venda_fora_da_curva"|"edital_divergente","m2_origem_bairro": "campo"|"cep"|"quadra"|"iptu","m2_papel_usuario": "admin","m2_rede_escola": "federal"|"estadual"|"municipal"|"particular","m2_selo_area": "confirmada"|"calibrada"|"indicativa"|"estimada"|"sem_dado","m2_status_casamento": "casado_planta"|"casado_predio"|"ambiguo"|"sem_predio"|"descartado","m2_status_casamento_edital": "casado_unidade"|"casado_predio"|"sem_predio"|"descartado","m2_status_execucao": "em_andamento"|"concluida"|"falhou"|"substituida","m2_tipo_unidade": "apartamento"|"vaga"|"outro"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -905,7 +956,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "m2_categoria_cliente": ["basico", "pro", "admin"],"m2_censo_metodo": ["endereco", "numero_vizinho", "logradouro", "cep"],"m2_finalidade_anuncio": ["venda", "aluguel"],"m2_fonte_dado": ["itbi", "iptu", "anuncio", "pagina_condominio", "edital_leilao", "revisao_manual", "fator_referencia", "calibracao"],"m2_motivo_revisao": ["fator_incoerente", "anuncios_divergentes", "anuncio_ambiguo", "planta_especial", "venda_fora_da_curva", "edital_divergente"],"m2_origem_bairro": ["campo", "cep", "quadra", "iptu"],"m2_papel_usuario": ["admin"],"m2_selo_area": ["confirmada", "calibrada", "indicativa", "estimada", "sem_dado"],"m2_status_casamento": ["casado_planta", "casado_predio", "ambiguo", "sem_predio", "descartado"],"m2_status_casamento_edital": ["casado_unidade", "casado_predio", "sem_predio", "descartado"],"m2_status_execucao": ["em_andamento", "concluida", "falhou", "substituida"],"m2_tipo_unidade": ["apartamento", "vaga", "outro"]
+            "m2_categoria_cliente": ["basico", "pro", "admin"],"m2_censo_metodo": ["endereco", "numero_vizinho", "logradouro", "cep"],"m2_finalidade_anuncio": ["venda", "aluguel"],"m2_fonte_dado": ["itbi", "iptu", "anuncio", "pagina_condominio", "edital_leilao", "revisao_manual", "fator_referencia", "calibracao"],"m2_fonte_vizinhanca": ["escolas", "comercios"],"m2_grupo_comercio": ["mercado", "padaria", "farmacia", "restaurante_bar", "academia"],"m2_motivo_revisao": ["fator_incoerente", "anuncios_divergentes", "anuncio_ambiguo", "planta_especial", "venda_fora_da_curva", "edital_divergente"],"m2_origem_bairro": ["campo", "cep", "quadra", "iptu"],"m2_papel_usuario": ["admin"],"m2_rede_escola": ["federal", "estadual", "municipal", "particular"],"m2_selo_area": ["confirmada", "calibrada", "indicativa", "estimada", "sem_dado"],"m2_status_casamento": ["casado_planta", "casado_predio", "ambiguo", "sem_predio", "descartado"],"m2_status_casamento_edital": ["casado_unidade", "casado_predio", "sem_predio", "descartado"],"m2_status_execucao": ["em_andamento", "concluida", "falhou", "substituida"],"m2_tipo_unidade": ["apartamento", "vaga", "outro"]
           }
         }
 } as const

@@ -68,6 +68,27 @@ CREATE TYPE "public"."m2_fonte_dado" AS ENUM (
 ALTER TYPE "public"."m2_fonte_dado" OWNER TO "postgres";
 
 
+CREATE TYPE "public"."m2_fonte_vizinhanca" AS ENUM (
+    'escolas',
+    'comercios'
+);
+
+
+ALTER TYPE "public"."m2_fonte_vizinhanca" OWNER TO "postgres";
+
+
+CREATE TYPE "public"."m2_grupo_comercio" AS ENUM (
+    'mercado',
+    'padaria',
+    'farmacia',
+    'restaurante_bar',
+    'academia'
+);
+
+
+ALTER TYPE "public"."m2_grupo_comercio" OWNER TO "postgres";
+
+
 CREATE TYPE "public"."m2_motivo_revisao" AS ENUM (
     'fator_incoerente',
     'anuncios_divergentes',
@@ -98,6 +119,17 @@ CREATE TYPE "public"."m2_papel_usuario" AS ENUM (
 
 
 ALTER TYPE "public"."m2_papel_usuario" OWNER TO "postgres";
+
+
+CREATE TYPE "public"."m2_rede_escola" AS ENUM (
+    'federal',
+    'estadual',
+    'municipal',
+    'particular'
+);
+
+
+ALTER TYPE "public"."m2_rede_escola" OWNER TO "postgres";
 
 
 CREATE TYPE "public"."m2_selo_area" AS ENUM (
@@ -156,6 +188,33 @@ CREATE TYPE "public"."m2_tipo_unidade" AS ENUM (
 ALTER TYPE "public"."m2_tipo_unidade" OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."m2_apagar_cargas_inativas"("p_fonte" "public"."m2_fonte_vizinhanca", "p_limite" integer) RETURNS integer
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_ativa uuid := (select carga from public.m2_cargas_vizinhanca where fonte = p_fonte);
+  v_apagadas integer;
+begin
+  if v_ativa is null then
+    return 0;
+  end if;
+  if p_fonte = 'escolas' then
+    with alvo as (select id from public.m2_escolas where carga <> v_ativa limit p_limite)
+    delete from public.m2_escolas e using alvo where e.id = alvo.id;
+  else
+    with alvo as (select id from public.m2_comercios where carga <> v_ativa limit p_limite)
+    delete from public.m2_comercios c using alvo where c.id = alvo.id;
+  end if;
+  get diagnostics v_apagadas = row_count;
+  return v_apagadas;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."m2_apagar_cargas_inativas"("p_fonte" "public"."m2_fonte_vizinhanca", "p_limite" integer) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."m2_aplicar_calibracao_plantas"("plantas" "jsonb", "historico" "jsonb") RETURNS integer
     LANGUAGE "plpgsql"
     SET "search_path" TO ''
@@ -205,6 +264,32 @@ $$;
 
 
 ALTER FUNCTION "public"."m2_aplicar_calibracao_plantas"("plantas" "jsonb", "historico" "jsonb") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."m2_ativar_carga_vizinhanca"("p_fonte" "public"."m2_fonte_vizinhanca", "p_carga" "uuid", "p_referencia" "text") RETURNS integer
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_linhas integer;
+begin
+  if p_fonte = 'escolas' then
+    select count(*) into v_linhas from public.m2_escolas where carga = p_carga;
+  else
+    select count(*) into v_linhas from public.m2_comercios where carga = p_carga;
+  end if;
+  if v_linhas = 0 then
+    raise exception 'Carga % de % sem linhas: a carga ativa não foi trocada.', p_carga, p_fonte;
+  end if;
+  insert into public.m2_cargas_vizinhanca (fonte, carga, referencia, linhas)
+  values (p_fonte, p_carga, p_referencia, v_linhas)
+  on conflict (fonte) do update set carga = excluded.carga, referencia = excluded.referencia, linhas = excluded.linhas;
+  return v_linhas;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."m2_ativar_carga_vizinhanca"("p_fonte" "public"."m2_fonte_vizinhanca", "p_carga" "uuid", "p_referencia" "text") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."m2_atualizar_atualizado_em"() RETURNS "trigger"
@@ -1410,6 +1495,64 @@ $$;
 ALTER FUNCTION "public"."m2_vendas_remover_obsoletas"("manter" "uuid"[]) OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."m2_vizinhanca_predio"("p_predio_id" "uuid", "p_raio_escolas_m" integer, "p_raio_comercio_m" integer, "p_escolas_listadas" integer) RETURNS "jsonb"
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO ''
+    AS $$
+  with predio as (
+    select p.latitude::float8 as lat, p.longitude::float8 as lon
+      from public.m2_predios p
+     where p.id = p_predio_id and p.latitude is not null
+  ),
+  ativa as (
+    select (select carga from public.m2_cargas_vizinhanca where fonte = 'escolas') as escolas,
+           (select carga from public.m2_cargas_vizinhanca where fonte = 'comercios') as comercios
+  ),
+  -- Graus por metro: 1 grau de latitude ≈ 111.320 m (constante geográfica, não regra).
+  escolas as (
+    select e.nome, e.rede, e.infantil, e.fundamental, e.medio,
+           -- Haversine com o raio médio da Terra (6.371.000 m, constante geográfica).
+           round(2 * 6371000 * asin(sqrt(
+             power(sin(radians(e.latitude::float8 - pr.lat) / 2), 2)
+             + cos(radians(pr.lat)) * cos(radians(e.latitude::float8)) * power(sin(radians(e.longitude::float8 - pr.lon) / 2), 2)
+           )))::integer as distancia_m
+      from public.m2_escolas e, predio pr, ativa a
+     where e.carga = a.escolas
+       and e.latitude between pr.lat - p_raio_escolas_m / 111320.0 and pr.lat + p_raio_escolas_m / 111320.0
+       and e.longitude between pr.lon - p_raio_escolas_m / (111320.0 * cos(radians(pr.lat))) and pr.lon + p_raio_escolas_m / (111320.0 * cos(radians(pr.lat)))
+  ),
+  escolas_raio as (
+    select * from escolas where distancia_m <= p_raio_escolas_m
+  ),
+  comercios as (
+    select c.grupo
+      from public.m2_comercios c, predio pr, ativa a
+     where c.carga = a.comercios
+       and c.latitude between pr.lat - p_raio_comercio_m / 111320.0 and pr.lat + p_raio_comercio_m / 111320.0
+       and c.longitude between pr.lon - p_raio_comercio_m / (111320.0 * cos(radians(pr.lat))) and pr.lon + p_raio_comercio_m / (111320.0 * cos(radians(pr.lat)))
+       and 2 * 6371000 * asin(sqrt(
+             power(sin(radians(c.latitude::float8 - pr.lat) / 2), 2)
+             + cos(radians(pr.lat)) * cos(radians(c.latitude::float8)) * power(sin(radians(c.longitude::float8 - pr.lon) / 2), 2)
+           )) <= p_raio_comercio_m
+  )
+  select case when not exists (select 1 from predio) then null else jsonb_build_object(
+    'escolas_referencia', (select referencia from public.m2_cargas_vizinhanca where fonte = 'escolas'),
+    'escolas_total', (select count(*) from escolas_raio),
+    'escolas_publicas', (select count(*) from escolas_raio where rede <> 'particular'),
+    'escolas_particulares', (select count(*) from escolas_raio where rede = 'particular'),
+    'escolas', coalesce((
+      select jsonb_agg(jsonb_build_object('nome', nome, 'rede', rede, 'infantil', infantil, 'fundamental', fundamental, 'medio', medio, 'distancia_m', distancia_m) order by distancia_m, nome)
+        from (select * from escolas_raio order by distancia_m, nome limit p_escolas_listadas) mais_proximas
+    ), '[]'::jsonb),
+    'comercio_referencia', (select referencia from public.m2_cargas_vizinhanca where fonte = 'comercios'),
+    'comercio', coalesce((select jsonb_object_agg(grupo, n) from (select grupo, count(*) as n from comercios group by grupo) g), '{}'::jsonb)
+  ) end;
+$$;
+
+
+ALTER FUNCTION "public"."m2_vizinhanca_predio"("p_predio_id" "uuid", "p_raio_escolas_m" integer, "p_raio_comercio_m" integer, "p_escolas_listadas" integer) OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."m2_bairros" (
     "id" smallint NOT NULL,
     "nome" "text" NOT NULL,
@@ -1459,6 +1602,23 @@ CREATE TABLE IF NOT EXISTS "public"."m2_calibracoes" (
 
 
 ALTER TABLE "public"."m2_calibracoes" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."m2_cargas_vizinhanca" (
+    "fonte" "public"."m2_fonte_vizinhanca" NOT NULL,
+    "carga" "uuid" NOT NULL,
+    "referencia" "text" NOT NULL,
+    "linhas" integer NOT NULL,
+    "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "atualizado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "m2_cargas_vizinhanca_linhas_check" CHECK (("linhas" >= 0))
+);
+
+
+ALTER TABLE "public"."m2_cargas_vizinhanca" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."m2_cargas_vizinhanca" IS 'Carga ativa das escolas e do comércio perto do prédio (regra 11.27; épico 8.23).';
 
 
 CREATE TABLE IF NOT EXISTS "public"."m2_censo_setores" (
@@ -1539,6 +1699,50 @@ CREATE TABLE IF NOT EXISTS "public"."m2_cobertura_bairros" (
 
 
 ALTER TABLE "public"."m2_cobertura_bairros" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."m2_comercios" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "carga" "uuid" NOT NULL,
+    "grupo" "public"."m2_grupo_comercio" NOT NULL,
+    "latitude" numeric(9,6) NOT NULL,
+    "longitude" numeric(9,6) NOT NULL,
+    "metodo" "public"."m2_censo_metodo" NOT NULL,
+    "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "m2_comercios_latitude_check" CHECK ((("latitude" >= ('-90'::integer)::numeric) AND ("latitude" <= (90)::numeric))),
+    CONSTRAINT "m2_comercios_longitude_check" CHECK ((("longitude" >= ('-180'::integer)::numeric) AND ("longitude" <= (180)::numeric)))
+);
+
+
+ALTER TABLE "public"."m2_comercios" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."m2_comercios" IS 'Estabelecimentos ativos do CNPJ (Receita) em cinco grupos, só grupo e posição (regra 11.27; épico 8.23).';
+
+
+
+CREATE TABLE IF NOT EXISTS "public"."m2_escolas" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "carga" "uuid" NOT NULL,
+    "co_entidade" integer NOT NULL,
+    "nome" "text" NOT NULL,
+    "rede" "public"."m2_rede_escola" NOT NULL,
+    "infantil" boolean NOT NULL,
+    "fundamental" boolean NOT NULL,
+    "medio" boolean NOT NULL,
+    "latitude" numeric(9,6) NOT NULL,
+    "longitude" numeric(9,6) NOT NULL,
+    "metodo" "public"."m2_censo_metodo" NOT NULL,
+    "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "m2_escolas_latitude_check" CHECK ((("latitude" >= ('-90'::integer)::numeric) AND ("latitude" <= (90)::numeric))),
+    CONSTRAINT "m2_escolas_longitude_check" CHECK ((("longitude" >= ('-180'::integer)::numeric) AND ("longitude" <= (180)::numeric)))
+);
+
+
+ALTER TABLE "public"."m2_escolas" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."m2_escolas" IS 'Escolas de educação básica do Censo Escolar (INEP), localizadas pelo CNEFE 2022 (regra 11.27; épico 8.23).';
 
 
 CREATE TABLE IF NOT EXISTS "public"."m2_execucoes_ingestao" (
@@ -1836,6 +2040,11 @@ ALTER TABLE ONLY "public"."m2_calibracoes"
 
 
 
+ALTER TABLE ONLY "public"."m2_cargas_vizinhanca"
+    ADD CONSTRAINT "m2_cargas_vizinhanca_pkey" PRIMARY KEY ("fonte");
+
+
+
 ALTER TABLE ONLY "public"."m2_censo_setores"
     ADD CONSTRAINT "m2_censo_setores_pkey" PRIMARY KEY ("cd_setor");
 
@@ -1866,6 +2075,11 @@ ALTER TABLE ONLY "public"."m2_cobertura_bairros"
 
 
 
+ALTER TABLE ONLY "public"."m2_comercios"
+    ADD CONSTRAINT "m2_comercios_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."m2_editais_leilao"
     ADD CONSTRAINT "m2_editais_leilao_pkey" PRIMARY KEY ("id");
 
@@ -1873,6 +2087,16 @@ ALTER TABLE ONLY "public"."m2_editais_leilao"
 
 ALTER TABLE ONLY "public"."m2_editais_leilao"
     ADD CONSTRAINT "m2_editais_leilao_url_key" UNIQUE ("url");
+
+
+
+ALTER TABLE ONLY "public"."m2_escolas"
+    ADD CONSTRAINT "m2_escolas_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."m2_escolas"
+    ADD CONSTRAINT "m2_escolas_uma_por_carga" UNIQUE ("carga", "co_entidade");
 
 
 
@@ -2013,6 +2237,10 @@ CREATE INDEX "m2_cobertura_bairros_bairro_idx" ON "public"."m2_cobertura_bairros
 
 
 
+CREATE INDEX "m2_comercios_coordenadas" ON "public"."m2_comercios" USING "btree" ("carga", "latitude", "longitude");
+
+
+
 CREATE INDEX "m2_editais_leilao_execucao_idx" ON "public"."m2_editais_leilao" USING "btree" ("execucao_id");
 
 
@@ -2026,6 +2254,10 @@ CREATE INDEX "m2_editais_leilao_predio_idx" ON "public"."m2_editais_leilao" USIN
 
 
 CREATE INDEX "m2_editais_leilao_unidade_idx" ON "public"."m2_editais_leilao" USING "btree" ("unidade_id");
+
+
+
+CREATE INDEX "m2_escolas_coordenadas" ON "public"."m2_escolas" USING "btree" ("carga", "latitude", "longitude");
 
 
 
@@ -2162,6 +2394,10 @@ CREATE OR REPLACE TRIGGER "m2_anuncios_atualizado_em" BEFORE UPDATE ON "public".
 
 
 CREATE OR REPLACE TRIGGER "m2_bairros_atualizado_em" BEFORE UPDATE ON "public"."m2_bairros" FOR EACH ROW EXECUTE FUNCTION "public"."m2_atualizar_atualizado_em"();
+
+
+
+CREATE OR REPLACE TRIGGER "m2_cargas_vizinhanca_atualizado_em" BEFORE UPDATE ON "public"."m2_cargas_vizinhanca" FOR EACH ROW EXECUTE FUNCTION "public"."m2_atualizar_atualizado_em"();
 
 
 
@@ -2412,6 +2648,13 @@ CREATE POLICY "m2_calibracoes_leitura_admin" ON "public"."m2_calibracoes" FOR SE
 
 
 
+ALTER TABLE "public"."m2_cargas_vizinhanca" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "m2_cargas_vizinhanca_leitura_admin" ON "public"."m2_cargas_vizinhanca" FOR SELECT TO "authenticated" USING (( SELECT "public"."m2_eh_admin"() AS "m2_eh_admin"));
+
+
+
 ALTER TABLE "public"."m2_censo_setores" ENABLE ROW LEVEL SECURITY;
 
 
@@ -2444,10 +2687,24 @@ CREATE POLICY "m2_cobertura_bairros_leitura_admin" ON "public"."m2_cobertura_bai
 
 
 
+ALTER TABLE "public"."m2_comercios" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "m2_comercios_leitura_admin" ON "public"."m2_comercios" FOR SELECT TO "authenticated" USING (( SELECT "public"."m2_eh_admin"() AS "m2_eh_admin"));
+
+
+
 ALTER TABLE "public"."m2_editais_leilao" ENABLE ROW LEVEL SECURITY;
 
 
 CREATE POLICY "m2_editais_leilao_leitura_admin" ON "public"."m2_editais_leilao" FOR SELECT TO "authenticated" USING (( SELECT "public"."m2_eh_admin"() AS "m2_eh_admin"));
+
+
+
+ALTER TABLE "public"."m2_escolas" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "m2_escolas_leitura_admin" ON "public"."m2_escolas" FOR SELECT TO "authenticated" USING (( SELECT "public"."m2_eh_admin"() AS "m2_eh_admin"));
 
 
 
@@ -2536,6 +2793,11 @@ CREATE POLICY "m2_vendas_consolidadas_leitura_admin" ON "public"."m2_vendas_cons
 
 
 
+REVOKE ALL ON FUNCTION "public"."m2_apagar_cargas_inativas"("p_fonte" "public"."m2_fonte_vizinhanca", "p_limite" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_apagar_cargas_inativas"("p_fonte" "public"."m2_fonte_vizinhanca", "p_limite" integer) TO "service_role";
+
+
+
 GRANT USAGE ON SCHEMA "public" TO "postgres";
 GRANT USAGE ON SCHEMA "public" TO "anon";
 GRANT USAGE ON SCHEMA "public" TO "authenticated";
@@ -2545,6 +2807,11 @@ GRANT USAGE ON SCHEMA "public" TO "service_role";
 
 REVOKE ALL ON FUNCTION "public"."m2_aplicar_calibracao_plantas"("plantas" "jsonb", "historico" "jsonb") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."m2_aplicar_calibracao_plantas"("plantas" "jsonb", "historico" "jsonb") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."m2_ativar_carga_vizinhanca"("p_fonte" "public"."m2_fonte_vizinhanca", "p_carga" "uuid", "p_referencia" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_ativar_carga_vizinhanca"("p_fonte" "public"."m2_fonte_vizinhanca", "p_carga" "uuid", "p_referencia" "text") TO "service_role";
 
 
 
@@ -2757,6 +3024,16 @@ GRANT ALL ON FUNCTION "public"."m2_vendas_remover_obsoletas"("manter" "uuid"[]) 
 
 
 
+REVOKE ALL ON FUNCTION "public"."m2_vizinhanca_predio"("p_predio_id" "uuid", "p_raio_escolas_m" integer, "p_raio_comercio_m" integer, "p_escolas_listadas" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_vizinhanca_predio"("p_predio_id" "uuid", "p_raio_escolas_m" integer, "p_raio_comercio_m" integer, "p_escolas_listadas" integer) TO "service_role";
+
+
+
+GRANT SELECT ON TABLE "public"."m2_cargas_vizinhanca" TO "authenticated";
+GRANT ALL ON TABLE "public"."m2_cargas_vizinhanca" TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."m2_bairros" TO "service_role";
 GRANT SELECT ON TABLE "public"."m2_bairros" TO "anon";
 GRANT SELECT ON TABLE "public"."m2_bairros" TO "authenticated";
@@ -2807,6 +3084,16 @@ GRANT INSERT("criada_por") ON TABLE "public"."m2_chaves_api" TO "authenticated";
 
 
 GRANT ALL ON TABLE "public"."m2_clientes" TO "service_role";
+
+
+
+GRANT SELECT ON TABLE "public"."m2_comercios" TO "authenticated";
+GRANT ALL ON TABLE "public"."m2_comercios" TO "service_role";
+
+
+
+GRANT SELECT ON TABLE "public"."m2_escolas" TO "authenticated";
+GRANT ALL ON TABLE "public"."m2_escolas" TO "service_role";
 
 
 

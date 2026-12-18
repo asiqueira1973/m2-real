@@ -29,8 +29,11 @@ export const VARIAVEIS_AGREGADOS = {
 /** Colunas do CNEFE usadas na ligação (dicionário do CNEFE 2022). */
 export const COLUNAS_CNEFE = ["COD_MUNICIPIO", "COD_SETOR", "CEP", "NOM_TIPO_SEGLOGR", "NOM_TITULO_SEGLOGR", "NOM_SEGLOGR", "NUM_ENDERECO", "LATITUDE", "LONGITUDE"] as const;
 
-/** Parser comum: ";", ISO-8859-1, cabeçalho em maiúsculas, linhas com contagem de colunas irregular toleradas. */
-function csv(input: Readable, obrigatorias: readonly string[], arquivo: string) {
+/**
+ * Parser comum: ";", ISO-8859-1, cabeçalho em maiúsculas, linhas com contagem de colunas irregular toleradas.
+ * Também lê o Censo Escolar do INEP (8.23), no mesmo formato. Lança erro se faltar coluna obrigatória.
+ */
+export function csv(input: Readable, obrigatorias: readonly string[], arquivo: string) {
   return input.pipe(
     parse({
       delimiter: ";", encoding: "latin1", bom: true, relax_quotes: true, relax_column_count: true, trim: true,

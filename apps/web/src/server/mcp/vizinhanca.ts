@@ -1,0 +1,129 @@
+/**
+ * Escolas e comércio perto do prédio (regra 11.27, passos 4 a 6; épico 8.23). Recebe o que
+ * m2_vizinhanca_predio devolve e monta o campo `vizinhanca` e o parágrafo que fecha a história do prédio.
+ * Função pura, testada sem banco.
+ */
+import { VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_ESCOLAS_M } from "@m2-real/ingestao/regras";
+
+/** Escola como m2_vizinhanca_predio devolve. */
+export interface EscolaRpc {
+  nome: string;
+  rede: "federal" | "estadual" | "municipal" | "particular";
+  infantil: boolean;
+  fundamental: boolean;
+  medio: boolean;
+  distancia_m: number;
+}
+
+/** Resposta de m2_vizinhanca_predio (nula quando o prédio não tem coordenadas). */
+export interface VizinhancaRpc {
+  escolas_referencia: string | null;
+  escolas_total: number;
+  escolas_publicas: number;
+  escolas_particulares: number;
+  escolas: EscolaRpc[] | null;
+  comercio_referencia: string | null;
+  comercio: Partial<Record<GrupoComercio, number>> | null;
+}
+
+type GrupoComercio = "mercado" | "padaria" | "farmacia" | "restaurante_bar" | "academia";
+
+/** Grupos do comércio, na ordem do texto, com singular e plural. */
+const GRUPOS: readonly { grupo: GrupoComercio; campo: string; um: string; varios: string }[] = [
+  { grupo: "mercado", campo: "mercados", um: "mercado", varios: "mercados" },
+  { grupo: "padaria", campo: "padarias", um: "padaria", varios: "padarias" },
+  { grupo: "farmacia", campo: "farmacias", um: "farmácia", varios: "farmácias" },
+  { grupo: "restaurante_bar", campo: "restaurantes_e_bares", um: "restaurante ou bar", varios: "restaurantes e bares" },
+  { grupo: "academia", campo: "academias", um: "academia", varios: "academias" },
+];
+
+/** Siglas que o INEP usa no nome e que ficam em maiúsculas (EMEI, EMEF, EE, CEI...). */
+const SIGLAS = new Set(["EMEI", "EMEF", "EMEFM", "EMEBS", "CEI", "CEU", "CEMEI", "CMEI", "EE", "ETEC", "CIEJA", "CEEJA", "EFM", "EF", "EI", "EM", "SESI", "SENAI", "SENAC", "IFSP", "II", "III", "IV"]);
+const MINUSCULAS = new Set(["DE", "DA", "DO", "DAS", "DOS", "E"]);
+
+/**
+ * Nome da escola para leitura: o INEP publica em maiúsculas ("EMEI ANTONIO BRANCO LEFEVRE PROF"); as
+ * palavras viram iniciais maiúsculas, as siglas e letras soltas ficam como estão. Não acrescenta nem tira
+ * palavra (princípio 5). Recebe: o nome do INEP. Devolve: o nome legível.
+ */
+export function schoolName(nome: string): string {
+  return nome
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((p, i) => {
+      if (SIGLAS.has(p) || p.length === 1) return p;
+      if (i > 0 && MINUSCULAS.has(p)) return p.toLowerCase();
+      return p.charAt(0) + p.slice(1).toLowerCase();
+    })
+    .join(" ");
+}
+
+/** Rede por extenso, deixando claro se é pública (pedido do usuário, 17/12/2026). */
+const REDE: Record<EscolaRpc["rede"], string> = { federal: "pública federal", estadual: "pública estadual", municipal: "pública municipal", particular: "particular" };
+
+/** Etapas da escola, por extenso. */
+function stages(e: EscolaRpc): string[] {
+  return [e.infantil && "educação infantil", e.fundamental && "ensino fundamental", e.medio && "ensino médio"].filter((x): x is string => Boolean(x));
+}
+
+/** Distância para o texto, de 10 em 10 m (a posição vem do CNEFE, não é exata ao metro). */
+const metros = (m: number) => `${Math.max(10, Math.round(m / 10) * 10)} m`;
+
+/** Raio para o texto: "1 km", "500 m". */
+const raio = (m: number) => (m % 1000 === 0 ? `${m / 1000} km` : `${m} m`);
+
+/** "a, b e c". */
+const lista = (itens: readonly string[]) => (itens.length <= 1 ? (itens[0] ?? "") : `${itens.slice(0, -1).join(", ")} e ${itens.at(-1)}`);
+
+/**
+ * Vizinhança do prédio (11.27). Recebe: a resposta de m2_vizinhanca_predio. Devolve: escolas (contagem,
+ * públicas e particulares, as mais próximas com nome, rede, etapas e distância), comércio por grupo, as
+ * fontes e o texto — ou nulo se o prédio não tem coordenadas ou nenhuma das cargas existe.
+ */
+export function neighborhood(v: VizinhancaRpc | null) {
+  if (!v || (!v.escolas_referencia && !v.comercio_referencia)) return null;
+  const frases: string[] = [];
+
+  let escolas = null;
+  if (v.escolas_referencia) {
+    const proximas = (v.escolas ?? []).map((e) => ({ nome: schoolName(e.nome), rede: REDE[e.rede], publica: e.rede !== "particular", etapas: stages(e), distancia_m: e.distancia_m }));
+    escolas = {
+      raio_m: VIZINHANCA_RAIO_ESCOLAS_M,
+      total: Number(v.escolas_total),
+      publicas: Number(v.escolas_publicas),
+      particulares: Number(v.escolas_particulares),
+      mais_proximas: proximas,
+      fonte: `${v.escolas_referencia}, escolas de educação básica em atividade, localizadas pelo CNEFE 2022 (IBGE)`,
+    };
+    if (escolas.total === 0) frases.push(`Não há escola de educação básica localizada a até ${raio(VIZINHANCA_RAIO_ESCOLAS_M)}.`);
+    else {
+      const p = escolas.publicas, q = escolas.particulares;
+      const redes = [p && `${p} ${p === 1 ? "pública" : "públicas"}`, q && `${q} ${q === 1 ? "particular" : "particulares"}`].filter(Boolean) as string[];
+      const perto = proximas[0]!;
+      frases.push(
+        `A até ${raio(VIZINHANCA_RAIO_ESCOLAS_M)} há ${escolas.total === 1 ? "1 escola" : `${escolas.total} escolas`} de educação básica (${lista(redes)}); ` +
+          `a mais próxima é ${perto.nome} (${perto.rede}${perto.etapas.length ? `, ${lista(perto.etapas)}` : ""}), a ${metros(perto.distancia_m)}.`,
+      );
+    }
+  }
+
+  let comercio = null;
+  if (v.comercio_referencia) {
+    const conta = (g: GrupoComercio) => Number(v.comercio?.[g] ?? 0);
+    comercio = {
+      raio_m: VIZINHANCA_RAIO_COMERCIO_M,
+      ...Object.fromEntries(GRUPOS.map((g) => [g.campo, conta(g.grupo)])),
+      fonte: `${v.comercio_referencia}, empresas ativas pelo CNAE principal, localizadas pelo CNEFE 2022 (IBGE)`,
+      // 11.27, passo 5: "ativa" na Receita não quer dizer aberta hoje.
+      aviso: "Empresa ativa na Receita não quer dizer loja aberta hoje.",
+    };
+    const itens = GRUPOS.filter((g) => conta(g.grupo) > 0).map((g) => `${conta(g.grupo)} ${conta(g.grupo) === 1 ? g.um : g.varios}`);
+    frases.push(itens.length
+      ? `A até ${raio(VIZINHANCA_RAIO_COMERCIO_M)}, a Receita Federal registra empresas ativas de ${lista(itens)}.`
+      : `A até ${raio(VIZINHANCA_RAIO_COMERCIO_M)}, a Receita Federal não registra empresa ativa de mercado, padaria, farmácia, restaurante ou academia.`);
+  }
+
+  return { ...(escolas ? { escolas } : {}), ...(comercio ? { comercio } : {}), texto: frases.join(" ") };
+}
+
+export type Vizinhanca = NonNullable<ReturnType<typeof neighborhood>>;
