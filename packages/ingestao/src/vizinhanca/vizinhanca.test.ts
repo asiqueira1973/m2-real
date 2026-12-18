@@ -3,7 +3,7 @@
 import { Readable } from "node:stream";
 import { describe, expect, it } from "vitest";
 import { classifyEstablishment, readCompanies, readEstablishments, readSchools, splitReceitaLine, tradeName, type ComercioReceita, type EscolaInep, type LeituraEmpresas, type LeituraReceita } from "./leitor.js";
-import { commerceName, countLocated, findNeighborhoodFiles, locate, receitaReference } from "./rotina.js";
+import { checkCompaniesRead, commerceName, countLocated, nameStatus, findNeighborhoodFiles, locate, receitaReference } from "./rotina.js";
 
 const fluxo = (linhas: string[]) => Readable.from([Buffer.from(linhas.join("\r\n") + "\r\n", "latin1")]);
 
@@ -111,6 +111,8 @@ describe("8.25: nome fantasia do comércio, sem firma de uma pessoa só", () => 
     expect(tradeName("12.345.678 00012345678")).toBeNull();
     expect(tradeName("MERCADO 123.456.789-01")).toBeNull();
     expect(tradeName("PADARIA 24 HORAS")).toBe("PADARIA 24 HORAS");
+    // Verificação de 18/12/2026: CPF separado por espaços também é dado de pessoa.
+    expect(tradeName("MERCADO 123 456 789 01")).toBeNull();
   });
 
   it("lê a natureza jurídica só dos CNPJs procurados, contando do fim (a razão social pode ter aspas)", async () => {
@@ -127,6 +129,31 @@ describe("8.25: nome fantasia do comércio, sem firma de uma pessoa só", () => 
     expect(conta).toEqual({ linhas: 5, achadas: 3, ilegiveis: 1 });
     expect([...achados].sort()).toEqual(["11111111", "22222222", "33333333"]);
     expect([...dePessoa].sort()).toEqual(["22222222", "33333333"]);
+  });
+
+  it("não aceita natureza que não tem 4 dígitos: coluna nova no fim do layout fica ilegível, sem nome", async () => {
+    const dePessoa = new Set<string>();
+    const achados = new Set<string>();
+    const conta: LeituraEmpresas = { linhas: 0, achadas: 0, ilegiveis: 0 };
+    // Uma coluna a mais no fim desloca a leitura para a qualificação ("50"): não pode virar "não é de pessoa".
+    await readCompanies(fluxo([linhaEmpresa("22222222", "2135") + ';"X"']), new Set(["22222222"]), dePessoa, achados, conta);
+    expect(conta).toEqual({ linhas: 1, achadas: 0, ilegiveis: 1 });
+    expect(achados.size).toBe(0);
+  });
+
+  it("para a carga se as Empresas não acharem quase todos os CNPJs do comércio (layout mudou)", () => {
+    expect(() => checkCompaniesRead(1000, { linhas: 5000, achadas: 990, ilegiveis: 10 })).not.toThrow();
+    expect(() => checkCompaniesRead(1000, { linhas: 5000, achadas: 10, ilegiveis: 990 })).toThrow(/Empresas/);
+    expect(() => checkCompaniesRead(0, { linhas: 0, achadas: 0, ilegiveis: 0 })).not.toThrow();
+  });
+
+  it("separa no resumo quem ficou sem nome por não ter a empresa achada", () => {
+    const achados = new Set(["11111111", "22222222"]);
+    const dePessoa = new Set(["22222222"]);
+    expect(nameStatus({ cnpj_basico: "11111111", nome_fantasia: "PADARIA" }, dePessoa, achados)).toBe("com_nome");
+    expect(nameStatus({ cnpj_basico: "22222222", nome_fantasia: "DOCES" }, dePessoa, achados)).toBe("de_pessoa");
+    expect(nameStatus({ cnpj_basico: "99999999", nome_fantasia: "X" }, dePessoa, achados)).toBe("sem_empresa");
+    expect(nameStatus({ cnpj_basico: "11111111", nome_fantasia: null }, dePessoa, achados)).toBe("sem_nome");
   });
 
   it("grava o nome só de empresa achada que não é firma de uma pessoa só", () => {
