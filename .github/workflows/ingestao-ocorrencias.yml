@@ -1,0 +1,47 @@
+# Ocorrências registradas perto do prédio (épico 8.24; regra 11.28): TODO MÊS, dia 28, e manual.
+# A SSP-SP atualiza as planilhas do ano corrente por volta do dia 26 (medido: arquivos de 2026 modificados
+# em 26/11/2026, com dados até outubro). Baixa SPDadosCriminais e CelularesSubtraidos do ano corrente e do
+# anterior (a janela de 12 meses cruza a virada do ano) e roda `npm run ingestao -- ocorrencias <pasta>`.
+# A carga nova só vira a ativa no fim (m2_ativar_carga_vizinhanca): se algo falhar, fica a do mês anterior.
+name: ingestao-ocorrencias
+on:
+  schedule:
+    - cron: "13 7 28 * *"
+  workflow_dispatch:
+concurrency: { group: ingestao-ocorrencias, cancel-in-progress: false }
+# Token do GitHub só com leitura do código (a carga não escreve no repositório).
+permissions:
+  contents: read
+jobs:
+  ocorrencias:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      # As strings compartilhadas de uma planilha anual (~200 MB) ficam em memória durante a leitura.
+      NODE_OPTIONS: --max-old-space-size=6144
+      SSP_URL: https://www.portal.ssp.sp.gov.br/assets/estatistica/transparencia
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Baixar as planilhas da SSP-SP
+        run: |
+          D="$RUNNER_TEMP/ssp"; mkdir -p "$D"
+          baixa() { curl -fsS --retry 4 --retry-delay 20 -o "$D/$2" "$SSP_URL/$1/$2"; }
+          ANO=$(date -u +%Y)
+          # Em janeiro, o arquivo do ano novo pode ainda não existir: aí valem o ano anterior e o de antes dele.
+          if baixa spDados "SPDadosCriminais_${ANO}.xlsx"; then
+            baixa baseDados/celularesSub "CelularesSubtraidos_${ANO}.xlsx"
+            ANOS="$((ANO - 1))"
+          else
+            ANOS="$((ANO - 1)) $((ANO - 2))"
+          fi
+          for a in $ANOS; do
+            baixa spDados "SPDadosCriminais_${a}.xlsx"
+            baixa baseDados/celularesSub "CelularesSubtraidos_${a}.xlsx"
+          done
+          ls -la "$D"
+      - run: npm run ingestao -- ocorrencias "$RUNNER_TEMP/ssp"

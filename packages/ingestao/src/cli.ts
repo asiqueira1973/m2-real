@@ -2,7 +2,7 @@
  * Ponto de entrada da ingestão: `tsx src/cli.ts <rotina> [argumentos]` (seção 18.3).
  *
  * Valida o nome da rotina contra a seção 4.4 e despacha. Ligadas: 8.2 (iptu), 8.3 (itbi), 8.4 e 8.6 (calibracao), 8.5 (anuncios), 8.5.1 (leiloes)
- * a vigia (observabilidade O3), o ipca (8.21; regra 11.25), que também roda ao fim da carga do ITBI, o censo (8.22; regra 11.26), carga avulsa do Censo 2022, e a vizinhanca (8.23; regra 11.27), escolas e comércio, todo mês.
+ * a vigia (observabilidade O3), o ipca (8.21; regra 11.25), que também roda ao fim da carga do ITBI, o censo (8.22; regra 11.26), carga avulsa do Censo 2022, a vizinhanca (8.23; regra 11.27), escolas e comércio, todo mês, e as ocorrencias (8.24; regra 11.28), roubos e furtos registrados pela SSP-SP, todo mês.
  * Variáveis de ambiente: .env.local na raiz (carregado pelo script "cli"), seção 18.4.
  */
 import { appendFileSync } from "node:fs";
@@ -105,6 +105,19 @@ export async function main(argv: readonly string[]): Promise<number> {
       console.log(`${e.referencia}: ${e.lidas} escolas lidas, ${e.gravadas} gravadas (${metodos(e.por_metodo)}). Por rede: ${JSON.stringify(e.por_rede)}.`);
       console.log(`${c.referencia}: ${c.arquivos} arquivos, ${c.leitura.linhas} linhas, ${c.leitura.ativas_nos_grupos} ativas nos grupos, ${c.leitura.apartamento} fora por apartamento, ${c.leitura.ilegiveis} ilegíveis.`);
       console.log(`Comércio gravado: ${c.gravados} (${metodos(c.por_metodo)}). Por grupo: ${JSON.stringify(c.por_grupo)}.`);
+      return 0;
+    }
+    // 8.24 (11.28): ocorrências registradas perto do prédio, fora da 4.4 (workflow mensal). Uso: ocorrencias <pasta>.
+    if (argv[0] === "ocorrencias") {
+      if (!argv[1]) throw new Error("Informe a pasta com as planilhas da SSP: npm run ingestao -- ocorrencias <pasta>");
+      const { runOccurrences } = await import("./ocorrencias/rotina.js");
+      const r = await runOccurrences(createServiceClient(), userPath(argv[1]));
+      for (const [nome, l] of Object.entries(r.leitura)) {
+        console.log(`${nome}: ${l.linhas} linhas, ${l.nos_grupos} de roubo ou furto, ${l.sem_posicao} sem posição, ${l.fora_da_caixa} longe dos prédios, ${l.repetidas} repetidas, ${l.ocorrencias} usadas.`);
+      }
+      console.log(`${r.referencia}: ${r.na_janela} ocorrências na janela. Por grupo: ${JSON.stringify(r.por_grupo)}.`);
+      if (r.sem_celular_no_ultimo_mes) console.log("Aviso: a planilha de celulares ainda não tem o último mês da de crimes.");
+      console.log(`Prédios: ${r.predios}, gravados ${r.gravados}. Mediana por prédio: ${JSON.stringify(r.mediana_por_predio)}.`);
       return 0;
     }
     const { rotina, args } = parseArgs(argv);

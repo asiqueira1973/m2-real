@@ -25,10 +25,11 @@ import { z } from "zod";
 import { decade, medianSummary, pickComparables } from "./calculos";
 import {
   appraisalBuilding, buildingFile, buildingListings, buildingName, buildingSales, buildingNeighborhood, buildingSurroundings, buildingUnits, comparableCandidates, currentCoverage, ipcaSeries,
-  lastCalibration, latestSaleDate, neighborhoodListings, neighborhoodStats, plantSales, searchBuilding,
+  buildingOccurrences, lastCalibration, latestSaleDate, neighborhoodListings, neighborhoodStats, plantSales, searchBuilding,
 } from "./dados";
 import { surroundings, type Entorno } from "./entorno";
 import { neighborhood, type Vizinhanca } from "./vizinhanca";
+import { occurrences, type Ocorrencias } from "./ocorrencias";
 import { aboutPayload } from "./sobre";
 
 /** 13.2: fonte de toda resposta. */
@@ -219,10 +220,10 @@ type PredioHistoria = { id: string; endereco: string; bairro: string | null; ano
  */
 async function storyFields(db: M2Client, p: PredioHistoria, agora = new Date()): Promise<Record<string, unknown>> {
   try {
-    const [vendas, ipca, anuncios, cobertura, entorno, vizinhanca] = await Promise.all([
-      buildingSales(db, p.id, null, agora), ipcaSeries(db), buildingListings(db, p.id), currentCoverage(db), surroundingsFor(db, p.id), neighborhoodFor(db, p.id),
+    const [vendas, ipca, anuncios, cobertura, entorno, vizinhanca, ocorrencias] = await Promise.all([
+      buildingSales(db, p.id, null, agora), ipcaSeries(db), buildingListings(db, p.id), currentCoverage(db), surroundingsFor(db, p.id), neighborhoodFor(db, p.id), occurrencesFor(db, p.id),
     ]);
-    return storyFrom(p, withInflation(vendas, ipca), buildingName(anuncios), cobertura, agora, entorno, vizinhanca);
+    return storyFrom(p, withInflation(vendas, ipca), buildingName(anuncios), cobertura, agora, entorno, vizinhanca, ocorrencias);
   } catch (erro) {
     console.error(`História do prédio ${p.id} indisponível: ${(erro as Error).message}`);
     return {};
@@ -256,19 +257,33 @@ async function neighborhoodFor(db: M2Client, predioId: string): Promise<Vizinhan
 }
 
 /**
- * Monta historia, liquidez, entorno e vizinhança a partir das leituras já feitas. Os parágrafos do entorno
- * (11.26) e da vizinhança (11.27) fecham o texto da história; os campos `entorno` e `vizinhanca` trazem os
- * números e as fontes.
+ * Ocorrências registradas perto do prédio (regra 11.28; épico 8.24). Recebe: cliente e prédio. Devolve: as
+ * ocorrências, ou nulo sem carga ou se a leitura falhar (é acréscimo: não derruba a resposta).
  */
-function storyFrom(p: PredioHistoria, vendas: readonly VendaAval[], nome: string | null, cobertura: readonly { bairro_nome: string; vendas_24m: number }[], agora: Date, entorno: Entorno | null, vizinhanca: Vizinhanca | null) {
+async function occurrencesFor(db: M2Client, predioId: string): Promise<Ocorrencias | null> {
+  try {
+    return occurrences(await buildingOccurrences(db, predioId));
+  } catch (erro) {
+    console.error(`Ocorrências do prédio ${predioId} indisponíveis: ${(erro as Error).message}`);
+    return null;
+  }
+}
+
+/**
+ * Monta historia, liquidez, entorno, vizinhança e ocorrências a partir das leituras já feitas. Os parágrafos do entorno
+ * (11.26), da vizinhança (11.27) e das ocorrências (11.28) fecham o texto da história; os campos `entorno`,
+ * `vizinhanca` e `ocorrencias` trazem os números e as fontes.
+ */
+function storyFrom(p: PredioHistoria, vendas: readonly VendaAval[], nome: string | null, cobertura: readonly { bairro_nome: string; vendas_24m: number }[], agora: Date, entorno: Entorno | null, vizinhanca: Vizinhanca | null, ocorrencias: Ocorrencias | null = null) {
   const desde12 = monthsBefore(agora, LIQUIDEZ_MESES);
   const historia = buildingStory({ nome, endereco: p.endereco, bairro: p.bairro, ano_construcao: p.ano_construcao, qtd_pavimentos: p.qtd_pavimentos, total_unidades: p.total_unidades }, vendas, agora);
-  const texto = [historia.texto, entorno?.texto, vizinhanca?.texto].filter(Boolean).join(" ");
+  const texto = [historia.texto, entorno?.texto, vizinhanca?.texto, ocorrencias?.texto].filter(Boolean).join(" ");
   return {
     historia: { ...historia, texto },
     liquidez: liquidity({ vendas12m: vendas.filter((v) => v.data >= desde12).length, unidades: p.total_unidades, cobertura, bairro: p.bairro }),
     ...(entorno ? { entorno } : {}),
     ...(vizinhanca ? { vizinhanca } : {}),
+    ...(ocorrencias ? { ocorrencias } : {}),
   };
 }
 
@@ -325,14 +340,14 @@ async function askingMarginFor(db: M2Client, bairroId: number, anuncios: readonl
 async function appraisalResponse(db: M2Client, x: Entrada<"avaliar_apartamento">, ctx: ContextoMcp, agora = new Date()): Promise<Record<string, unknown>> {
   const b = await appraisalBuilding(db, x.predio_id);
   if (!b) return { mensagem: MENSAGENS_MCP.predioNaoEncontrado };
-  const [todas, ipca, anuncios, cobertura, unidades, entorno, vizinhanca] = await Promise.all([
+  const [todas, ipca, anuncios, cobertura, unidades, entorno, vizinhanca, ocorrencias] = await Promise.all([
     buildingSales(db, x.predio_id, null, agora), ipcaSeries(db), buildingListings(db, x.predio_id), currentCoverage(db),
-    x.unidade ? buildingUnits(db, x.predio_id) : Promise.resolve([]), surroundingsFor(db, x.predio_id), neighborhoodFor(db, x.predio_id),
+    x.unidade ? buildingUnits(db, x.predio_id) : Promise.resolve([]), surroundingsFor(db, x.predio_id), neighborhoodFor(db, x.predio_id), occurrencesFor(db, x.predio_id),
   ]);
   const vendas = withInflation(todas, ipca);
   const p = b.predio;
   const nome = buildingName(anuncios);
-  const extras = storyFrom(p, vendas, nome, cobertura, agora, entorno, vizinhanca);
+  const extras = storyFrom(p, vendas, nome, cobertura, agora, entorno, vizinhanca, ocorrencias);
   const calibracao = await calibrationField(db, x.predio_id, ctx);
   const cabecalho = { predio_id: p.id, endereco: p.endereco, bairro: p.bairro, nome };
 

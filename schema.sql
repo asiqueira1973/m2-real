@@ -70,7 +70,8 @@ ALTER TYPE "public"."m2_fonte_dado" OWNER TO "postgres";
 
 CREATE TYPE "public"."m2_fonte_vizinhanca" AS ENUM (
     'escolas',
-    'comercios'
+    'comercios',
+    'ocorrencias'
 );
 
 
@@ -199,12 +200,15 @@ begin
   if v_ativa is null then
     return 0;
   end if;
-  if p_fonte = 'escolas' then
+  if p_fonte::text = 'escolas' then
     with alvo as (select id from public.m2_escolas where carga <> v_ativa limit p_limite)
     delete from public.m2_escolas e using alvo where e.id = alvo.id;
-  else
+  elsif p_fonte::text = 'comercios' then
     with alvo as (select id from public.m2_comercios where carga <> v_ativa limit p_limite)
     delete from public.m2_comercios c using alvo where c.id = alvo.id;
+  else
+    with alvo as (select carga, predio_id from public.m2_ocorrencias_predio where carga <> v_ativa limit p_limite)
+    delete from public.m2_ocorrencias_predio o using alvo where o.carga = alvo.carga and o.predio_id = alvo.predio_id;
   end if;
   get diagnostics v_apagadas = row_count;
   return v_apagadas;
@@ -266,30 +270,33 @@ $$;
 ALTER FUNCTION "public"."m2_aplicar_calibracao_plantas"("plantas" "jsonb", "historico" "jsonb") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."m2_ativar_carga_vizinhanca"("p_fonte" "public"."m2_fonte_vizinhanca", "p_carga" "uuid", "p_referencia" "text") RETURNS integer
+CREATE OR REPLACE FUNCTION "public"."m2_ativar_carga_vizinhanca"("p_fonte" "public"."m2_fonte_vizinhanca", "p_carga" "uuid", "p_referencia" "text", "p_registros" integer DEFAULT NULL::integer) RETURNS integer
     LANGUAGE "plpgsql"
     SET "search_path" TO ''
     AS $$
 declare
   v_linhas integer;
 begin
-  if p_fonte = 'escolas' then
+  -- Comparação pelo texto: o valor 'ocorrencias' nasce nesta migration (11.28).
+  if p_fonte::text = 'escolas' then
     select count(*) into v_linhas from public.m2_escolas where carga = p_carga;
-  else
+  elsif p_fonte::text = 'comercios' then
     select count(*) into v_linhas from public.m2_comercios where carga = p_carga;
+  else
+    select count(*) into v_linhas from public.m2_ocorrencias_predio where carga = p_carga;
   end if;
   if v_linhas = 0 then
     raise exception 'Carga % de % sem linhas: a carga ativa não foi trocada.', p_carga, p_fonte;
   end if;
-  insert into public.m2_cargas_vizinhanca (fonte, carga, referencia, linhas)
-  values (p_fonte, p_carga, p_referencia, v_linhas)
-  on conflict (fonte) do update set carga = excluded.carga, referencia = excluded.referencia, linhas = excluded.linhas;
+  insert into public.m2_cargas_vizinhanca (fonte, carga, referencia, linhas, registros)
+  values (p_fonte, p_carga, p_referencia, v_linhas, p_registros)
+  on conflict (fonte) do update set carga = excluded.carga, referencia = excluded.referencia, linhas = excluded.linhas, registros = excluded.registros;
   return v_linhas;
 end;
 $$;
 
 
-ALTER FUNCTION "public"."m2_ativar_carga_vizinhanca"("p_fonte" "public"."m2_fonte_vizinhanca", "p_carga" "uuid", "p_referencia" "text") OWNER TO "postgres";
+ALTER FUNCTION "public"."m2_ativar_carga_vizinhanca"("p_fonte" "public"."m2_fonte_vizinhanca", "p_carga" "uuid", "p_referencia" "text", "p_registros" integer) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."m2_atualizar_atualizado_em"() RETURNS "trigger"
@@ -1287,6 +1294,57 @@ $$;
 ALTER FUNCTION "public"."m2_normalizar_endereco"("texto" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."m2_ocorrencias_predio"("p_predio_id" "uuid") RETURNS "jsonb"
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO ''
+    AS $$
+  with ativa as (
+    -- Pelo texto: o valor 'ocorrencias' nasce nesta mesma migration (11.28).
+    select carga, referencia, registros from public.m2_cargas_vizinhanca where fonte::text = 'ocorrencias'
+  ),
+  alvo as (
+    select o.*, p.bairro_id
+      from public.m2_ocorrencias_predio o
+      join public.m2_predios p on p.id = o.predio_id
+      join ativa a on a.carga = o.carga
+     where o.predio_id = p_predio_id
+  ),
+  bairro as (
+    select count(*) as predios,
+           percentile_cont(0.5) within group (order by o.roubos) as roubos,
+           percentile_cont(0.5) within group (order by o.furtos) as furtos,
+           percentile_cont(0.5) within group (order by o.roubos_veiculo) as roubos_veiculo,
+           percentile_cont(0.5) within group (order by o.furtos_veiculo) as furtos_veiculo,
+           percentile_cont(0.5) within group (order by o.roubos_celular) as roubos_celular,
+           percentile_cont(0.5) within group (order by o.furtos_celular) as furtos_celular
+      from public.m2_ocorrencias_predio o
+      join public.m2_predios p on p.id = o.predio_id
+      join ativa a on a.carga = o.carga
+      join alvo t on t.bairro_id = p.bairro_id
+  )
+  select case when not exists (select 1 from alvo) then null else (
+    select jsonb_build_object(
+      'referencia', a.referencia,
+      'boletins', a.registros,
+      'roubos', t.roubos, 'furtos', t.furtos,
+      'roubos_veiculo', t.roubos_veiculo, 'furtos_veiculo', t.furtos_veiculo,
+      'roubos_celular', t.roubos_celular, 'furtos_celular', t.furtos_celular,
+      'bairro', (select nome from public.m2_bairros where id = t.bairro_id),
+      'predios_bairro', b.predios,
+      'mediana_bairro', jsonb_build_object(
+        'roubos', round(b.roubos), 'furtos', round(b.furtos),
+        'roubos_veiculo', round(b.roubos_veiculo), 'furtos_veiculo', round(b.furtos_veiculo),
+        'roubos_celular', round(b.roubos_celular), 'furtos_celular', round(b.furtos_celular)
+      )
+    )
+    from alvo t, ativa a, bairro b
+  ) end;
+$$;
+
+
+ALTER FUNCTION "public"."m2_ocorrencias_predio"("p_predio_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."m2_registra_cliente_oauth"("p_nome" "text", "p_redirect_uris" "text"[], "p_limite_hora" integer, "p_dias_sem_uso" integer) RETURNS "uuid"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -1611,7 +1669,9 @@ CREATE TABLE IF NOT EXISTS "public"."m2_cargas_vizinhanca" (
     "linhas" integer NOT NULL,
     "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
     "atualizado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
-    CONSTRAINT "m2_cargas_vizinhanca_linhas_check" CHECK (("linhas" >= 0))
+    "registros" integer,
+    CONSTRAINT "m2_cargas_vizinhanca_linhas_check" CHECK (("linhas" >= 0)),
+    CONSTRAINT "m2_cargas_vizinhanca_registros_check" CHECK (("registros" >= 0))
 );
 
 
@@ -1619,6 +1679,11 @@ ALTER TABLE "public"."m2_cargas_vizinhanca" OWNER TO "postgres";
 
 
 COMMENT ON TABLE "public"."m2_cargas_vizinhanca" IS 'Carga ativa das escolas e do comércio perto do prédio (regra 11.27; épico 8.23).';
+
+
+
+COMMENT ON COLUMN "public"."m2_cargas_vizinhanca"."registros" IS 'Registros da fonte usados na carga; nas ocorrências, os boletins da janela (regra 11.28; épico 8.24).';
+
 
 
 CREATE TABLE IF NOT EXISTS "public"."m2_censo_setores" (
@@ -1745,6 +1810,7 @@ ALTER TABLE "public"."m2_escolas" OWNER TO "postgres";
 COMMENT ON TABLE "public"."m2_escolas" IS 'Escolas de educação básica do Censo Escolar (INEP), localizadas pelo CNEFE 2022 (regra 11.27; épico 8.23).';
 
 
+
 CREATE TABLE IF NOT EXISTS "public"."m2_execucoes_ingestao" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "fonte" "public"."m2_fonte_dado" NOT NULL,
@@ -1854,6 +1920,32 @@ CREATE TABLE IF NOT EXISTS "public"."m2_oauth_codigos" (
 
 
 ALTER TABLE "public"."m2_oauth_codigos" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."m2_ocorrencias_predio" (
+    "carga" "uuid" NOT NULL,
+    "predio_id" "uuid" NOT NULL,
+    "roubos" integer NOT NULL,
+    "furtos" integer NOT NULL,
+    "roubos_veiculo" integer NOT NULL,
+    "furtos_veiculo" integer NOT NULL,
+    "roubos_celular" integer NOT NULL,
+    "furtos_celular" integer NOT NULL,
+    "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "m2_ocorrencias_predio_furtos_celular_check" CHECK (("furtos_celular" >= 0)),
+    CONSTRAINT "m2_ocorrencias_predio_furtos_check" CHECK (("furtos" >= 0)),
+    CONSTRAINT "m2_ocorrencias_predio_furtos_veiculo_check" CHECK (("furtos_veiculo" >= 0)),
+    CONSTRAINT "m2_ocorrencias_predio_roubos_celular_check" CHECK (("roubos_celular" >= 0)),
+    CONSTRAINT "m2_ocorrencias_predio_roubos_check" CHECK (("roubos" >= 0)),
+    CONSTRAINT "m2_ocorrencias_predio_roubos_veiculo_check" CHECK (("roubos_veiculo" >= 0))
+);
+
+
+ALTER TABLE "public"."m2_ocorrencias_predio" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."m2_ocorrencias_predio" IS 'Boletins de roubo e furto da SSP-SP a até 500 m do prédio nos últimos 12 meses publicados, só a contagem (regra 11.28; épico 8.24).';
+
 
 
 CREATE TABLE IF NOT EXISTS "public"."m2_perfis" (
@@ -2135,6 +2227,11 @@ ALTER TABLE ONLY "public"."m2_oauth_codigos"
 
 
 
+ALTER TABLE ONLY "public"."m2_ocorrencias_predio"
+    ADD CONSTRAINT "m2_ocorrencias_predio_pkey" PRIMARY KEY ("carga", "predio_id");
+
+
+
 ALTER TABLE ONLY "public"."m2_perfis"
     ADD CONSTRAINT "m2_perfis_pkey" PRIMARY KEY ("id");
 
@@ -2294,6 +2391,10 @@ CREATE INDEX "m2_oauth_codigos_oauth_cliente_idx" ON "public"."m2_oauth_codigos"
 
 
 CREATE INDEX "m2_oauth_codigos_token_idx" ON "public"."m2_oauth_codigos" USING "btree" ("token_id");
+
+
+
+CREATE INDEX "m2_ocorrencias_predio_predio" ON "public"."m2_ocorrencias_predio" USING "btree" ("predio_id");
 
 
 
@@ -2537,6 +2638,11 @@ ALTER TABLE ONLY "public"."m2_oauth_codigos"
 
 
 
+ALTER TABLE ONLY "public"."m2_ocorrencias_predio"
+    ADD CONSTRAINT "m2_ocorrencias_predio_predio_id_fkey" FOREIGN KEY ("predio_id") REFERENCES "public"."m2_predios"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."m2_perfis"
     ADD CONSTRAINT "m2_perfis_id_fkey" FOREIGN KEY ("id") REFERENCES "auth"."users"("id") ON DELETE CASCADE;
 
@@ -2742,6 +2848,13 @@ ALTER TABLE "public"."m2_oauth_clientes" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."m2_oauth_codigos" ENABLE ROW LEVEL SECURITY;
 
 
+ALTER TABLE "public"."m2_ocorrencias_predio" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "m2_ocorrencias_predio_leitura_admin" ON "public"."m2_ocorrencias_predio" FOR SELECT TO "authenticated" USING (( SELECT "public"."m2_eh_admin"() AS "m2_eh_admin"));
+
+
+
 ALTER TABLE "public"."m2_perfis" ENABLE ROW LEVEL SECURITY;
 
 
@@ -2793,15 +2906,15 @@ CREATE POLICY "m2_vendas_consolidadas_leitura_admin" ON "public"."m2_vendas_cons
 
 
 
-REVOKE ALL ON FUNCTION "public"."m2_apagar_cargas_inativas"("p_fonte" "public"."m2_fonte_vizinhanca", "p_limite" integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."m2_apagar_cargas_inativas"("p_fonte" "public"."m2_fonte_vizinhanca", "p_limite" integer) TO "service_role";
-
-
-
 GRANT USAGE ON SCHEMA "public" TO "postgres";
 GRANT USAGE ON SCHEMA "public" TO "anon";
 GRANT USAGE ON SCHEMA "public" TO "authenticated";
 GRANT USAGE ON SCHEMA "public" TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."m2_apagar_cargas_inativas"("p_fonte" "public"."m2_fonte_vizinhanca", "p_limite" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_apagar_cargas_inativas"("p_fonte" "public"."m2_fonte_vizinhanca", "p_limite" integer) TO "service_role";
 
 
 
@@ -2810,8 +2923,8 @@ GRANT ALL ON FUNCTION "public"."m2_aplicar_calibracao_plantas"("plantas" "jsonb"
 
 
 
-REVOKE ALL ON FUNCTION "public"."m2_ativar_carga_vizinhanca"("p_fonte" "public"."m2_fonte_vizinhanca", "p_carga" "uuid", "p_referencia" "text") FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."m2_ativar_carga_vizinhanca"("p_fonte" "public"."m2_fonte_vizinhanca", "p_carga" "uuid", "p_referencia" "text") TO "service_role";
+REVOKE ALL ON FUNCTION "public"."m2_ativar_carga_vizinhanca"("p_fonte" "public"."m2_fonte_vizinhanca", "p_carga" "uuid", "p_referencia" "text", "p_registros" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_ativar_carga_vizinhanca"("p_fonte" "public"."m2_fonte_vizinhanca", "p_carga" "uuid", "p_referencia" "text", "p_registros" integer) TO "service_role";
 
 
 
@@ -2983,6 +3096,11 @@ GRANT ALL ON FUNCTION "public"."m2_normalizar_endereco"("texto" "text") TO "serv
 
 
 
+REVOKE ALL ON FUNCTION "public"."m2_ocorrencias_predio"("p_predio_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_ocorrencias_predio"("p_predio_id" "uuid") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."m2_registra_cliente_oauth"("p_nome" "text", "p_redirect_uris" "text"[], "p_limite_hora" integer, "p_dias_sem_uso" integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."m2_registra_cliente_oauth"("p_nome" "text", "p_redirect_uris" "text"[], "p_limite_hora" integer, "p_dias_sem_uso" integer) TO "service_role";
 
@@ -3029,11 +3147,6 @@ GRANT ALL ON FUNCTION "public"."m2_vizinhanca_predio"("p_predio_id" "uuid", "p_r
 
 
 
-GRANT SELECT ON TABLE "public"."m2_cargas_vizinhanca" TO "authenticated";
-GRANT ALL ON TABLE "public"."m2_cargas_vizinhanca" TO "service_role";
-
-
-
 GRANT ALL ON TABLE "public"."m2_bairros" TO "service_role";
 GRANT SELECT ON TABLE "public"."m2_bairros" TO "anon";
 GRANT SELECT ON TABLE "public"."m2_bairros" TO "authenticated";
@@ -3049,6 +3162,11 @@ GRANT ALL ON SEQUENCE "public"."m2_bairros_id_seq" TO "service_role";
 GRANT ALL ON TABLE "public"."m2_calibracoes" TO "service_role";
 GRANT SELECT ON TABLE "public"."m2_calibracoes" TO "anon";
 GRANT SELECT ON TABLE "public"."m2_calibracoes" TO "authenticated";
+
+
+
+GRANT ALL ON TABLE "public"."m2_cargas_vizinhanca" TO "service_role";
+GRANT SELECT ON TABLE "public"."m2_cargas_vizinhanca" TO "authenticated";
 
 
 
@@ -3087,19 +3205,19 @@ GRANT ALL ON TABLE "public"."m2_clientes" TO "service_role";
 
 
 
-GRANT SELECT ON TABLE "public"."m2_comercios" TO "authenticated";
-GRANT ALL ON TABLE "public"."m2_comercios" TO "service_role";
-
-
-
-GRANT SELECT ON TABLE "public"."m2_escolas" TO "authenticated";
-GRANT ALL ON TABLE "public"."m2_escolas" TO "service_role";
-
-
-
 GRANT ALL ON TABLE "public"."m2_cobertura_bairros" TO "service_role";
 GRANT SELECT ON TABLE "public"."m2_cobertura_bairros" TO "anon";
 GRANT SELECT ON TABLE "public"."m2_cobertura_bairros" TO "authenticated";
+
+
+
+GRANT ALL ON TABLE "public"."m2_comercios" TO "service_role";
+GRANT SELECT ON TABLE "public"."m2_comercios" TO "authenticated";
+
+
+
+GRANT ALL ON TABLE "public"."m2_escolas" TO "service_role";
+GRANT SELECT ON TABLE "public"."m2_escolas" TO "authenticated";
 
 
 
@@ -3130,6 +3248,11 @@ GRANT ALL ON TABLE "public"."m2_oauth_clientes" TO "service_role";
 
 
 GRANT ALL ON TABLE "public"."m2_oauth_codigos" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."m2_ocorrencias_predio" TO "service_role";
+GRANT SELECT ON TABLE "public"."m2_ocorrencias_predio" TO "authenticated";
 
 
 
@@ -3176,10 +3299,6 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQ
 
 
 
-ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "postgres";
-ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "anon";
-ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "authenticated";
-ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "service_role";
 
 
 
@@ -3190,10 +3309,6 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUN
 
 
 
-ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "postgres";
-ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "anon";
-ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "authenticated";
-ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "service_role";
 
 
 
@@ -3204,10 +3319,6 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TAB
 
 
 
-ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin" IN SCHEMA "public" GRANT ALL ON TABLES TO "postgres";
-ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin" IN SCHEMA "public" GRANT ALL ON TABLES TO "anon";
-ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin" IN SCHEMA "public" GRANT ALL ON TABLES TO "authenticated";
-ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin" IN SCHEMA "public" GRANT ALL ON TABLES TO "service_role";
 
 
 

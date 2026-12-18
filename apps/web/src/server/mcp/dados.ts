@@ -8,6 +8,7 @@ import { monthsBefore } from "@/lib/estatistica";
 import type { Indice } from "./avaliacao";
 import type { Candidata, VendaMcp } from "./calculos";
 import type { SomaCenso } from "./entorno";
+import type { OcorrenciasRpc } from "./ocorrencias";
 import type { VizinhancaRpc } from "./vizinhanca";
 
 const PAGINA = 1000;
@@ -94,6 +95,16 @@ export async function buildingNeighborhood(db: M2Client, predioId: string): Prom
   });
   if (error) throw falha("vizinhança do prédio", error);
   return (data ?? null) as VizinhancaRpc | null;
+}
+
+/**
+ * Ocorrências registradas perto do prédio (regra 11.28; épico 8.24). Recebe: cliente e prédio. Devolve: a
+ * resposta de m2_ocorrencias_predio (nula sem carga ou com o prédio fora dela).
+ */
+export async function buildingOccurrences(db: M2Client, predioId: string): Promise<OcorrenciasRpc | null> {
+  const { data, error } = await db.rpc("m2_ocorrencias_predio", { p_predio_id: predioId });
+  if (error) throw falha("ocorrências do prédio", error);
+  return (data ?? null) as OcorrenciasRpc | null;
 }
 
 /** vendas_predio (13.2). Recebe: cliente, prédio e meses. Devolve: as vendas da janela, da mais recente. */

@@ -5,7 +5,7 @@
  * para que ele responda sem inventar. SÓ SERVIDOR.
  */
 import { NOMES_BAIRROS } from "@m2-real/ingestao/bairros";
-import { CENSO_RAIO_ENTORNO_M, MCP_CHAMADAS_POR_DIA, MCP_CHAMADAS_POR_MINUTO, VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_ESCOLAS_M } from "@m2-real/ingestao/regras";
+import { CENSO_RAIO_ENTORNO_M, MCP_CHAMADAS_POR_DIA, MCP_CHAMADAS_POR_MINUTO, OCORRENCIAS_JANELA_MESES, OCORRENCIAS_RAIO_M, VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_ESCOLAS_M } from "@m2-real/ingestao/regras";
 
 /** Os bairros da tabela 11.2, com o nome de exibição (fonte única em @m2-real/ingestao/bairros). */
 export const BAIRROS_COBERTOS = NOMES_BAIRROS;
@@ -52,6 +52,7 @@ export function aboutPayload(cobertura: readonly CoberturaBairro[], vendaMaisRec
       iptu: "anual",
       comercio_por_perto: "mensal (CNPJ da Receita Federal)",
       escolas_por_perto: "anual (Censo Escolar do INEP)",
+      ocorrencias_por_perto: "mensal (boletins de ocorrência da SSP-SP)",
     },
     bairros: BAIRROS_COBERTOS,
     regioes: "Zona oeste e centro expandido (Perdizes a Itaim Bibi), zona sul (Moema, Vila Nova Conceição, Brooklin e Campo Belo) e centro (República, com Vila Buarque, e Santa Cecília, com Campos Elíseos).",
@@ -65,6 +66,8 @@ export function aboutPayload(cobertura: readonly CoberturaBairro[], vendaMaisRec
       // 8.23 (11.27): escolas e comércio, localizados pelo CNEFE 2022.
       { fonte: "Censo Escolar (INEP)", uso: `Escolas de educação básica em atividade a até ${VIZINHANCA_RAIO_ESCOLAS_M} m do prédio: quantas públicas e particulares e as mais próximas, com nome, rede, etapas e distância. Atualizado a cada ano.` },
       { fonte: "CNPJ da Receita Federal", uso: `Mercados, padarias, farmácias, restaurantes e bares e academias com empresa ativa a até ${VIZINHANCA_RAIO_COMERCIO_M} m do prédio, pelo CNAE principal. Atualizado todo mês. Empresa ativa não quer dizer loja aberta hoje.` },
+      // 8.24 (11.28): só contagens, período e fonte, com a mediana do bairro para comparar.
+      { fonte: "Boletins de ocorrência da SSP-SP", uso: `Roubos, furtos, roubos e furtos de veículo e de celular registrados a até ${OCORRENCIAS_RAIO_M} m do prédio nos últimos ${OCORRENCIAS_JANELA_MESES} meses publicados, com a mediana dos prédios do mesmo bairro para comparar. Atualizado todo mês. São ocorrências registradas, não todas as que aconteceram.` },
     ],
     metodo: [
       "As unidades do IPTU com o mesmo setor, quadra e condomínio formam o prédio; unidades de área parecida formam uma planta.",
@@ -79,11 +82,11 @@ export function aboutPayload(cobertura: readonly CoberturaBairro[], vendaMaisRec
     cobertura_explicada: "pct_cobertura = parte das vendas dos últimos 24 meses do bairro com selo Estimada ou melhor (ou seja, com m² privativo calculado).",
     ferramentas: {
       buscar_predio: "Acha o prédio pelo endereço; o predio_id dele é a entrada das outras ferramentas.",
-      ficha_predio: "Plantas, áreas e selos de um prédio, com a história, o entorno (Censo 2022) e as escolas e o comércio por perto.",
+      ficha_predio: "Plantas, áreas e selos de um prédio, com a história, o entorno (Censo 2022), as escolas e o comércio e as ocorrências registradas por perto.",
       vendas_predio: "Vendas do prédio com m² privativo e mediana.",
       m2_bairro: "Mediana, p25 e p75 do m² no bairro, com filtro de quartos.",
       comparaveis: "Vendas parecidas no bairro (área ±20%, década ±1).",
-      avaliar_apartamento: "Preço provável de um apartamento, com faixa, confiança, comparação com o preço pedido, liquidez, a história, o entorno e a vizinhança do prédio e um resumo para WhatsApp.",
+      avaliar_apartamento: "Preço provável de um apartamento, com faixa, confiança, comparação com o preço pedido, liquidez, a história, o entorno, a vizinhança e as ocorrências por perto do prédio e um resumo para WhatsApp.",
       sobre: "Este resumo.",
     },
     limites: `Cada pessoa pode fazer até ${MCP_CHAMADAS_POR_MINUTO} consultas por minuto e ${MCP_CHAMADAS_POR_DIA} por dia, somando todos os assistentes conectados.`,
