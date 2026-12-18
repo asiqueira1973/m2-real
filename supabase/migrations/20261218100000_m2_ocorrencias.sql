@@ -10,11 +10,11 @@
 
 alter type public.m2_fonte_vizinhanca add value if not exists 'ocorrencias';
 
--- Registros da fonte usados na carga (ocorrências: boletins da janela de 12 meses). Nulo nas fontes do 8.23.
+-- Registros da fonte usados na carga (ocorrências: as da janela de 12 meses perto dos prédios, crimes e celulares somados). Nulo nas fontes do 8.23.
 alter table public.m2_cargas_vizinhanca add column registros integer check (registros >= 0);
 
 comment on column public.m2_cargas_vizinhanca.registros is
-  'Registros da fonte usados na carga; nas ocorrências, os boletins da janela (regra 11.28; épico 8.24).';
+  'Registros da fonte usados na carga; nas ocorrências, as da janela perto dos prédios, crimes e celulares somados (regra 11.28; épico 8.24).';
 
 -- -----------------------------------------------------------------------------
 -- Ocorrências registradas a até 500 m de cada prédio, só a contagem.
@@ -49,7 +49,7 @@ create policy m2_ocorrencias_predio_leitura_admin on public.m2_ocorrencias_predi
 -- O que faz: depois de gravadas todas as linhas da carga nova, torna-a a carga ativa da fonte, numa só
 --   instrução (a consulta passa da carga velha para a nova sem ver a nova pela metade).
 -- Recebe: a fonte, o id da carga nova, a referência citada na resposta e, opcional, quantos registros da
---   fonte a carga usou (nas ocorrências, os boletins da janela).
+--   fonte a carga usou (nas ocorrências, as da janela perto dos prédios).
 -- Devolve: quantas linhas a carga nova tem. Lança erro se a carga não tiver nenhuma linha (uma carga
 --   vazia apagaria a vizinhança de todos os prédios).
 -- SECURITY INVOKER: só o service role (comandos vizinhanca e ocorrencias) executa.

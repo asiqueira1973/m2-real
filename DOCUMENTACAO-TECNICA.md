@@ -352,7 +352,7 @@ Uma linha por fonte. As linhas de `m2_escolas` e `m2_comercios` levam o id da ca
 | `carga` | uuid | Carga ativa |
 | `referencia` | text | Citada na resposta: "Censo Escolar 2024 (INEP)", "CNPJ da Receita Federal, dez/2026" |
 | `linhas` | integer, check ≥ 0 | Linhas da carga ativa |
-| `registros` | integer, nulo, check ≥ 0 | Registros da fonte por trás da carga (8.24: boletins da janela); o quadro de fontes do site mostra este número |
+| `registros` | integer, nulo, check ≥ 0 | Registros da fonte por trás da carga (8.24: ocorrências na janela perto dos prédios da base, somando crimes e celulares; o mesmo boletim pode contar nos dois); o quadro de fontes do site mostra este número |
 | `criado_em`, `atualizado_em` | timestamptz | |
 
 #### `m2_ocorrencias_predio` — ocorrências registradas perto do prédio (épico 8.24; regra 11.28)
@@ -489,7 +489,7 @@ Todas com `search_path = ''` e nomes qualificados. "Quem executa": `authenticate
 | `m2_ativar_carga_vizinhanca(fonte, carga, referencia, registros)` | só service_role | `m2_cargas_vizinhanca`, lê `m2_escolas`, `m2_comercios` ou `m2_ocorrencias_predio` (8.24) | Conta as linhas da carga; com zero, lança exceção (carga vazia nunca vira a ativa). Senão grava a carga ativa e a referência e devolve as linhas |
 | `m2_apagar_cargas_inativas(fonte, limite)` | só service_role | `m2_escolas`, `m2_comercios` ou `m2_ocorrencias_predio` (8.24) | Apaga até `limite` linhas que não são da carga ativa e devolve quantas; sem carga ativa, não apaga nada. A rotina chama em laço, de 5.000 em 5.000 |
 | `m2_vizinhanca_predio(predio_id, raio_escolas_m, raio_comercio_m, escolas_listadas)` | só service_role | `m2_predios`, `m2_cargas_vizinhanca`, `m2_escolas`, `m2_comercios` | jsonb com `escolas_referencia`, `escolas_total`, `escolas_publicas`, `escolas_particulares`, `escolas` (as `escolas_listadas` mais próximas, com nome, rede, etapas e `distancia_m`), `comercio_referencia` e `comercio` (grupo → quantidade). Só a carga ativa; caixa de latitude e longitude pelo índice, depois haversine. Prédio sem coordenadas: nulo |
-| `m2_ocorrencias_predio(predio_id)` (8.24; regra 11.28) | só service_role | `m2_cargas_vizinhanca`, `m2_ocorrencias_predio`, `m2_predios`, `m2_bairros` | jsonb com `referencia`, `boletins` (da carga), as seis contagens do prédio, `bairro`, `predios_bairro` e `mediana_bairro` (mediana de cada grupo entre os prédios do mesmo bairro na carga). Só a carga ativa; sem carga ou com o prédio fora dela: nulo. Medido: 7 ms |
+| `m2_ocorrencias_predio(predio_id)` (8.24; regra 11.28) | só service_role | `m2_cargas_vizinhanca`, `m2_ocorrencias_predio`, `m2_predios`, `m2_bairros` | jsonb com `referencia`, `boletins` (o `registros` da carga: ocorrências da janela), as seis contagens do prédio, `bairro`, `predios_bairro` e `mediana_bairro` (mediana de cada grupo entre os prédios do mesmo bairro na carga). Só a carga ativa; sem carga ou com o prédio fora dela: nulo. Medido: 7 ms |
 
 **OAuth do MCP e contas de cliente (épico 8.10; SECURITY DEFINER; limites passados pelo servidor a partir de `regras.ts`)**
 
@@ -816,7 +816,7 @@ No MCP, `ficha_predio` e `avaliar_apartamento` chamam `m2_vizinhanca_predio` com
 
 Medido com os 8.115 prédios e as planilhas de 2025 e 2026 (18/12/2026, banco local): 2 min 10 s, janela nov/2025 a out/2026, 224.086 ocorrências na janela; mediana por prédio de 145 roubos, 555 furtos, 1 roubo e 29 furtos de veículo, 95 roubos e 295 furtos de celular.
 
-No MCP, `ficha_predio` e `avaliar_apartamento` chamam `m2_ocorrencias_predio`. O campo `ocorrencias` traz as seis contagens, a mediana do bairro (com 2+ prédios), a fonte e o aviso "São ocorrências registradas em boletim, não todas as que aconteceram"; a frase entra no fim de `historia.texto`, depois da vizinhança, só com números, período e fonte (nenhum adjetivo). Sem carga, com o prédio fora dela ou com a leitura fora do ar, o campo não vem. O `sobre` lista a fonte e o quadro de fontes do site mostra os boletins da carga ativa (`registros`).
+No MCP, `ficha_predio` e `avaliar_apartamento` chamam `m2_ocorrencias_predio`. O campo `ocorrencias` traz as seis contagens, a mediana do bairro (com 2+ prédios), a fonte e o aviso "São ocorrências registradas em boletim, não todas as que aconteceram"; a frase entra no fim de `historia.texto`, depois da vizinhança, só com números, período e fonte (nenhum adjetivo). Sem carga, com o prédio fora dela ou com a leitura fora do ar, o campo não vem. O `sobre` lista a fonte e o quadro de fontes do site mostra as ocorrências da carga ativa (`registros`).
 
 ---
 

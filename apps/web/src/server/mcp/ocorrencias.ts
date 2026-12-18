@@ -4,7 +4,7 @@
  * fonte e a mediana do bairro para comparar: nenhum adjetivo, nota ou ranking (pedido do usuário,
  * 18/12/2026: "o Fechou é um site de dados, se o dado existe não preciso enfeitar"). Função pura.
  */
-import { OCORRENCIAS_RAIO_M } from "@m2-real/ingestao/regras";
+import { OCORRENCIAS_MIN_PREDIOS_BAIRRO, OCORRENCIAS_RAIO_M } from "@m2-real/ingestao/regras";
 
 /** Contagens por grupo, como a carga grava (11.28, passo 3). */
 type Grupos = { roubos: number; furtos: number; roubos_veiculo: number; furtos_veiculo: number; roubos_celular: number; furtos_celular: number };
@@ -38,8 +38,8 @@ export function occurrences(o: OcorrenciasRpc | null) {
   if (!o || !o.referencia) return null;
   const g = (k: keyof Grupos) => Number(o[k] ?? 0);
   const med = o.mediana_bairro;
-  // A mediana só entra com bairro e 2+ prédios na base: com um só, ela seria o próprio prédio.
-  const comparar = med && o.bairro && Number(o.predios_bairro) > 1;
+  // 11.28: a mediana só entra com bairro e OCORRENCIAS_MIN_PREDIOS_BAIRRO prédios na base.
+  const comparar = med && o.bairro && Number(o.predios_bairro) >= OCORRENCIAS_MIN_PREDIOS_BAIRRO;
   const mediana = comparar
     ? { bairro: o.bairro, predios: Number(o.predios_bairro), roubos: Number(med.roubos), furtos: Number(med.furtos), roubos_veiculo: Number(med.roubos_veiculo), furtos_veiculo: Number(med.furtos_veiculo), roubos_celular: Number(med.roubos_celular), furtos_celular: Number(med.furtos_celular) }
     : null;

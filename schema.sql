@@ -1682,7 +1682,7 @@ COMMENT ON TABLE "public"."m2_cargas_vizinhanca" IS 'Carga ativa das escolas e d
 
 
 
-COMMENT ON COLUMN "public"."m2_cargas_vizinhanca"."registros" IS 'Registros da fonte usados na carga; nas ocorrências, os boletins da janela (regra 11.28; épico 8.24).';
+COMMENT ON COLUMN "public"."m2_cargas_vizinhanca"."registros" IS 'Registros da fonte usados na carga; nas ocorrências, as da janela perto dos prédios, crimes e celulares somados (regra 11.28; épico 8.24).';
 
 
 

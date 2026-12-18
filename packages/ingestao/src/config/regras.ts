@@ -628,6 +628,9 @@ export const OCORRENCIAS_RAIO_M = 500;
 /** Regra 11.28: meses publicados somados (os 12 últimos meses de registro da planilha mais recente). */
 export const OCORRENCIAS_JANELA_MESES = 12;
 
+/** Regra 11.28: prédios do mesmo bairro na base para mostrar a mediana (com um só, ela seria o próprio prédio). */
+export const OCORRENCIAS_MIN_PREDIOS_BAIRRO = 2;
+
 /**
  * Regra 11.28, passo 2: natureza apurada (SPDadosCriminais da SSP-SP) de cada contagem. Ficam de fora roubo
  * e furto de carga (não são de rua) e as demais naturezas.

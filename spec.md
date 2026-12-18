@@ -586,7 +586,7 @@ Unique (`bairro_id`, `decada_construcao`, `vagas_cadastro_proprio`), com `nulls 
 | `carga` | uuid | não | | |
 | `referencia` | text | não | | citada na resposta: "Censo Escolar 2024 (INEP)", "CNPJ da Receita Federal, dez/2026" |
 | `linhas` | integer | não | | linhas da carga ativa; > 0 |
-| `registros` | integer | sim | | registros da fonte por trás da carga (8.24: boletins na janela); citado no quadro de fontes do site |
+| `registros` | integer | sim | | registros da fonte por trás da carga (8.24: ocorrências na janela perto dos prédios da base, somando crimes e celulares); citado no quadro de fontes do site |
 
 **`ocorrencias_predio`** (8.24; regra 11.28): contagem por prédio das ocorrências registradas no raio, uma linha por prédio com coordenadas em cada carga. Só contagens: nenhum boletim, endereço ou dado de pessoa é gravado. Leitura só de admin; escrita do service role.
 
@@ -761,9 +761,9 @@ Critérios de aceite:
 ### 8.24 Ocorrências registradas perto do prédio
 - [x] `npm run ingestao -- ocorrencias <pasta>` lê SPDadosCriminais e CelularesSubtraidos da SSP-SP pelo nome do cabeçalho, usa os 12 meses até o último publicado e conta por prédio, a até 500 m, roubos, furtos, roubos e furtos de veículo e roubos e furtos de celular; sem posição ou fora da cidade fica fora; boletim repetido conta uma vez.
 - [x] A carga nova só vira a ativa quando está completa (`m2_ativar_carga_vizinhanca`, fonte `ocorrencias`, com o total de boletins em `registros`); a anterior é apagada depois. Layout desconhecido ou planilha de celulares faltando para a carga antes de mexer no banco.
-- [x] `m2_ocorrencias_predio` devolve as contagens do prédio, o período, os boletins da janela e a mediana dos prédios do mesmo bairro, só da carga ativa.
+- [x] `m2_ocorrencias_predio` devolve as contagens do prédio, o período, as ocorrências da janela e a mediana dos prédios do mesmo bairro, só da carga ativa.
 - [x] `ficha_predio` e `avaliar_apartamento` trazem `ocorrencias` e o parágrafo no fim da `historia`: só números, período, fonte, mediana do bairro e o aviso "São ocorrências registradas em boletim, não todas as que aconteceram"; nenhum adjetivo.
-- [x] `sobre` cita a fonte; o quadro de fontes do site ganha a linha da SSP-SP com os boletins da carga ativa.
+- [x] `sobre` cita a fonte; o quadro de fontes do site ganha a linha da SSP-SP com as ocorrências da carga ativa.
 - [ ] Workflow `ingestao-ocorrencias` todo mês (dia 28) e manual; carga em produção feita, com os números registrados no plano.
 
 ### 8.23 Escolas e comércio perto do prédio
