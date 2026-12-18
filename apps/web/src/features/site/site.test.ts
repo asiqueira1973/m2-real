@@ -30,9 +30,9 @@ describe("dados do site (8.11)", () => {
 });
 
 describe("quadro de fontes (seção 10)", () => {
-  it("oito fontes, cada uma com ritmo de atualização e uma contagem própria", () => {
-    expect(FONTES.itens).toHaveLength(8);
-    expect(new Set(FONTES.itens.map((f) => f.chave)).size).toBe(8);
+  it("nove fontes, cada uma com ritmo de atualização e uma contagem própria", () => {
+    expect(FONTES.itens).toHaveLength(9);
+    expect(new Set(FONTES.itens.map((f) => f.chave)).size).toBe(9);
     for (const f of FONTES.itens) expect(f.ritmo.length).toBeGreaterThan(0);
   });
   it("contagem que falha vira null e não derruba as outras", async () => {
@@ -43,6 +43,8 @@ describe("quadro de fontes (seção 10)", () => {
         const r = tabela === "m2_escolas" ? { count: null, error: { message: "timeout" } } : { count: tabela.length, error: null };
         const q: Record<string, unknown> = { then: (ok: (v: unknown) => unknown) => Promise.resolve(r).then(ok) };
         for (const m of ["select", "eq", "gte"]) q[m] = () => q;
+        // A carga de ocorrências é lida, não contada (8.24): devolve `registros`.
+        q.maybeSingle = () => Promise.resolve({ data: { registros: 1234 }, error: null });
         return q;
       },
     };
@@ -50,6 +52,7 @@ describe("quadro de fontes (seção 10)", () => {
     expect(c.escolas).toBeNull();
     expect(c.comercios).toBe("m2_comercios".length);
     expect(c.vendas).toBe("m2_vendas_consolidadas".length);
+    expect(c.ocorrencias).toBe(1234);
     expect(Object.keys(c).sort()).toEqual([...FONTES.itens.map((f) => f.chave), "predios"].sort());
   });
 });

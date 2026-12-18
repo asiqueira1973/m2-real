@@ -30,12 +30,16 @@ describe("ferramenta sobre", () => {
     expect(r.bairros).toHaveLength(BAIRROS_COBERTOS.length);
     expect(BAIRROS_COBERTOS).toHaveLength(16);
     expect(r.atualizacao).toMatchObject({ venda_mais_recente: "2026-10-06", itbi: "mensal (dia 8)" });
-    expect((r.fontes as unknown[]).length).toBe(7);
+    expect((r.fontes as unknown[]).length).toBe(8);
     // 8.22 (11.26): o Censo 2022 entra entre as fontes, com o uso no entorno.
     expect((r.fontes as { fonte: string }[]).map((f) => f.fonte)).toContain("Censo 2022 (IBGE)");
     // 8.23 (11.27): Censo Escolar e CNPJ da Receita, para escolas e comércio por perto.
     expect((r.fontes as { fonte: string }[]).map((f) => f.fonte)).toEqual(expect.arrayContaining(["Censo Escolar (INEP)", "CNPJ da Receita Federal"]));
     expect(r.atualizacao).toMatchObject({ comercio_por_perto: "mensal (CNPJ da Receita Federal)" });
+    // 8.24 (11.28): boletins da SSP-SP, com o aviso de que são só os registrados.
+    const ssp = (r.fontes as { fonte: string; uso: string }[]).find((f) => f.fonte === "Boletins de ocorrência da SSP-SP");
+    expect(ssp?.uso).toMatch(/a até 500 m do prédio.*não todas as que aconteceram/);
+    expect(r.atualizacao).toMatchObject({ ocorrencias_por_perto: "mensal (boletins de ocorrência da SSP-SP)" });
     expect((r.selos as { selo: string }[]).map((s) => s.selo)).toEqual(["Confirmada", "Calibrada", "Indicativa", "Estimada", "Sem dado"]);
     expect(r.cobertura_atual).toEqual([{ bairro: "Pinheiros", vendas_24m: 2100, pct_cobertura: 0.4, calculado_em: "2026-11-22T10:00:00Z" }]);
     expect(r).toMatchObject({ fonte: FONTE, dados_desatualizados: false });

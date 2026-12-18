@@ -72,13 +72,14 @@ export const ATUALIZACAO = {
  */
 export const FONTES = {
   rotulo: "De onde vêm os dados",
-  titulo: "Oito fontes de dados. Cada uma no seu ritmo.",
-  texto: "Tudo vem de dados oficiais ou públicos. As vendas cobrem os dezesseis bairros desde 2021; escolas, comércio e Censo cobrem a cidade toda.",
+  titulo: "Nove fontes de dados. Cada uma no seu ritmo.",
+  texto: "Tudo vem de dados oficiais ou públicos. As vendas cobrem os dezesseis bairros desde 2021; escolas, comércio e Censo cobrem a cidade toda; as ocorrências, os arredores dos prédios da base.",
   colunas: { oQue: "O que mostra", registros: "Registros", ritmo: "Atualização" },
   itens: [
     { chave: "vendas", oQue: "Vendas dos apartamentos", fonte: "ITBI da Prefeitura", unidade: "vendas", ritmo: "Todo mês, no dia 8" },
     { chave: "ipca", oQue: "Correção pela inflação", fonte: "IPCA do Banco Central", unidade: "meses", ritmo: "Todo mês" },
     { chave: "comercios", oQue: "Comércio por perto", fonte: "CNPJ da Receita Federal", unidade: "empresas", ritmo: "Todo mês" },
+    { chave: "ocorrencias", oQue: "Ocorrências por perto", fonte: "Boletins de ocorrência da SSP-SP", unidade: "ocorrências em 12 meses", ritmo: "Todo mês" },
     { chave: "editais", oQue: "Área dos apartamentos em leilão", fonte: "Editais de leilão", unidade: "editais", ritmo: "Toda semana" },
     { chave: "anuncios", oQue: "Área nos anúncios", fonte: "Anúncios de imóveis", unidade: "anúncios", ritmo: "Quando o prédio é consultado" },
     { chave: "apartamentos", oQue: "Prédios e apartamentos", fonte: "IPTU (GeoSampa)", unidade: "apartamentos", ritmo: "Todo ano" },

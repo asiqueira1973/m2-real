@@ -79,6 +79,7 @@ O m² ingênuo sai até 30% errado. O que vale dinheiro é a base que converte c
 | D13 | Coleta de editais de leilão (páginas e PDFs de edital, laudo e matrícula) dos 16 bairros, extraindo só área privativa, área total, vagas, matrícula, unidade e valor de avaliação, como gabarito oficial gratuito da área (épico 8.5.1) |
 | D14 | Entorno do prédio pelo Censo 2022 (IBGE): moradores, domicílios, parte de apartamentos e faixas de idade dos setores censitários num raio de 500 m, com a cidade para comparar (épico 8.22, regra 11.26). Renda fica fora: não vem nos agregados por setor |
 | D15 | Escolas e comércio perto do prédio: escolas de educação básica a até 1 km pelo Censo Escolar do INEP (públicas e particulares, as 5 mais próximas com nome, rede, etapas e distância) e mercados, padarias, farmácias, restaurantes e bares e academias com empresa ativa na Receita Federal a até 500 m, pelo CNPJ, atualizado todo mês (épico 8.23, regra 11.27) |
+| D16 | Ocorrências registradas perto do prédio: roubos, furtos, roubos e furtos de veículo e de celular dos boletins da SSP-SP a até 500 m nos últimos 12 meses publicados, com a mediana dos prédios do mesmo bairro para comparar, atualizado todo mês (épico 8.24, regra 11.28). Só número, período e fonte: nenhum adjetivo, nota ou ranking |
 
 ### Fora
 
@@ -257,7 +258,7 @@ Convenção: tabelas, colunas, enums, funções, triggers e políticas em **port
 | `censo_metodo` | `endereco`, `numero_vizinho`, `logradouro`, `cep` | Como o setor censitário do prédio foi achado (regra 11.26; 8.22); também como a escola e a empresa foram localizadas (11.27; 8.23) |
 | `rede_escola` | `federal`, `estadual`, `municipal`, `particular` | Rede da escola pelo `TP_DEPENDENCIA` do INEP (regra 11.27; 8.23) |
 | `grupo_comercio` | `mercado`, `padaria`, `farmacia`, `restaurante_bar`, `academia` | Grupo do comércio pelo CNAE principal (regra 11.27; 8.23) |
-| `fonte_vizinhanca` | `escolas`, `comercios` | Fonte de uma carga da vizinhança (8.23) |
+| `fonte_vizinhanca` | `escolas`, `comercios`, `ocorrencias` | Fonte de uma carga da vizinhança (8.23; `ocorrencias` no 8.24) |
 
 ### 7.2 Tabelas
 
@@ -585,6 +586,16 @@ Unique (`bairro_id`, `decada_construcao`, `vagas_cadastro_proprio`), com `nulls 
 | `carga` | uuid | não | | |
 | `referencia` | text | não | | citada na resposta: "Censo Escolar 2024 (INEP)", "CNPJ da Receita Federal, dez/2026" |
 | `linhas` | integer | não | | linhas da carga ativa; > 0 |
+| `registros` | integer | sim | | registros da fonte por trás da carga (8.24: ocorrências na janela perto dos prédios da base, somando crimes e celulares); citado no quadro de fontes do site |
+
+**`ocorrencias_predio`** (8.24; regra 11.28): contagem por prédio das ocorrências registradas no raio, uma linha por prédio com coordenadas em cada carga. Só contagens: nenhum boletim, endereço ou dado de pessoa é gravado. Leitura só de admin; escrita do service role.
+
+| Coluna | Tipo | Nulo | Default | Observação |
+|---|---|---|---|---|
+| `carga` | uuid | não | | pk com `predio_id` |
+| `predio_id` | uuid | não | | fk `predios`, cascade |
+| `roubos`, `furtos`, `roubos_veiculo`, `furtos_veiculo`, `roubos_celular`, `furtos_celular` | integer | não | | ≥ 0 |
+| `criado_em` | timestamptz | não | `now()` | |
 
 ### 7.3 Relacionamentos
 
@@ -747,6 +758,14 @@ Critérios de aceite:
 - [ ] Toda resposta com m² traz o selo e a área usada (princípio 1).
 - [ ] Teste de cliente com `node scripts/test-client.mjs` contra o deploy de preview passa.
 
+### 8.24 Ocorrências registradas perto do prédio
+- [x] `npm run ingestao -- ocorrencias <pasta>` lê SPDadosCriminais e CelularesSubtraidos da SSP-SP pelo nome do cabeçalho, usa os 12 meses até o último publicado e conta por prédio, a até 500 m, roubos, furtos, roubos e furtos de veículo e roubos e furtos de celular; sem posição ou fora da cidade fica fora; boletim repetido conta uma vez.
+- [x] A carga nova só vira a ativa quando está completa (`m2_ativar_carga_vizinhanca`, fonte `ocorrencias`, com o total de boletins em `registros`); a anterior é apagada depois. Layout desconhecido ou planilha de celulares faltando para a carga antes de mexer no banco.
+- [x] `m2_ocorrencias_predio` devolve as contagens do prédio, o período, as ocorrências da janela e a mediana dos prédios do mesmo bairro, só da carga ativa.
+- [x] `ficha_predio` e `avaliar_apartamento` trazem `ocorrencias` e o parágrafo no fim da `historia`: só números, período, fonte, mediana do bairro e o aviso "São ocorrências registradas em boletim, não todas as que aconteceram"; nenhum adjetivo.
+- [x] `sobre` cita a fonte; o quadro de fontes do site ganha a linha da SSP-SP com as ocorrências da carga ativa.
+- [ ] Workflow `ingestao-ocorrencias` todo mês (dia 28) e manual; carga em produção feita, com os números registrados no plano.
+
 ### 8.23 Escolas e comércio perto do prédio
 - [x] `escolas` (Censo Escolar do INEP) e `comercios` (Estabelecimentos do CNPJ da Receita, sem CNPJ nem nome) carregadas por `npm run ingestao -- vizinhanca <pasta> <AAAA-MM>`, com a localização pelo CNEFE na ordem da 11.26 e o método gravado.
 - [x] A carga nova só vira a ativa quando está completa; a anterior é apagada depois. Falta de um dos 10 arquivos da Receita para a carga antes de mexer no banco.
@@ -884,6 +903,7 @@ As telas **[Admin]** ficam em `/painel` (épico 8.11; antes ficavam na raiz). A 
 | 11.25 | Avaliação do apartamento | `avaliar_apartamento` usa as vendas das medianas (11.17) dos últimos 36 meses, com valor e m² corrigidos pelo IPCA (índice do último mês publicado ÷ índice do mês da venda; série 433 do SGS em `m2_ipca`). Nível: `mesma_planta` com 3+ vendas; senão `mesmo_predio` (área privativa ±20%) com 3+; senão `comparaveis_bairro` (a seleção de `comparaveis`) com 5+; senão não avalia. Área: com a unidade achada, a da planta dela (com o selo da planta); senão a informada (selo `informada`); senão a da planta com mais unidades. Preço provável = mediana do m² corrigido × área privativa; faixa = p25 e p75 × área; arredondados a R$ 1.000. Confiança `alta`: mesma planta, 5+ vendas, área `calibrada` ou `confirmada` e (p75 − p25) / mediana ≤ 15%; `media`: 5+ vendas com dispersão ≤ 30%, ou mesma planta; `baixa`: o resto. Margem pedido x fechado: mediana de (m² pedido no anúncio de venda dos últimos 180 dias ÷ m² fechado corrigido da mesma planta, com 3+ vendas na janela de 36 meses) − 1, mostrada com 3+ pares no prédio ou 20+ no bairro; preço de anúncio sugerido = preço provável × (1 + margem). Liquidez: vendas do prédio nos últimos 12 meses ÷ unidades residenciais, vendas por mês do bairro (vendas de 24 meses da cobertura ÷ 24) e posição entre os bairros. História do prédio: nome (o mais frequente nos anúncios), idade, vendas registradas, maior venda e valorização do m² mediano do 1º ano com 3+ vendas antes dos últimos 12 meses para os últimos 12 meses (3+ vendas), nominal e acima da inflação, com a distribuição por selo das vendas usadas. Não é laudo (NBR 14653) | MCP (8.21) |
 | 11.26 | Entorno do prédio (Censo 2022) | Setor do prédio pelo CNEFE 2022, nesta ordem: `endereco` (CEP + número exatos, com o número do IPTU ou um dos números do imóvel), `numero_vizinho` (mesmo CEP, número a até 30), `logradouro` (logradouro normalizado pela 11.5 + número), `cep` (setor com mais endereços do CEP); sem nenhum, sem entorno. Coordenadas do prédio = média das dos endereços que ligaram. Entorno = soma dos setores cujo centro fica a até 500 m (decisão do usuário, 17/12/2026); valores protegidos por sigilo saem da soma e de cada denominador. Entorno com menos de 1.000 moradores não é mostrado. Indicadores, sempre com a cidade ao lado: moradores, domicílios, % de apartamentos entre os domicílios ocupados, moradores por domicílio ocupado, % até 14 anos e % com 60 anos ou mais. Domicílios vagos e renda ficam fora (decisão do usuário). Fonte citada: "Censo 2022 (IBGE), setores censitários a até 500 m do prédio" | MCP e ingestão (8.22) |
 | 11.27 | Escolas e comércio perto do prédio | Cada escola e cada empresa é localizada pelo CNEFE 2022 na ordem da 11.26 (`endereco`, `numero_vizinho`, `logradouro`, `cep`); a não localizada fica fora e entra na contagem da carga. **Escolas**: do Censo Escolar do INEP, as de São Paulo em atividade e de ensino regular, a até 1 km do prédio; rede pública (federal, estadual ou municipal) ou particular; etapas infantil, fundamental e médio. Mostra-se quantas há, quantas públicas e particulares, e as 5 mais próximas com nome, rede, etapas e distância (decisão do usuário, 17/12/2026: "é importante ter nome e se é privada ou pública"). **Comércio**: empresas com situação ativa na Receita, município 7107, a até 500 m, pelo CNAE principal: mercados (4711-3/01, 4711-3/02, 4712-1/00, 4724-5/00), padarias (1091-1/02, 4721-1/02), farmácias (4771-7/01 a 03), restaurantes e bares (5611-2/01, 03, 04 e 05) e academias (9313-1/00); fica de fora a empresa com apartamento no complemento. O texto diz "empresas ativas registradas na Receita", nunca "lojas abertas" (ativa não quer dizer aberta hoje). Fontes citadas: o ano do Censo Escolar e o mês do arquivo da Receita, localizados pelo CNEFE 2022 | MCP e ingestão (8.23) |
+| 11.28 | Ocorrências registradas perto do prédio | Fonte: planilhas anuais da SSP-SP (SPDadosCriminais e CelularesSubtraidos), lidas pelo nome do cabeçalho. **Janela**: os 12 meses que terminam no último mês publicado (mês estatístico nos crimes, mês de registro nos celulares). **Grupos** pela natureza apurada: roubos ("ROUBO - OUTROS"), furtos ("FURTO - OUTROS"), roubo de veículo e furto de veículo; nos celulares, pela rubrica: roubo (art. 157) e furto (art. 155), sem perda ou extravio. Boletim (delegacia, ano e número) repetido no mesmo grupo conta uma vez. Fica fora a ocorrência sem posição (latitude ou longitude nula ou zero, como as de divulgação vedada) e a longe de todo prédio. **Contagem**: por prédio, a até 500 m. **Comparação**: a mediana dos prédios do mesmo bairro na base, só com 2+ prédios. **Texto**: só números, período, fonte e a mediana; nenhum adjetivo, nota ou ranking (decisão do usuário, 18/12/2026: "o Fechou é um site de dados, se o dado existe não preciso enfeitar"); sempre com o aviso de que são ocorrências registradas, não todas as que aconteceram; celular em frase separada, porque o mesmo boletim pode estar nos roubos e furtos | MCP e ingestão (8.24) |
 | 11.18 | O que não é automático | A **descontar o valor das vagas inclusas** no preço não é feito no MVP: o m² é devolvido com a informação `vagas_inclusas_area` e o agente decide. Os preços antigos ficam como declarados no ITBI; a correção pelo IPCA (8.21) só acrescenta campos (`valor_corrigido`, `m2_privativo_corrigido`) e é usada na avaliação da regra 11.25 | — |
 
 **Tabela 11.2: bairros, CEPs e grafias aceitas**
@@ -960,6 +980,8 @@ Todas as respostas incluem `fonte: "ITBI Prefeitura de SP + IPTU GeoSampa + cali
 **Entorno pelo Censo 2022 (8.22; regra 11.26):** `ficha_predio` e `avaliar_apartamento` ganham `entorno { raio_m, setores, moradores, domicilios, pct_apartamentos, moradores_por_domicilio, pct_ate_14_anos, pct_60_anos_ou_mais, cidade { pct_apartamentos, moradores_por_domicilio, pct_ate_14_anos, pct_60_anos_ou_mais }, fonte, texto }`, e o `texto` fecha o `historia.texto`. Sem setor, com menos de 1.000 moradores no raio ou com a leitura do entorno fora do ar, o campo não vem e a história fica como antes. O `resumo_whatsapp` não muda.
 
 **Escolas e comércio por perto (8.23; regra 11.27):** `ficha_predio` e `avaliar_apartamento` ganham `vizinhanca { escolas { raio_m, total, publicas, particulares, mais_proximas [{ nome, rede, publica, etapas, distancia_m }] (até 5), fonte }, comercio { raio_m, mercados, padarias, farmacias, restaurantes_e_bares, academias, fonte, aviso }, texto }`, e o `texto` fecha o `historia.texto`, depois do entorno. Sem coordenadas do prédio, sem nenhuma carga ou com a leitura fora do ar, o campo não vem; sem a carga de uma das fontes, só a outra aparece. O `resumo_whatsapp` não muda.
+
+**Ocorrências por perto (8.24; regra 11.28):** `ficha_predio` e `avaliar_apartamento` ganham `ocorrencias { raio_m, roubos, furtos, roubos_veiculo, furtos_veiculo, roubos_celular, furtos_celular, mediana_bairro { bairro, predios, ... os seis grupos }, fonte, aviso, texto }`, e o `texto` fecha o `historia.texto`, depois da vizinhança. Sem carga, com o prédio fora dela ou com a leitura fora do ar, o campo não vem; com bairro de um prédio só, sem `mediana_bairro`. O `resumo_whatsapp` não muda.
 
 **Calibração sob demanda (8.20; regra 11.24):** `ficha_predio`, `vendas_predio` e `comparaveis` ganham o campo `calibracao: { situacao, mensagem }` quando o prédio tem planta com área só estimada. `situacao` = `na_fila` (entrou ou já estava na fila), `coletado` (pesquisado em anúncios nos últimos 90 dias, sem metragem melhor) ou `estimada` (chave do painel ou limite da conta). Sem planta estimada, o campo não aparece.
 
@@ -1346,6 +1368,8 @@ O agente de código deve **perguntar em vez de assumir** quando cruzar com estes
 
 **Épico 8.23 (17/12/2026): escolas e comércio perto do prédio.** Depois do entorno, o usuário pediu o que há por perto. Escolas vêm do Censo Escolar do INEP e comércio do CNPJ da Receita (o CNEFE foi medido e descartado: escolas repetidas, sem rede, e comércio misturado com loja vaga e escritório); os dois são localizados pelo CNEFE. Raios de 1 km para escolas e 500 m para comércio; nome e rede das escolas mais próximas e comércio atualizado todo mês, por decisão do usuário. Plano em `plans/8.23-escolas-comercio.md`.
 
+**Épico 8.24 (18/12/2026): ocorrências registradas perto do prédio.** O usuário perguntou por estatística pública de segurança de ruas e bairros. As planilhas da SSP-SP trazem cada boletim com posição; medidas (jan–out/2026, cidade), 87% dos crimes e 92% dos celulares têm coordenada válida. Por decisão do usuário, a resposta mostra o dado cru com a fonte, sem enfeite: "o Fechou não é um site de vendas, é um site de dados". Plano em `plans/8.24-ocorrencias.md`.
+
 **Épico 8.20 (01/12/2026): calibração sob demanda.** Com ~40 plantas de área exata por rodada semanal, cobrir os ~8.000 prédios com venda levaria anos, e boa parte do crédito ia para prédios que ninguém consulta. A pedido do usuário, a coleta semanal automática de anúncios foi desligada (fica manual) e o prédio consultado pelo MCP com área estimada entra numa fila (regra 11.24), coletada de hora em hora; a resposta avisa que a metragem pode estar atualizada em cerca de 2 horas. Antes, no mesmo dia, o QuintoAndar saiu da coleta (406 de 854 páginas, 4 áreas úteis) e a Attria entrou (A4); o Chaves na Mão ficou de fora (os termos de uso proíbem coleta automatizada). A saúde (O2) passou a aceitar rotina sob demanda, sem cobrança de atraso; a calibração é cobrada a cada 35 dias. Cada execução passou a registrar os créditos do Firecrawl (`creditos_firecrawl`).
 
 ---
@@ -1387,6 +1411,7 @@ cole as saídas, acione o verifier e atualize a DOCUMENTACAO-TECNICA.md no mesmo
 - IBGE, Cadastro Nacional de Endereços para Fins Estatísticos (CNEFE) 2022, município de São Paulo, consultado em 17/12/2026. https://ftp.ibge.gov.br/Cadastro_Nacional_de_Enderecos_para_Fins_Estatisticos/Censo_Demografico_2022/Arquivos_CNEFE/
 - INEP, microdados do Censo Escolar 2024 (educação básica), consultados em 17/12/2026. https://download.inep.gov.br/dados_abertos/microdados_censo_escolar_2024.zip
 - Receita Federal, dados abertos do CNPJ (Estabelecimentos, dez/2026) e layout dos arquivos, consultados em 17/12/2026. https://arquivos.receitafederal.gov.br/
+- Secretaria da Segurança Pública de SP, Transparência: SPDadosCriminais e CelularesSubtraidos (2025 e 2026) com o dicionário de campos das próprias planilhas, consultados em 18/12/2026. https://www.portal.ssp.sp.gov.br/assets/estatistica/transparencia/ (pastas spDados e baseDados/celularesSub)
 
 ---
 

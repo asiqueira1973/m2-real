@@ -8,7 +8,7 @@ Visão rápida das peças:
 
 | Peça | Onde | O que faz |
 |---|---|---|
-| Banco | Supabase (Postgres) — local (Docker) e o projeto remoto **BANCO DE TESTE** | 26 tabelas `m2_*`, 15 enums, 38 funções, 17 triggers, 22 políticas RLS (contagem do banco local em 18/12/2026, depois do 8.23) |
+| Banco | Supabase (Postgres) — local (Docker) e o projeto remoto **BANCO DE TESTE** | 27 tabelas `m2_*`, 15 enums, 39 funções, 17 triggers, 23 políticas RLS (contagem do banco local em 18/12/2026, depois do 8.24) |
 | Ingestão | `packages/ingestao/src/`, entrada em `cli.ts` | Rotinas `ingestao-iptu`, `ingestao-itbi`, `coleta-anuncios`, `coleta-leiloes`, `calibracao`, `coleta-fila` (8.20) e a `vigia` |
 | Automação | `.github/workflows/` | Agenda as rotinas no GitHub Actions; CI |
 | Painel | `apps/web/src/app/(auth)` e `(painel)` | Telas do admin (Next.js 16), leitura com a sessão do usuário (RLS) |
@@ -45,7 +45,7 @@ Convenções que valem para todas as tabelas, e por isso não se repetem abaixo:
 | `m2_censo_metodo` | `endereco`, `numero_vizinho`, `logradouro`, `cep` | Como o prédio foi ligado ao setor censitário (regra 11.26; épico 8.22); também como a escola e a empresa foram localizadas (11.27; 8.23) |
 | `m2_rede_escola` | `federal`, `estadual`, `municipal`, `particular` | Rede da escola, pelo `TP_DEPENDENCIA` (1 a 4) do INEP (regra 11.27) |
 | `m2_grupo_comercio` | `mercado`, `padaria`, `farmacia`, `restaurante_bar`, `academia` | Grupo do comércio pelo CNAE principal (`VIZINHANCA_CNAES`) |
-| `m2_fonte_vizinhanca` | `escolas`, `comercios` | Fonte de uma carga da vizinhança (8.23) |
+| `m2_fonte_vizinhanca` | `escolas`, `comercios`, `ocorrencias` | Fonte de uma carga da vizinhança (8.23; `ocorrencias` no 8.24) |
 
 ### 1.2 Tabelas
 
@@ -352,7 +352,18 @@ Uma linha por fonte. As linhas de `m2_escolas` e `m2_comercios` levam o id da ca
 | `carga` | uuid | Carga ativa |
 | `referencia` | text | Citada na resposta: "Censo Escolar 2024 (INEP)", "CNPJ da Receita Federal, dez/2026" |
 | `linhas` | integer, check ≥ 0 | Linhas da carga ativa |
+| `registros` | integer, nulo, check ≥ 0 | Registros da fonte por trás da carga (8.24: ocorrências na janela perto dos prédios da base, somando crimes e celulares; o mesmo boletim pode contar nos dois); o quadro de fontes do site mostra este número |
 | `criado_em`, `atualizado_em` | timestamptz | |
+
+#### `m2_ocorrencias_predio` — ocorrências registradas perto do prédio (épico 8.24; regra 11.28)
+Carga pelo comando `ocorrencias` (seção 5.20). Uma linha por prédio com coordenadas em cada carga; só contagens, nenhum boletim nem endereço. Pk `(carga, predio_id)`, índice em `predio_id`, `predio_id` com fk para `m2_predios` (cascade).
+
+| Coluna | Tipo | Significado |
+|---|---|---|
+| `carga` | uuid | Carga a que a linha pertence |
+| `predio_id` | uuid | Prédio |
+| `roubos`, `furtos`, `roubos_veiculo`, `furtos_veiculo`, `roubos_celular`, `furtos_celular` | integer, check ≥ 0 | Boletins a até `OCORRENCIAS_RAIO_M` (500 m) na janela da carga |
+| `criado_em` | timestamptz | |
 
 #### `m2_escolas` — escolas de educação básica em atividade (épico 8.23; regra 11.27)
 Carga pelo comando `vizinhanca` (seção 5.19). Escolas de São Paulo do Censo Escolar, ensino regular, localizadas pelo CNEFE 2022.
@@ -475,9 +486,10 @@ Todas com `search_path = ''` e nomes qualificados. "Quem executa": `authenticate
 
 | Função | Quem executa | Tabelas | O que faz |
 |---|---|---|---|
-| `m2_ativar_carga_vizinhanca(fonte, carga, referencia)` | só service_role | `m2_cargas_vizinhanca`, lê `m2_escolas` ou `m2_comercios` | Conta as linhas da carga; com zero, lança exceção (carga vazia nunca vira a ativa). Senão grava a carga ativa e a referência e devolve as linhas |
-| `m2_apagar_cargas_inativas(fonte, limite)` | só service_role | `m2_escolas` ou `m2_comercios` | Apaga até `limite` linhas que não são da carga ativa e devolve quantas; sem carga ativa, não apaga nada. A rotina chama em laço, de 5.000 em 5.000 |
+| `m2_ativar_carga_vizinhanca(fonte, carga, referencia, registros)` | só service_role | `m2_cargas_vizinhanca`, lê `m2_escolas`, `m2_comercios` ou `m2_ocorrencias_predio` (8.24) | Conta as linhas da carga; com zero, lança exceção (carga vazia nunca vira a ativa). Senão grava a carga ativa e a referência e devolve as linhas |
+| `m2_apagar_cargas_inativas(fonte, limite)` | só service_role | `m2_escolas`, `m2_comercios` ou `m2_ocorrencias_predio` (8.24) | Apaga até `limite` linhas que não são da carga ativa e devolve quantas; sem carga ativa, não apaga nada. A rotina chama em laço, de 5.000 em 5.000 |
 | `m2_vizinhanca_predio(predio_id, raio_escolas_m, raio_comercio_m, escolas_listadas)` | só service_role | `m2_predios`, `m2_cargas_vizinhanca`, `m2_escolas`, `m2_comercios` | jsonb com `escolas_referencia`, `escolas_total`, `escolas_publicas`, `escolas_particulares`, `escolas` (as `escolas_listadas` mais próximas, com nome, rede, etapas e `distancia_m`), `comercio_referencia` e `comercio` (grupo → quantidade). Só a carga ativa; caixa de latitude e longitude pelo índice, depois haversine. Prédio sem coordenadas: nulo |
+| `m2_ocorrencias_predio(predio_id)` (8.24; regra 11.28) | só service_role | `m2_cargas_vizinhanca`, `m2_ocorrencias_predio`, `m2_predios`, `m2_bairros` | jsonb com `referencia`, `boletins` (o `registros` da carga: ocorrências da janela), as seis contagens do prédio, `bairro`, `predios_bairro` e `mediana_bairro` (mediana de cada grupo entre os prédios do mesmo bairro na carga). Só a carga ativa; sem carga ou com o prédio fora dela: nulo. Medido: 7 ms |
 
 **OAuth do MCP e contas de cliente (épico 8.10; SECURITY DEFINER; limites passados pelo servidor a partir de `regras.ts`)**
 
@@ -498,7 +510,7 @@ Exclusões físicas que existem: guias e vendas em `m2_itbi_substituir_ano`; esc
 
 | Política | Tabela | Comando / papel | Regra |
 |---|---|---|---|
-| `m2_<tabela>_leitura_admin` (16 políticas: `m2_bairros`, `m2_execucoes_ingestao`, `m2_predios`, `m2_plantas`, `m2_unidades`, `m2_transacoes`, `m2_vendas_consolidadas`, `m2_anuncios`, `m2_editais_leilao`, `m2_calibracoes`, `m2_fatores_referencia`, `m2_cobertura_bairros`, `m2_censo_setores`, `m2_cargas_vizinhanca`, `m2_escolas`, `m2_comercios`) | a do nome | SELECT, authenticated | `(select m2_eh_admin())` |
+| `m2_<tabela>_leitura_admin` (17 políticas: `m2_bairros`, `m2_execucoes_ingestao`, `m2_predios`, `m2_plantas`, `m2_unidades`, `m2_transacoes`, `m2_vendas_consolidadas`, `m2_anuncios`, `m2_editais_leilao`, `m2_calibracoes`, `m2_fatores_referencia`, `m2_cobertura_bairros`, `m2_censo_setores`, `m2_cargas_vizinhanca`, `m2_escolas`, `m2_comercios`, `m2_ocorrencias_predio`) | a do nome | SELECT, authenticated | `(select m2_eh_admin())` |
 | `m2_perfis_leitura_propria` | `m2_perfis` | SELECT, authenticated | `id = (select auth.uid())`: cada um lê só a própria linha |
 | `m2_chaves_api_leitura_admin` | `m2_chaves_api` | SELECT, authenticated | admin |
 | `m2_chaves_api_insercao_admin` | `m2_chaves_api` | INSERT, authenticated | admin e `criada_por = auth.uid()` |
@@ -566,7 +578,7 @@ O MCP usa a **service role** (só em `src/server/`). Toda chamada lê também a 
 | Ferramenta | Tabelas / funções |
 |---|---|
 | `buscar_predio` | `m2_buscar_predio_por_endereco()` (`m2_predios`, `m2_bairros`) |
-| `ficha_predio` | `m2_predios` + `m2_bairros`, `m2_plantas`; entorno por `m2_entorno_predio()` (`m2_predios`, `m2_censo_setores`); vizinhança por `m2_vizinhanca_predio()` (`m2_cargas_vizinhanca`, `m2_escolas`, `m2_comercios`) |
+| `ficha_predio` | `m2_predios` + `m2_bairros`, `m2_plantas`; entorno por `m2_entorno_predio()` (`m2_predios`, `m2_censo_setores`); vizinhança por `m2_vizinhanca_predio()` (`m2_cargas_vizinhanca`, `m2_escolas`, `m2_comercios`); ocorrências por `m2_ocorrencias_predio()` (`m2_cargas_vizinhanca`, `m2_ocorrencias_predio`) |
 | `vendas_predio` | `m2_vendas_consolidadas` + `m2_unidades` |
 | `m2_bairro` | `m2_mediana_bairro()` (`m2_vendas_consolidadas`, `m2_predios`, `m2_bairros`, `m2_plantas`), `m2_bairros`, `m2_cobertura_bairros` |
 | `comparaveis` | `m2_predios`, `m2_plantas`, `m2_vendas_consolidadas` + `m2_predios` + `m2_unidades` |
@@ -769,6 +781,7 @@ Todos com Node 22, `npm ci`, `concurrency` por rotina, `permissions: contents: r
 | `vigia.yml` | todo dia 10:00 UTC (07:00 BRT), e manual | `ingestao -- vigia` |
 | `ingestao-censo.yml` | **só manual** | Baixa do FTP do IBGE os 3 zips dos Agregados por setor (`basico`, `domicilio1`, `demografia`) e o CNEFE de São Paulo (~186 MB); `ingestao -- censo <pasta>`. Rodar de novo quando entrarem prédios novos |
 | `ingestao-vizinhanca.yml` | dia 20, 06:47 UTC (03:47 BRT), e manual | Baixa o Censo Escolar mais recente do INEP (com o intermediário da GlobalSign tirado do AIA, porque o servidor não o envia; a verificação TLS fica ligada), os 10 `Estabelecimentos*.zip` do mês mais recente completo da Receita (WebDAV público do SERPRO, ~5,5 GB, 4 downloads ao mesmo tempo porque o servidor limita cada conexão a ~0,7 MB/s, com `curl -C -` e novas tentativas) e o CNEFE; `ingestao -- vizinhanca <pasta> <AAAA-MM>`. `NODE_OPTIONS=--max-old-space-size=6144`; limite de 300 min (a primeira carga, com o download em série, levou 2h24) |
+| `ingestao-ocorrencias.yml` | dia 28, 07:13 UTC (04:13 BRT), e manual | Baixa `SPDadosCriminais_<ano>.xlsx` e `CelularesSubtraidos_<ano>.xlsx` do ano corrente e do anterior no portal da SSP-SP (em janeiro, sem o arquivo do ano novo, o anterior e o de antes dele); `ingestao -- ocorrencias <pasta>`. A SSP atualiza o ano corrente por volta do dia 26. `NODE_OPTIONS=--max-old-space-size=6144`; limite de 90 min |
 | `ci.yml` | push no `main` e PR | typecheck, test, build; job à parte com `supabase start` e `supabase test db` |
 
 
@@ -793,6 +806,17 @@ No MCP, `ficha_predio` e `avaliar_apartamento` chamam `m2_entorno_predio` com `C
 Não grava `m2_execucoes_ingestao` (como o Censo): imprime o resumo (lidas, gravadas, por método, por rede e por grupo). Medição local de 18/12/2026, com 1 dos 10 arquivos da Receita: escolas 4.948 por endereço, 1.180 por número vizinho, 107 por logradouro, 759 por CEP e 58 não localizadas (99,2%); comércio 10.348 empresas, 98,2% localizadas; pico de 0,83 GB de memória e 2 minutos. Produção, 18/12/2026, com os 10 arquivos: 6.994 escolas e 143.208 empresas gravadas (101.075 por endereço, 22.344 por número vizinho, 9.271 por logradouro, 10.518 por CEP, 2.687 não localizadas, 98,2%), em 4 minutos de carga.
 
 No MCP, `ficha_predio` e `avaliar_apartamento` chamam `m2_vizinhanca_predio` com `VIZINHANCA_RAIO_ESCOLAS_M` (1.000), `VIZINHANCA_RAIO_COMERCIO_M` (500) e `VIZINHANCA_ESCOLAS_LISTADAS` (5). O campo `vizinhanca` traz as escolas (total, públicas, particulares e as mais próximas com nome, rede por extenso, etapas e distância) e o comércio por grupo, com as fontes e o aviso de que empresa ativa não quer dizer loja aberta; a frase entra no fim de `historia.texto`, depois do entorno. Sem coordenadas, sem carga ou com a leitura fora do ar, o campo não vem.
+
+### 5.20 `ocorrencias` (épico 8.24; regra 11.28)
+`npm run ingestao -- ocorrencias <pasta>` lê da pasta `SPDadosCriminais_<ano>.xlsx` e `CelularesSubtraidos_<ano>.xlsx` (com `shared/xlsx.ts`, pelo nome do cabeçalho; aba sem as colunas é pulada, e nenhuma aba reconhecida é erro de layout).
+1. Usa o ano mais alto dos crimes e exige os celulares do mesmo ano; o último mês é o maior `MES_ESTATISTICA` lido, e a janela são os `OCORRENCIAS_JANELA_MESES` (12) que terminam nele. Se a janela começa no ano anterior, exige e lê os dois arquivos desse ano.
+2. Grupos pelos limiares de `regras.ts` (`OCORRENCIAS_NATUREZAS` e `OCORRENCIAS_RUBRICAS_CELULAR`). Fica fora a linha sem posição (nula ou zero, como as de divulgação vedada), fora da caixa dos prédios ou repetida (delegacia, ano e número do boletim no mesmo grupo, entre arquivos).
+3. Conta por prédio a até `OCORRENCIAS_RAIO_M` (500 m) numa grade com células do tamanho do raio (9 células por prédio, haversine); todo prédio com coordenadas ganha linha, com zeros.
+4. Apaga restos de cargas que falharam, insere em lotes de 500 com `withRetry`, ativa com `m2_ativar_carga_vizinhanca` (fonte `ocorrencias`, `registros` = ocorrências na janela) e apaga a carga anterior.
+
+Medido com os 8.115 prédios e as planilhas de 2025 e 2026 (18/12/2026, banco local): 2 min 10 s, janela nov/2025 a out/2026, 224.086 ocorrências na janela; mediana por prédio de 145 roubos, 555 furtos, 1 roubo e 29 furtos de veículo, 95 roubos e 295 furtos de celular.
+
+No MCP, `ficha_predio` e `avaliar_apartamento` chamam `m2_ocorrencias_predio`. O campo `ocorrencias` traz as seis contagens, a mediana do bairro (com 2+ prédios), a fonte e o aviso "São ocorrências registradas em boletim, não todas as que aconteceram"; a frase entra no fim de `historia.texto`, depois da vizinhança, só com números, período e fonte (nenhum adjetivo). Sem carga, com o prédio fora dela ou com a leitura fora do ar, o campo não vem. O `sobre` lista a fonte e o quadro de fontes do site mostra as ocorrências da carga ativa (`registros`).
 
 ---
 
@@ -977,6 +1001,14 @@ Junta tudo o que os planos registraram como decisão do usuário, divergência o
 | Ano e mês | Não ficam em cada linha: a referência fica na carga ativa | Toda linha da carga tem o mesmo ano ou mês |
 | Nome da escola | Gravado como o INEP publica; o MCP só passa para iniciais maiúsculas, com siglas (EMEI, EE, EFM...) como estão | Não inventar prefixo: o INEP não põe "EE" nas estaduais |
 | Workflow | Agendado todo mês (o plano dizia só manual) | Decisão do usuário (17/12/2026): comércio atualizado todo mês |
+
+### 8.24 Ocorrências por perto
+| Ponto | O que foi feito | Por quê |
+|---|---|---|
+| Reuso da troca de carga | Nova fonte `ocorrencias` em `m2_cargas_vizinhanca`, com `m2_ativar_carga_vizinhanca` e `m2_apagar_cargas_inativas` estendidas | Mesmo mecanismo do 8.23: quem consulta nunca vê carga pela metade |
+| Enum na mesma migration | As funções comparam `fonte::text` | O valor novo do enum não pode ser usado na transação que o cria |
+| Contagem pré-calculada | Uma linha por prédio, não uma tabela de boletins | 7 ms por consulta e nenhum boletim guardado; a mediana do bairro sai das mesmas linhas |
+| Celular à parte | Frase separada no texto | A planilha de celulares é outra; o mesmo boletim pode estar nos roubos e furtos |
 
 ### Divergências conhecidas e pendências
 Pontos em que o código não segue o spec, ou em que o spec, os planos ou o código ficaram desatualizados, e que **não** estão resolvidos. Cada item diz o comportamento real.

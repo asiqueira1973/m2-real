@@ -617,3 +617,36 @@ export const VIZINHANCA_CNAES = {
 
 /** Regra 11.27, passo 3: complemento que indica apartamento ("AP", "APTO", "APT", "APARTAMENTO"); a empresa fica de fora. */
 export const VIZINHANCA_COMPLEMENTO_APARTAMENTO = /\bAP(TO|T|ARTAMENTO)?\b/;
+
+// ---------------------------------------------------------------------------
+// Épico 8.24 — ocorrências registradas perto do prédio (regra 11.28).
+// ---------------------------------------------------------------------------
+
+/** Regra 11.28: raio das ocorrências em volta do prédio, em metros (proposta aprovada pelo usuário, 18/12/2026). */
+export const OCORRENCIAS_RAIO_M = 500;
+
+/** Regra 11.28: meses publicados somados (os 12 últimos meses de registro da planilha mais recente). */
+export const OCORRENCIAS_JANELA_MESES = 12;
+
+/** Regra 11.28: prédios do mesmo bairro na base para mostrar a mediana (com um só, ela seria o próprio prédio). */
+export const OCORRENCIAS_MIN_PREDIOS_BAIRRO = 2;
+
+/**
+ * Regra 11.28, passo 2: natureza apurada (SPDadosCriminais da SSP-SP) de cada contagem. Ficam de fora roubo
+ * e furto de carga (não são de rua) e as demais naturezas.
+ */
+export const OCORRENCIAS_NATUREZAS = {
+  roubos: "ROUBO - OUTROS",
+  furtos: "FURTO - OUTROS",
+  roubos_veiculo: "ROUBO DE VEÍCULO",
+  furtos_veiculo: "FURTO DE VEÍCULO",
+} as const;
+
+/**
+ * Regra 11.28, passo 2: rubrica dos boletins de celular (CelularesSubtraidos). Perda e extravio, estelionato
+ * e as outras rubricas ficam de fora.
+ */
+export const OCORRENCIAS_RUBRICAS_CELULAR = {
+  roubos_celular: /^Roubo \(art\. 157/,
+  furtos_celular: /^Furto \(art\. 155/,
+} as const;

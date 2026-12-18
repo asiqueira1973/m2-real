@@ -16,7 +16,7 @@ export function dataSaoPaulo(instante: string): string {
 }
 
 /** Contagens do quadro "De onde vêm os dados"; `null` quando a leitura falhou (a linha sai sem número). */
-export type ContagensFontes = Record<"vendas" | "ipca" | "comercios" | "editais" | "anuncios" | "apartamentos" | "predios" | "escolas" | "setores", number | null>;
+export type ContagensFontes = Record<"vendas" | "ipca" | "comercios" | "editais" | "anuncios" | "apartamentos" | "predios" | "escolas" | "setores" | "ocorrencias", number | null>;
 
 export type DadosSite = { cobertura: CoberturaSite[]; vendaMaisRecente: string | null; ultimaConferenciaItbi: string | null; fontes: ContagensFontes };
 
@@ -26,7 +26,8 @@ type Db = ReturnType<typeof createServiceClient>;
  * Recebe: o cliente de serviço. Devolve: quantos registros cada fonte tem hoje (seção 10, quadro de
  * fontes). Só contagens (`head: true`), nada por pessoa. As vendas contam desde IPCA_INICIO (2021,
  * início da série corrigida da regra 11.25). Cada contagem falha sozinha: vira `null` e o resto segue.
- * A de apartamentos leva uns 4 s; a página é relida uma vez por dia (SITE_REVALIDAR_S).
+ * A de apartamentos leva uns 4 s; a página é relida uma vez por dia (SITE_REVALIDAR_S). As ocorrências
+ * (8.24, regra 11.28) não são uma tabela de boletins: o número é o que a carga ativa gravou em `registros`.
  */
 export async function loadSourceCounts(db: Db): Promise<ContagensFontes> {
   const conta = async (q: PromiseLike<{ count: number | null; error: { message: string } | null }>) => {
@@ -40,7 +41,12 @@ export async function loadSourceCounts(db: Db): Promise<ContagensFontes> {
     }
   };
   const head = { count: "exact", head: true } as const;
-  const [vendas, ipca, comercios, editais, anuncios, apartamentos, predios, escolas, setores] = await Promise.all([
+  // Boletins da janela da carga ativa de ocorrências (11.28): lidos da carga, não contados.
+  const boletins = async () => {
+    const { data, error } = await db.from("m2_cargas_vizinhanca").select("registros").eq("fonte", "ocorrencias").maybeSingle();
+    return { count: data?.registros ?? null, error };
+  };
+  const [vendas, ipca, comercios, editais, anuncios, apartamentos, predios, escolas, setores, ocorrencias] = await Promise.all([
     conta(db.from("m2_vendas_consolidadas").select("id", head).gte("data_transacao", IPCA_INICIO)),
     conta(db.from("m2_ipca").select("*", head)),
     conta(db.from("m2_comercios").select("*", head)),
@@ -50,11 +56,12 @@ export async function loadSourceCounts(db: Db): Promise<ContagensFontes> {
     conta(db.from("m2_predios").select("id", head)),
     conta(db.from("m2_escolas").select("*", head)),
     conta(db.from("m2_censo_setores").select("*", head)),
+    conta(boletins()),
   ]);
-  return { vendas, ipca, comercios, editais, anuncios, apartamentos, predios, escolas, setores };
+  return { vendas, ipca, comercios, editais, anuncios, apartamentos, predios, escolas, setores, ocorrencias };
 }
 
-const SEM_CONTAGENS: ContagensFontes = { vendas: null, ipca: null, comercios: null, editais: null, anuncios: null, apartamentos: null, predios: null, escolas: null, setores: null };
+const SEM_CONTAGENS: ContagensFontes = { vendas: null, ipca: null, comercios: null, editais: null, anuncios: null, apartamentos: null, predios: null, escolas: null, setores: null, ocorrencias: null };
 
 /**
  * Recebe: nada. Devolve: as vendas de 24 meses por bairro (ordem alfabética), a data da venda mais
