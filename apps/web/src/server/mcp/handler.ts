@@ -77,6 +77,9 @@ async function tokenAccount(db: ReturnType<typeof createServiceClient>, tokenId:
     return { clienteId: null, ui: modoUi(dito, null) };
   }
   const linha = data as { cliente_id: string | null; ui_cliente: string | null } | null;
+  // Diagnóstico do formulário (8.26): o método e o modo de formulário de cada request, sem dados da pessoa.
+  const metodo = (Array.isArray(corpo) ? corpo[0] : corpo) as { method?: unknown } | null;
+  console.info(`mcp_ui metodo=${String(metodo?.method ?? "-")} dito=${dito} guardado=${linha?.ui_cliente ?? "-"}`);
   if (dito !== "desconhecido" && dito !== linha?.ui_cliente) {
     // Só quando muda (quase sempre no initialize): uma escrita curta, antes da resposta, para o tools/list seguinte já ler.
     const r = await db.from("m2_tokens_mcp").update({ ui_cliente: dito }).eq("id", tokenId);
