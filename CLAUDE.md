@@ -5,6 +5,9 @@ Fonte única de verdade: `spec.md` (v1.1). Os princípios da seção 0 desempata
 ## Regra de ouro
 **Se um teste falhar, corrija o código, não o teste.** Nunca pule nem apague teste que falha. Bug se corrige com teste primeiro: escreva o teste que reproduz o bug, veja falhar, commite, `touch .claude/fix-mode`, corrija o código, `rm .claude/fix-mode`.
 
+## Contrato do MCP (o que obriga a reconectar)
+Os assistentes guardam, ao conectar, as instruções do servidor, a lista de ferramentas (nome, título, descrição, campos, dicas) e o HTML do formulário. O teste `apps/web/src/server/mcp/contrato.test.ts` compara isso com a foto em `__contrato__/mcp.json`. **Exceção declarada à regra de ouro:** se ele falhar porque a mudança mexeu no contrato de propósito, atualize a foto (`npx vitest run src/server/mcp/contrato.test.ts -u` em `apps/web`) e escreva **"Precisa reconectar o MCP"** no PR, dizendo o que mudou. Se a mudança não deveria mexer no contrato, corrija o código. Prefira mudanças que não toquem no contrato e junte as que tocam.
+
 ## Convenções
 - **Nome do produto: Fechou por Quanto** (`fechouporquanto.com.br`, spec v1.2) em todo texto visível (painel, MCP, mensagens da seção 15). Identificadores técnicos continuam `m2-real` / `m2_`: não renomeie repositório, pacotes, banco nem variáveis.
 - **Banco em português `snake_case`, com prefixo `m2_` em todo objeto**: tabelas (`m2_predios`), enums (`m2_selo_area`), funções (`m2_eh_admin()`), triggers, políticas (`m2_predios_leitura_admin`), índices e bucket (`m2_brutos`). Colunas e valores de enum ficam como no spec. Esta é uma divergência declarada do spec (decisão do usuário, 21/11/2026).
