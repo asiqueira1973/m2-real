@@ -48,7 +48,7 @@ export type LoginCookie = { state: string; verifier: string; volta: string };
 
 // O login só volta para a autorização do MCP; qualquer outra coisa vira a raiz (sem redirecionador
 // aberto). O "*" entra porque o URLSearchParams não o codifica.
-const VOLTA_SEGURA = /^\/oauth\/autorizar(\?[A-Za-z0-9\-._~%&=+*]*)?$/;
+const VOLTA_SEGURA = /^(\/oauth\/autorizar(\?[A-Za-z0-9\-._~%&=+*]*)?|\/premium)$/;
 
 /** Saneia a rota de volta. Recebe: o ?volta=. Devolve: rota segura. */
 export function safeReturnPath(raw: string | null | undefined): string {

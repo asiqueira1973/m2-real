@@ -10,7 +10,7 @@ const appraisalBuilding = vi.fn();
 vi.mock("./ferramentas", () => ({ runTool: (...a: unknown[]) => runTool(...a) }));
 vi.mock("./dados", () => ({ appraisalBuilding: (...a: unknown[]) => appraisalBuilding(...a) }));
 
-const { CAPITULOS_RELATORIO, codigoDaPrevia, fotoDosDados, previaRelatorio, gerarRelatorio, montarFormularioRelatorio, novoCodigo, validarRelatorio, apagarRelatorio } = await import("./relatorio");
+const { CAPITULOS_RELATORIO, MENSAGENS_RELATORIO, codigoDaPrevia, fotoDosDados, previaRelatorio, gerarRelatorio, montarFormularioRelatorio, novoCodigo, validarRelatorio, apagarRelatorio } = await import("./relatorio");
 
 const predio = {
   predio: { id: PREDIO, endereco: "Alameda Jauaperi, 185", bairro: "Moema", ano_construcao: 1998, qtd_pavimentos: 12, total_unidades: 48, logradouro: "Alameda Jauaperi", bairro_id: 1 },
@@ -216,5 +216,13 @@ describe("gerarRelatorio e apagarRelatorio (11.29)", () => {
     await apagarRelatorio(sim.db, "c1", "https://fechouporquanto.com.br/r/abcdefghijklmnopqrstuv");
     expect(sim.rpc).toHaveBeenCalledWith("m2_apaga_relatorio", { p_cliente_id: "c1", p_codigo: "abcdefghijklmnopqrstuv" });
     await expect(apagarRelatorio(fakeDb({ m2_apaga_relatorio: false }).db, "c1", "x")).rejects.toThrow(/não encontrado/);
+  });
+});
+
+describe("cota esgotada e Premium (8.27)", () => {
+  it("só aponta para assinar_premium com o Premium aberto", () => {
+    expect(MENSAGENS_RELATORIO.cotaEsgotada(3, true)).toMatch(/assinar_premium/);
+    expect(MENSAGENS_RELATORIO.cotaEsgotada(3, false)).not.toMatch(/assinar_premium/);
+    expect(MENSAGENS_RELATORIO.cotaEsgotada(3, false)).toMatch(/em breve/);
   });
 });

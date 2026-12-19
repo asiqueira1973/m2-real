@@ -7,7 +7,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { RELATORIO_POR_MES_BASICO } from "@m2-real/ingestao/regras";
+import { PREMIUM_PRECO_MENSAL, RELATORIO_POR_MES_BASICO, RELATORIO_POR_MES_PRO } from "@m2-real/ingestao/regras";
 import { RELATORIO_EXEMPLO } from "@/features/relatorio/exemplo";
 import { paginaRelatorio } from "@/features/relatorio/modelo";
 import {
@@ -16,6 +16,7 @@ import {
 import { Copiar } from "@/features/site/copiar";
 import { TesteEndereco } from "@/features/site/teste";
 import s from "@/features/site/site.module.css";
+import { premiumAberto } from "@/server/assinatura/asaas";
 import { loadSiteData } from "@/server/site/dados";
 import { turnstileSiteKey } from "@/server/site/teste";
 
@@ -40,6 +41,8 @@ function dataPorExtenso(iso: string): string {
 
 export default async function SitePage() {
   const { cobertura, vendaMaisRecente, ultimaConferenciaItbi, fontes } = await loadSiteData();
+  // 8.27: o botão de assinar só aparece com o Asaas em produção; no teste (sandbox) o site segue "Premium em breve".
+  const aberto = premiumAberto();
   return (
     <main>
       <section className={s.hero}>
@@ -109,11 +112,13 @@ export default async function SitePage() {
       <section id="corretores" className={s.secao}>
         <div className={`${s.wrap} ${s.duas}`}>
           <div>
-            <p className={s.rotulo}>{CORRETORES.rotulo}</p>
+            <p className={s.rotulo}>{CORRETORES.rotulo(aberto)}</p>
             <h2 className={`${s.display} ${s.titulo}`}>{CORRETORES.titulo[0]} <span className={s.tituloCinza}>{CORRETORES.titulo[1]}</span></h2>
-            <p className={s.lead} style={{ marginBottom: 24 }}>{CORRETORES.texto(RELATORIO_POR_MES_BASICO)}</p>
+            <p className={s.lead} style={{ marginBottom: 24 }}>{CORRETORES.texto(RELATORIO_POR_MES_BASICO, RELATORIO_POR_MES_PRO, PREMIUM_PRECO_MENSAL, aberto)}</p>
             <ul className={s.listaCorretor}>{CORRETORES.itens.map((i) => <li key={i}>{i}</li>)}</ul>
-            <div className={s.acoes}><Link href="/relatorio-exemplo" className={s.botao}>{CORRETORES.acao}</Link></div>
+            <div className={s.acoes}>
+              {aberto ? <><Link href="/premium" className={s.botao}>{CORRETORES.assinar}</Link><Link href="/relatorio-exemplo" className={s.botaoSec}>{CORRETORES.acao}</Link></> : <Link href="/relatorio-exemplo" className={s.botao}>{CORRETORES.acao}</Link>}
+            </div>
           </div>
           <div className={s.relatorioCard} aria-label="Exemplo de relatório">
             <p className={s.relatorioPedido}>{CORRETORES.pedido}</p>

@@ -5,7 +5,8 @@
  * para que ele responda sem inventar. SÓ SERVIDOR.
  */
 import { NOMES_BAIRROS } from "@m2-real/ingestao/bairros";
-import { CENSO_RAIO_ENTORNO_M, MCP_CHAMADAS_POR_DIA, MCP_CHAMADAS_POR_MINUTO, OCORRENCIAS_JANELA_MESES, RELATORIO_POR_MES_BASICO, OCORRENCIAS_RAIO_M, VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_ESCOLAS_M } from "@m2-real/ingestao/regras";
+import { premiumAberto } from "@/server/assinatura/asaas";
+import { CENSO_RAIO_ENTORNO_M, MCP_CHAMADAS_POR_DIA, MCP_CHAMADAS_POR_MINUTO, OCORRENCIAS_JANELA_MESES, RELATORIO_POR_MES_BASICO, RELATORIO_POR_MES_PRO, MCP_PRO_CHAMADAS_POR_DIA, PREMIUM_PRECO_MENSAL, OCORRENCIAS_RAIO_M, VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_ESCOLAS_M } from "@m2-real/ingestao/regras";
 
 /** Os bairros da tabela 11.2, com o nome de exibição (fonte única em @m2-real/ingestao/bairros). */
 export const BAIRROS_COBERTOS = NOMES_BAIRROS;
@@ -89,7 +90,9 @@ export function aboutPayload(cobertura: readonly CoberturaBairro[], vendaMaisRec
       comparaveis: "Vendas parecidas no bairro (área ±20%, década ±1).",
       avaliar_apartamento: "Preço provável de um apartamento, com faixa, confiança, comparação com o preço pedido, liquidez, a história, o entorno, a vizinhança e as ocorrências por perto do prédio e um resumo para WhatsApp.",
       sobre: "Este resumo.",
-      relatorio: `Relatório do imóvel para o cliente (8.26), só com a conta conectada: abrir_formulario_relatorio (assistente com formulário) ou registrar_relatorio (prévia e confirmação), meus_relatorios e apagar_relatorio. Gera um link com preço provável, faixa, vendas registradas, a história do prédio e o que há em volta, com o nome, o CRECI e o telefone do corretor. ${RELATORIO_POR_MES_BASICO} por mês na conta Básico; o Premium para corretores vem em breve.`,
+      relatorio: `Relatório do imóvel para o cliente (8.26), só com a conta conectada: abrir_formulario_relatorio (assistente com formulário) ou registrar_relatorio (prévia e confirmação), meus_relatorios e apagar_relatorio. Gera um link com preço provável, faixa, vendas registradas, a história do prédio e o que há em volta, com o nome, o CRECI e o telefone do corretor. ${RELATORIO_POR_MES_BASICO} por mês na conta Básico; ${premiumAberto() ? `${RELATORIO_POR_MES_PRO} no Premium` : "o Premium para corretores vem em breve"}.`,
+      // 8.27: o Premium só é descrito com o Asaas em produção (no teste do sandbox, segue "em breve").
+      ...(premiumAberto() ? { premium: `Premium para corretores (8.27): R$ ${PREMIUM_PRECO_MENSAL} por mês no cartão, pelo Asaas, com ${RELATORIO_POR_MES_PRO} relatórios por mês e ${MCP_PRO_CHAMADAS_POR_DIA} consultas por dia. Ferramentas assinar_premium (link de pagamento), minha_assinatura e cancelar_assinatura (com prévia); ou em https://fechouporquanto.com.br/premium.` } : {}),
     },
     limites: `Cada pessoa pode fazer até ${MCP_CHAMADAS_POR_MINUTO} consultas por minuto e ${MCP_CHAMADAS_POR_DIA} por dia, somando todos os assistentes conectados.`,
     avisos: [
