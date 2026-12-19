@@ -19,6 +19,10 @@ describe("proxy.matcher (8.11)", () => {
     expect(passa("/relatorio-exemplo/pdf")).toBe(false);
     expect(passa("/r/abcdefghijklmnopqrstu_/outra")).toBe(true);
   });
+  it("8.27: /premium e o webhook do Asaas ficam fora do proxy; /premiumx não", () => {
+    for (const u of ["/premium", "/api/asaas/webhook"]) expect(passa(u), u).toBe(false);
+    expect(passa("/premiumx")).toBe(true);
+  });
   it("MCP e OAuth fora do proxy", () => {
     for (const u of ["/mcp", "/api/mcp", "/oauth/entrar", "/.well-known/oauth-authorization-server", "/api/auth/google"]) expect(passa(u), u).toBe(false);
   });

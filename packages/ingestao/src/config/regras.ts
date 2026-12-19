@@ -719,3 +719,12 @@ export const PREVIA_SEGUNDOS = 600;
 
 /** Épico 8.26: tamanho máximo do HTML do formulário do chat embutido no servidor (300 KB, padrão do Reuna). */
 export const FORMULARIO_HTML_MAX_BYTES = 300 * 1024;
+
+/** Regra 11.30 e épico 8.27: valor mensal do Pro (Premium), em reais, cobrado no cartão pelo Asaas (decisão do usuário, 19/12/2026). */
+export const PREMIUM_PRECO_MENSAL = 50;
+
+/** Regra 11.30: minutos que o link do checkout do Asaas vale (o Asaas aceita de 10 a 1.440). */
+export const PREMIUM_CHECKOUT_MINUTOS = 60;
+
+/** Regra 11.30: dias em que a conta continua Pro depois do fim do mês pago, enquanto o Asaas tenta cobrar o cartão de novo (decisão do usuário, 19/12/2026). Cancelada não tem carência. */
+export const PREMIUM_CARENCIA_DIAS = 3;

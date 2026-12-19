@@ -754,10 +754,24 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"m2_aplica_evento_asaas":
+{ Args: { "p_assinatura_asaas_id": string,"p_carencia_dias": number,"p_checkout_id": string,"p_cliente_asaas_id": string,"p_evento_id": string,"p_referencia": string,"p_tipo": string,"p_vencimento": string }; Returns: string
+                           },
+"m2_assinatura_do_cliente":
+{ Args: { "p_cliente_id": string }; Returns: {
+              "asaas_assinatura_id": string,"assinatura_id": string,"cancelada_em": string,"categoria": Database["public"]['Enums']["m2_categoria_cliente"],"criado_em": string,"pago_ate": string,"pro_ate": string,"situacao": Database["public"]['Enums']["m2_situacao_assinatura"],"valor": number
+            }[]
+                           },
+"m2_categoria_efetiva":
+{ Args: { "p_cliente_id": string }; Returns: Database["public"]['Enums']["m2_categoria_cliente"]
+                           },
 "m2_cota_relatorio":
 { Args: { "p_cliente_id": string,"p_limite_basico": number,"p_limite_pro": number }; Returns: {
               "limite": number,"usados": number
             }[]
+                           },
+"m2_cria_assinatura":
+{ Args: { "p_cliente_id": string,"p_valor": number }; Returns: string
                            },
 "m2_cria_codigo_oauth":
 { Args: { "p_cliente_id": string,"p_code_challenge": string,"p_codigo_hash": string,"p_oauth_cliente_id": string,"p_redirect_uri": string,"p_validade_s": number }; Returns: undefined
@@ -873,6 +887,9 @@ isOneToOne: false
 "m2_ocorrencias_predio":
 { Args: { "p_predio_id": string }; Returns: Json
                            },
+"m2_registra_checkout":
+{ Args: { "p_assinatura_id": string,"p_checkout_id": string }; Returns: undefined
+                           },
 "m2_registra_cliente_oauth":
 { Args: { "p_dias_sem_uso": number,"p_limite_hora": number,"p_nome": string,"p_redirect_uris": (string)[] }; Returns: string
                            },
@@ -921,7 +938,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "m2_categoria_cliente": "basico"|"pro"|"admin","m2_censo_metodo": "endereco"|"numero_vizinho"|"logradouro"|"cep","m2_finalidade_anuncio": "venda"|"aluguel","m2_fonte_dado": "itbi"|"iptu"|"anuncio"|"pagina_condominio"|"edital_leilao"|"revisao_manual"|"fator_referencia"|"calibracao","m2_fonte_vizinhanca": "escolas"|"comercios"|"ocorrencias","m2_grupo_comercio": "mercado"|"padaria"|"farmacia"|"restaurante_bar"|"academia","m2_motivo_revisao": "fator_incoerente"|"anuncios_divergentes"|"anuncio_ambiguo"|"planta_especial"|"venda_fora_da_curva"|"edital_divergente","m2_origem_bairro": "campo"|"cep"|"quadra"|"iptu","m2_papel_usuario": "admin","m2_publico_relatorio": "comprador"|"proprietario","m2_rede_escola": "federal"|"estadual"|"municipal"|"particular","m2_selo_area": "confirmada"|"calibrada"|"indicativa"|"estimada"|"sem_dado","m2_status_casamento": "casado_planta"|"casado_predio"|"ambiguo"|"sem_predio"|"descartado","m2_status_casamento_edital": "casado_unidade"|"casado_predio"|"sem_predio"|"descartado","m2_status_execucao": "em_andamento"|"concluida"|"falhou"|"substituida","m2_tipo_unidade": "apartamento"|"vaga"|"outro"
+            "m2_categoria_cliente": "basico"|"pro"|"admin","m2_censo_metodo": "endereco"|"numero_vizinho"|"logradouro"|"cep","m2_finalidade_anuncio": "venda"|"aluguel","m2_fonte_dado": "itbi"|"iptu"|"anuncio"|"pagina_condominio"|"edital_leilao"|"revisao_manual"|"fator_referencia"|"calibracao","m2_fonte_vizinhanca": "escolas"|"comercios"|"ocorrencias","m2_grupo_comercio": "mercado"|"padaria"|"farmacia"|"restaurante_bar"|"academia","m2_motivo_revisao": "fator_incoerente"|"anuncios_divergentes"|"anuncio_ambiguo"|"planta_especial"|"venda_fora_da_curva"|"edital_divergente","m2_origem_bairro": "campo"|"cep"|"quadra"|"iptu","m2_papel_usuario": "admin","m2_publico_relatorio": "comprador"|"proprietario","m2_rede_escola": "federal"|"estadual"|"municipal"|"particular","m2_situacao_assinatura": "aguardando"|"ativa"|"atrasada"|"cancelada","m2_selo_area": "confirmada"|"calibrada"|"indicativa"|"estimada"|"sem_dado","m2_status_casamento": "casado_planta"|"casado_predio"|"ambiguo"|"sem_predio"|"descartado","m2_status_casamento_edital": "casado_unidade"|"casado_predio"|"sem_predio"|"descartado","m2_status_execucao": "em_andamento"|"concluida"|"falhou"|"substituida","m2_tipo_unidade": "apartamento"|"vaga"|"outro"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1037,7 +1054,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "m2_categoria_cliente": ["basico", "pro", "admin"],"m2_censo_metodo": ["endereco", "numero_vizinho", "logradouro", "cep"],"m2_finalidade_anuncio": ["venda", "aluguel"],"m2_fonte_dado": ["itbi", "iptu", "anuncio", "pagina_condominio", "edital_leilao", "revisao_manual", "fator_referencia", "calibracao"],"m2_fonte_vizinhanca": ["escolas", "comercios", "ocorrencias"],"m2_grupo_comercio": ["mercado", "padaria", "farmacia", "restaurante_bar", "academia"],"m2_motivo_revisao": ["fator_incoerente", "anuncios_divergentes", "anuncio_ambiguo", "planta_especial", "venda_fora_da_curva", "edital_divergente"],"m2_origem_bairro": ["campo", "cep", "quadra", "iptu"],"m2_papel_usuario": ["admin"],"m2_publico_relatorio": ["comprador", "proprietario"],"m2_rede_escola": ["federal", "estadual", "municipal", "particular"],"m2_selo_area": ["confirmada", "calibrada", "indicativa", "estimada", "sem_dado"],"m2_status_casamento": ["casado_planta", "casado_predio", "ambiguo", "sem_predio", "descartado"],"m2_status_casamento_edital": ["casado_unidade", "casado_predio", "sem_predio", "descartado"],"m2_status_execucao": ["em_andamento", "concluida", "falhou", "substituida"],"m2_tipo_unidade": ["apartamento", "vaga", "outro"]
+            "m2_categoria_cliente": ["basico", "pro", "admin"],"m2_censo_metodo": ["endereco", "numero_vizinho", "logradouro", "cep"],"m2_finalidade_anuncio": ["venda", "aluguel"],"m2_fonte_dado": ["itbi", "iptu", "anuncio", "pagina_condominio", "edital_leilao", "revisao_manual", "fator_referencia", "calibracao"],"m2_fonte_vizinhanca": ["escolas", "comercios", "ocorrencias"],"m2_grupo_comercio": ["mercado", "padaria", "farmacia", "restaurante_bar", "academia"],"m2_motivo_revisao": ["fator_incoerente", "anuncios_divergentes", "anuncio_ambiguo", "planta_especial", "venda_fora_da_curva", "edital_divergente"],"m2_origem_bairro": ["campo", "cep", "quadra", "iptu"],"m2_papel_usuario": ["admin"],"m2_publico_relatorio": ["comprador", "proprietario"],"m2_rede_escola": ["federal", "estadual", "municipal", "particular"],"m2_situacao_assinatura": ["aguardando", "ativa", "atrasada", "cancelada"],"m2_selo_area": ["confirmada", "calibrada", "indicativa", "estimada", "sem_dado"],"m2_status_casamento": ["casado_planta", "casado_predio", "ambiguo", "sem_predio", "descartado"],"m2_status_casamento_edital": ["casado_unidade", "casado_predio", "sem_predio", "descartado"],"m2_status_execucao": ["em_andamento", "concluida", "falhou", "substituida"],"m2_tipo_unidade": ["apartamento", "vaga", "outro"]
           }
         }
 } as const
