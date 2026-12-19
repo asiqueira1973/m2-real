@@ -2203,7 +2203,7 @@ CREATE TABLE IF NOT EXISTS "public"."m2_eventos_asaas" (
     "vencimento" "date",
     "assinatura_id" "uuid",
     "resultado" "text",
-    "recebido_em" timestamp with time zone DEFAULT "now"() NOT NULL
+    "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL
 );
 
 
@@ -2987,6 +2987,10 @@ CREATE INDEX "m2_vendas_consolidadas_unidade_idx" ON "public"."m2_vendas_consoli
 
 
 CREATE OR REPLACE TRIGGER "m2_anuncios_atualizado_em" BEFORE UPDATE ON "public"."m2_anuncios" FOR EACH ROW EXECUTE FUNCTION "public"."m2_atualizar_atualizado_em"();
+
+
+
+CREATE OR REPLACE TRIGGER "m2_assinaturas_atualizado_em" BEFORE UPDATE ON "public"."m2_assinaturas" FOR EACH ROW EXECUTE FUNCTION "public"."m2_atualizar_atualizado_em"();
 
 
 

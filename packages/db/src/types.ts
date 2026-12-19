@@ -235,14 +235,14 @@ isOneToOne: false
                   ]
                 },"m2_eventos_asaas": {
                   Row: {
-                    "assinatura_asaas_id": string | null,"assinatura_id": string | null,"checkout_id": string | null,"cliente_asaas_id": string | null,"id": string,"recebido_em": string,"referencia": string | null,"resultado": string | null,"tipo": string,"vencimento": string | null
+                    "assinatura_asaas_id": string | null,"assinatura_id": string | null,"checkout_id": string | null,"cliente_asaas_id": string | null,"id": string,"criado_em": string,"referencia": string | null,"resultado": string | null,"tipo": string,"vencimento": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "assinatura_asaas_id"?: string | null,"assinatura_id"?: string | null,"checkout_id"?: string | null,"cliente_asaas_id"?: string | null,"id": string,"recebido_em"?: string,"referencia"?: string | null,"resultado"?: string | null,"tipo": string,"vencimento"?: string | null
+                    "assinatura_asaas_id"?: string | null,"assinatura_id"?: string | null,"checkout_id"?: string | null,"cliente_asaas_id"?: string | null,"id": string,"criado_em"?: string,"referencia"?: string | null,"resultado"?: string | null,"tipo": string,"vencimento"?: string | null
                   }
                   Update: {
-                    "assinatura_asaas_id"?: string | null,"assinatura_id"?: string | null,"checkout_id"?: string | null,"cliente_asaas_id"?: string | null,"id"?: string,"recebido_em"?: string,"referencia"?: string | null,"resultado"?: string | null,"tipo"?: string,"vencimento"?: string | null
+                    "assinatura_asaas_id"?: string | null,"assinatura_id"?: string | null,"checkout_id"?: string | null,"cliente_asaas_id"?: string | null,"id"?: string,"criado_em"?: string,"referencia"?: string | null,"resultado"?: string | null,"tipo"?: string,"vencimento"?: string | null
                   }
                   Relationships: [
                     {
