@@ -1,7 +1,7 @@
 // Épico 8.27 (regra 11.30): integração com o Asaas: checkout só cartão e recorrente, token do webhook e leitura do evento.
 import { describe, expect, it, vi } from "vitest";
 import { PREMIUM_CHECKOUT_MINUTOS, PREMIUM_PRECO_MENSAL } from "@m2-real/ingestao/regras";
-import { cancelarNoAsaas, configAsaas, configAsaasPara, premiumAberto, corpoDoCheckout, criarCheckout, dataHoraAsaas, ErroAsaas, lerEvento, tokenDoWebhookConfere } from "./asaas";
+import { cancelarNoAsaas, configAsaas, configAsaasPara, premiumAberto, corpoDoCheckout, criarCheckout, dataHoraAsaas, ErroAsaas, lerEvento, motivoDaRecusa, tokenDoWebhookConfere } from "./asaas";
 
 const CFG = { api: "https://api-sandbox.asaas.com/v3", site: "https://sandbox.asaas.com", chave: "chave" };
 
@@ -73,6 +73,16 @@ describe("webhook", () => {
     expect(tokenDoWebhookConfere(null, T)).toBe(false);
     expect(tokenDoWebhookConfere("curto", "curto")).toBe(false);
     expect(tokenDoWebhookConfere(T, undefined)).toBe(false);
+  });
+  it("ignora espaço ou quebra de linha colados em volta do token (cópia no painel)", () => {
+    expect(tokenDoWebhookConfere(T, `${T}\n`)).toBe(true);
+    expect(tokenDoWebhookConfere(` ${T} `, T)).toBe(true);
+  });
+  it("diz por que recusou, sem mostrar o token", () => {
+    expect(motivoDaRecusa(null, T)).toBe("sem_cabecalho");
+    expect(motivoDaRecusa(T, undefined)).toBe("token_nao_configurado");
+    expect(motivoDaRecusa("curto", "curto")).toBe("token_curto");
+    expect(motivoDaRecusa("outro", T)).toBe("diferente");
   });
   it("lê os ids da cobrança, da assinatura e do checkout, sem dados do pagador", () => {
     expect(lerEvento({ id: "evt_1", event: "PAYMENT_CONFIRMED", payment: { id: "pay_1", subscription: "sub_1", customer: "cus_1", dueDate: "2027-01-19", externalReference: null, creditCard: { creditCardNumber: "1234" } } }))
