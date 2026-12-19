@@ -760,10 +760,10 @@ Critérios de aceite:
 - [ ] Teste de cliente com `node scripts/test-client.mjs` contra o deploy de preview passa.
 
 ### 8.25 Nome do comércio perto do prédio
-- [ ] `npm run ingestao -- vizinhanca <pasta> <AAAA-MM>` lê também os 10 arquivos de Empresas da Receita e grava em `comercios.nome` o nome fantasia só de empresa cuja natureza jurídica não é 2135 (empresário individual, MEI) nem 2305 (EIRELI); falta de uma das 10 Empresas para a carga antes de mexer no banco; o CNPJ fica só em memória.
-- [ ] `m2_vizinhanca_predio` conta o comércio a até 300 m e devolve, por grupo, os 3 mais próximos com nome e distância; a chamada antiga, de 4 argumentos, continua valendo.
-- [ ] `ficha_predio` e `avaliar_apartamento` trazem `comercio.mais_proximos` e o texto cita o mais próximo de cada grupo; `sobre` e a descrição da ferramenta citam os nomes e os 300 m.
-- [ ] Workflow `ingestao-vizinhanca` baixa as Empresas; carga em produção feita, com a % de estabelecimentos com nome registrada no plano.
+- [x] `npm run ingestao -- vizinhanca <pasta> <AAAA-MM>` lê também os 10 arquivos de Empresas da Receita e grava em `comercios.nome` o nome fantasia só de empresa cuja natureza jurídica não é 2135 (empresário individual, MEI) nem 2305 (EIRELI); falta de uma das 10 Empresas para a carga antes de mexer no banco; o CNPJ fica só em memória.
+- [x] `m2_vizinhanca_predio` conta o comércio a até 300 m e devolve, por grupo, os 3 mais próximos com nome e distância; a chamada antiga, de 4 argumentos, continua valendo.
+- [x] `ficha_predio` e `avaliar_apartamento` trazem `comercio.mais_proximos` e o texto cita o mais próximo de cada grupo; `sobre` e a descrição da ferramenta citam os nomes e os 300 m.
+- [x] Workflow `ingestao-vizinhanca` baixa as Empresas; carga em produção feita, com a % de estabelecimentos com nome registrada no plano.
 
 ### 8.24 Ocorrências registradas perto do prédio
 - [x] `npm run ingestao -- ocorrencias <pasta>` lê SPDadosCriminais e CelularesSubtraidos da SSP-SP pelo nome do cabeçalho, usa os 12 meses até o último publicado e conta por prédio, a até 500 m, roubos, furtos, roubos e furtos de veículo e roubos e furtos de celular; sem posição ou fora da cidade fica fora; boletim repetido conta uma vez.
