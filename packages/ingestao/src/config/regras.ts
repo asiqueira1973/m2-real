@@ -36,6 +36,13 @@ export const BUSCA_SIMILARIDADE_MINIMA = 0.4;
 /** Regra 11.5: quantos prédios a busca devolve no máximo ("até 5 prédios", 7.4). */
 export const BUSCA_LIMITE_RESULTADOS = 5;
 
+/**
+ * Regra 11.5 (decisão do usuário, 19/12/2026): a busca também acha o prédio pelo endereço com que as vendas
+ * do ITBI foram declaradas (esquina ou mais de uma entrada; caso do Conjunto Nacional: IPTU na Rua Augusta,
+ * vendas na Av. Paulista), desde que ele apareça em pelo menos este número de guias ligadas ao prédio.
+ */
+export const BUSCA_ENDERECO_VENDAS_MIN_GUIAS = 2;
+
 // ---------------------------------------------------------------------------
 // Regras 11.3, 11.4, 11.6 e 11.7 — montagem de prédios, unidades e plantas (IPTU).
 // ---------------------------------------------------------------------------

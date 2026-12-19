@@ -612,8 +612,8 @@ isOneToOne: false
 { Args: { "p_bloquear": boolean,"p_cliente_id": string }; Returns: undefined
                            },
 "m2_buscar_predio_por_endereco":
-{ Args: { "limiar_similaridade"?: number,"limite"?: number,"texto": string }; Returns: {
-              "ano_construcao": number,"bairro": string,"bairro_slug": string,"endereco": string,"logradouro": string,"numero": number,"predio_id": string,"similaridade": number,"total_unidades": number
+{ Args: { "limiar_similaridade"?: number,"limite"?: number,"minimo_guias_endereco"?: number,"texto": string }; Returns: {
+              "ano_construcao": number,"bairro": string,"bairro_slug": string,"endereco": string,"endereco_vendas": string,"logradouro": string,"numero": number,"predio_id": string,"similaridade": number,"total_unidades": number
             }[]
                            },
 "m2_casar_anuncio":

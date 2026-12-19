@@ -379,7 +379,7 @@ $$;
 ALTER FUNCTION "public"."m2_bloqueia_cliente"("p_cliente_id" "uuid", "p_bloquear" boolean) OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."m2_buscar_predio_por_endereco"("texto" "text", "limiar_similaridade" real DEFAULT 0.4, "limite" integer DEFAULT 5) RETURNS TABLE("predio_id" "uuid", "logradouro" "text", "numero" integer, "endereco" "text", "bairro" "text", "bairro_slug" "text", "ano_construcao" smallint, "total_unidades" integer, "similaridade" real)
+CREATE OR REPLACE FUNCTION "public"."m2_buscar_predio_por_endereco"("texto" "text", "limiar_similaridade" real DEFAULT 0.4, "limite" integer DEFAULT 5, "minimo_guias_endereco" integer DEFAULT 2) RETURNS TABLE("predio_id" "uuid", "logradouro" "text", "numero" integer, "endereco" "text", "bairro" "text", "bairro_slug" "text", "ano_construcao" smallint, "total_unidades" integer, "similaridade" real, "endereco_vendas" "text")
     LANGUAGE "sql" STABLE
     SET "search_path" TO ''
     AS $_$
@@ -401,6 +401,33 @@ CREATE OR REPLACE FUNCTION "public"."m2_buscar_predio_por_endereco"("texto" "tex
         else btrim(regexp_replace(e.tudo, '\s*\d+\D*$', ''))
       end as logradouro
     from entrada e
+  ),
+  pelo_iptu as (
+    select p.id, extensions.similarity(p.logradouro, pt.logradouro) as sim, null::text as endereco_vendas
+      from public.m2_predios p
+      cross join partes pt
+     where (pt.numero is null or p.numero = pt.numero or pt.numero = any (p.numeros_imovel))
+       and extensions.similarity(p.logradouro, pt.logradouro) >= limiar_similaridade
+  ),
+  -- Regra 11.5 (19/12/2026): endereço das vendas do ITBI, só com número e com o mínimo de guias.
+  pelas_vendas as (
+    select t.predio_id as id,
+           extensions.similarity(public.m2_normalizar_endereco(t.logradouro), pt.logradouro) as sim,
+           public.m2_normalizar_endereco(t.logradouro) || ', ' || t.numero::text as endereco_vendas
+      from public.m2_transacoes t
+      cross join partes pt
+     where pt.numero is not null
+       and t.numero = pt.numero
+       and t.predio_id is not null
+       and extensions.similarity(public.m2_normalizar_endereco(t.logradouro), pt.logradouro) >= limiar_similaridade
+     group by t.predio_id, public.m2_normalizar_endereco(t.logradouro), t.numero, pt.logradouro
+    having count(*) >= minimo_guias_endereco
+  ),
+  -- Um prédio por linha: o achado pelo IPTU ganha; entre endereços das vendas, o mais parecido.
+  achados as (
+    select distinct on (id) id, sim, endereco_vendas
+      from (select * from pelo_iptu union all select * from pelas_vendas) x
+     order by id, (endereco_vendas is null) desc, sim desc
   )
   select
     p.id,
@@ -411,18 +438,17 @@ CREATE OR REPLACE FUNCTION "public"."m2_buscar_predio_por_endereco"("texto" "tex
     b.slug,
     p.ano_construcao,
     p.total_unidades_residenciais,
-    extensions.similarity(p.logradouro, pt.logradouro)
-  from public.m2_predios p
+    a.sim,
+    a.endereco_vendas
+  from achados a
+  join public.m2_predios p on p.id = a.id
   join public.m2_bairros b on b.id = p.bairro_id
-  cross join partes pt
-  where (pt.numero is null or p.numero = pt.numero or pt.numero = any (p.numeros_imovel))
-    and extensions.similarity(p.logradouro, pt.logradouro) >= limiar_similaridade
-  order by extensions.similarity(p.logradouro, pt.logradouro) desc, p.numero, p.id
+  order by (a.endereco_vendas is null) desc, a.sim desc, p.numero, p.id
   limit limite;
 $_$;
 
 
-ALTER FUNCTION "public"."m2_buscar_predio_por_endereco"("texto" "text", "limiar_similaridade" real, "limite" integer) OWNER TO "postgres";
+ALTER FUNCTION "public"."m2_buscar_predio_por_endereco"("texto" "text", "limiar_similaridade" real, "limite" integer, "minimo_guias_endereco" integer) OWNER TO "postgres";
 
 SET default_tablespace = '';
 
@@ -2467,6 +2493,10 @@ CREATE INDEX "m2_transacoes_execucao_idx" ON "public"."m2_transacoes" USING "btr
 
 
 
+CREATE INDEX "m2_transacoes_numero_predio_idx" ON "public"."m2_transacoes" USING "btree" ("numero", "predio_id") WHERE (("predio_id" IS NOT NULL) AND ("numero" IS NOT NULL));
+
+
+
 CREATE INDEX "m2_transacoes_predio_data_idx" ON "public"."m2_transacoes" USING "btree" ("predio_id", "data_transacao");
 
 
@@ -2974,9 +3004,9 @@ GRANT ALL ON FUNCTION "public"."m2_bloqueia_cliente"("p_cliente_id" "uuid", "p_b
 
 
 
-REVOKE ALL ON FUNCTION "public"."m2_buscar_predio_por_endereco"("texto" "text", "limiar_similaridade" real, "limite" integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."m2_buscar_predio_por_endereco"("texto" "text", "limiar_similaridade" real, "limite" integer) TO "authenticated";
-GRANT ALL ON FUNCTION "public"."m2_buscar_predio_por_endereco"("texto" "text", "limiar_similaridade" real, "limite" integer) TO "service_role";
+REVOKE ALL ON FUNCTION "public"."m2_buscar_predio_por_endereco"("texto" "text", "limiar_similaridade" real, "limite" integer, "minimo_guias_endereco" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_buscar_predio_por_endereco"("texto" "text", "limiar_similaridade" real, "limite" integer, "minimo_guias_endereco" integer) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."m2_buscar_predio_por_endereco"("texto" "text", "limiar_similaridade" real, "limite" integer, "minimo_guias_endereco" integer) TO "service_role";
 
 
 
