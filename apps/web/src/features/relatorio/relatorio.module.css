@@ -39,6 +39,19 @@
 .tabela td { border-bottom: 1px solid var(--line); padding: 7px 8px 7px 0; white-space: nowrap; }
 .tabela .n { text-align: right; }
 .destaque td { font-weight: 600; }
+.grafico { margin: 4px 0 16px; break-inside: avoid; }
+.grafico svg { display: block; width: 100%; height: auto; font-family: var(--font-sans), system-ui, sans-serif; }
+.gFaixa { fill: var(--fundo-alt); }
+.gGrade { stroke: var(--line); stroke-width: 0.6; }
+.gBase { stroke: var(--line-strong); stroke-width: 0.8; }
+.gEixo { fill: var(--ink-50); font-size: 8.5px; }
+.gRotulo { fill: var(--ink); font-size: 9px; font-weight: 600; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+.gProvavel { stroke: var(--ink); stroke-width: 1.2; }
+.gPedido { stroke: var(--ink); stroke-width: 1.2; stroke-dasharray: 5 4; }
+.gPonto { fill: var(--ink); stroke: var(--bg); stroke-width: 1; }
+.gEixo { paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+@media (max-width: 560px) { .gEixo { font-size: 11px; } .gRotulo { font-size: 11.5px; } }
+.gPontoVazado { fill: var(--bg); stroke: var(--ink); stroke-width: 1.2; }
 .emVolta { margin-top: 12px; }
 .fontes { display: grid; grid-template-columns: 1fr 132px; gap: 24px; padding: 24px 0; border-bottom: 1px solid var(--line); break-inside: avoid; }
 .aviso { font-size: 13px; font-weight: 500; margin: 12px 0 0; }

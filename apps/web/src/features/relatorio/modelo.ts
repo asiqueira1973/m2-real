@@ -112,6 +112,8 @@ export function paginaRelatorio(r: LinhaRelatorio) {
   for (const trecho of [d.avaliacao.entorno?.texto, d.avaliacao.vizinhanca?.texto, d.avaliacao.ocorrencias?.texto]) if (trecho) historia = historia.replace(trecho, "");
   historia = historia.trim();
   const liq = d.avaliacao.liquidez;
+  const lista = d.vendas_predio?.lista ?? [];
+  const misturada = lista.some((x) => x.mesma_planta) && lista.some((x) => !x.mesma_planta);
   return {
     titulo: imovel.nome ?? imovel.endereco,
     endereco: [imovel.endereco, imovel.bairro].filter(Boolean).join(" · "),
@@ -133,6 +135,8 @@ export function paginaRelatorio(r: LinhaRelatorio) {
       nota: notaVendas(d.vendas_predio),
       linhas: (d.vendas_predio?.lista ?? []).map((x) => ({
         data: data(x.data), unidade: x.unidade ?? "—", valor: reais(x.valor_total), area: area(x.area_privativa), m2: reaisPorM2(x.m2_privativo), selo: x.selo_area, mesmaPlanta: !!x.mesma_planta,
+        // Negrito só separa a mesma planta quando a tabela mistura plantas; com todas iguais, tudo fica em peso normal.
+        destaque: !!x.mesma_planta && misturada,
       })),
     },
     liquidez: liq ? [
