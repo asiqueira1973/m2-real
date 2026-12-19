@@ -1,6 +1,6 @@
 // Épico 8.26 (regra 11.29): validação, formulário, foto dos dados, cota e código do relatório.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { RELATORIO_CODIGO_TAMANHO, RELATORIO_POR_MES_BASICO, RELATORIO_VENDAS_LISTADAS } from "@m2-real/ingestao/regras";
+import { RELATORIO_CODIGO_TAMANHO, RELATORIO_POR_MES_BASICO, RELATORIO_VENDAS_LISTADAS, RELATORIO_VENDAS_TOLERANCIA_AREA } from "@m2-real/ingestao/regras";
 
 const PREDIO = "11111111-1111-4111-8111-111111111111";
 const PLANTA = "22222222-2222-4222-8222-222222222222";
@@ -61,6 +61,12 @@ describe("montarFormularioRelatorio (8.26)", () => {
     expect(f.fixos).toEqual({ predio_id: PREDIO });
     expect(f.avisos).toEqual(["Alameda Jauaperi, 185 · Moema", "Você ainda pode gerar 2 relatórios este mês."]);
   });
+  it("o endereço do aviso vem em caixa de título, como na página", async () => {
+    appraisalBuilding.mockResolvedValue({ ...predio, predio: { ...predio.predio, endereco: "ALAMEDA JAUAPERI, 185" } });
+    const { db } = fakeDb({ m2_cota_relatorio: [{ usados: 0, limite: null }] });
+    const f = await montarFormularioRelatorio(db, "c1", { predio_id: PREDIO }, "f1");
+    expect(f.avisos[0]).toBe("Alameda Jauaperi, 185 · Moema");
+  });
   it("cota esgotada: nem abre o formulário", async () => {
     const { db } = fakeDb({ m2_cota_relatorio: [{ usados: 3, limite: 3 }] });
     await expect(montarFormularioRelatorio(db, "c1", { predio_id: PREDIO }, "f1")).rejects.toThrow(/3 relatórios deste mês/);
@@ -68,7 +74,7 @@ describe("montarFormularioRelatorio (8.26)", () => {
 });
 
 const avaliacao = { predio_id: PREDIO, endereco: "Alameda Jauaperi, 185", nome: "Edifício Teste", avaliacao: { preco_provavel: 1400000 }, vendas_base: [{}], resumo_whatsapp: "x", calibracao: { y: 1 } };
-const venda = (data: string, planta: string | null, fora = false) => ({ data, unidade: "1", valor_total: 1, area_privativa: 98, selo_area: "calibrada", m2_privativo: 1, planta_id: planta, fora_da_curva: fora });
+const venda = (data: string, planta: string | null, fora = false, area: number | null = 98) => ({ data, unidade: "1", valor_total: 1, area_privativa: area, selo_area: "calibrada", m2_privativo: 1, planta_id: planta, fora_da_curva: fora });
 
 describe("fotoDosDados (11.29)", () => {
   it("usa a área da planta escolhida, tira o resumo e a fila, põe a mesma planta primeiro e corta em RELATORIO_VENDAS_LISTADAS", async () => {
@@ -85,6 +91,17 @@ describe("fotoDosDados (11.29)", () => {
     expect(lista).toHaveLength(RELATORIO_VENDAS_LISTADAS);
     expect(lista[0]).toMatchObject({ data: "2025-01-01", mesma_planta: true, selo_area: "Calibrada" });
     expect((d.vendas_predio as { total: number }).total).toBe(14);
+  });
+  it("lista só as vendas de tamanho parecido com o avaliado e conta as outras (RELATORIO_VENDAS_TOLERANCIA_AREA)", async () => {
+    const t = RELATORIO_VENDAS_TOLERANCIA_AREA;
+    const vendas = [venda("2026-05-01", PLANTA, false, 153), venda("2026-04-01", OUTRA, false, 24.53), venda("2026-03-01", OUTRA, false, 153 * (1 + t)), venda("2026-02-01", OUTRA, false, 153 * (1 + t) + 1), venda("2026-01-01", OUTRA, false, null)];
+    runTool.mockImplementation(async (_db: unknown, nome: string) => (nome === "avaliar_apartamento" ? { ...avaliacao, avaliacao: { preco_provavel: 1, area_privativa: 153 } } : { vendas }));
+    const v = validarRelatorio(base);
+    if (!v.ok) throw new Error("inválido");
+    const d = await fotoDosDados({} as never, v.dados, { tokenId: "t" });
+    const vp = d.vendas_predio as { lista: { data: string }[]; total: number; outros_tamanhos: number; area_de: number; area_ate: number };
+    expect(vp.lista.map((x) => x.data)).toEqual(["2026-05-01", "2026-03-01"]);
+    expect(vp).toMatchObject({ total: 2, outros_tamanhos: 3, area_de: Math.round(153 * (1 - t)), area_ate: Math.round(153 * (1 + t)) });
   });
   it("capítulos: todos por padrão; desmarcado não entra na foto nem fica escondido na história", async () => {
     const extras = {
