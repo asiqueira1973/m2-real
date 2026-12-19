@@ -1,5 +1,5 @@
 /**
- * Exemplo do relatório do imóvel (épico 8.26; teaser "Premium para corretores em breve"): o mesmo relatório que o
+ * Exemplo do relatório do imóvel (épico 8.26; teaser do Premium): o mesmo relatório que o
  * corretor gera pelo assistente, com os números reais da Alameda Jauaperi, 185, e um corretor marcador.
  * Recebe: nada. Devolve: a página.
  */

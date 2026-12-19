@@ -23,6 +23,17 @@ export const HERO = {
  * "Por que é diferente" (decisão do usuário, 19/12/2026: "vários apps/sites fazem coisas parecidas, mas só
  * a gente tem MCP"). Compara com os sites de preço em geral, sem citar nenhum.
  */
+/** Para quem é (pedido do usuário, 19/12/2026): corretor, quem vai comprar e investidor, com o que cada um ganha. */
+export const PARA_QUEM = {
+  rotulo: "Para quem é",
+  titulo: "Para quem precisa do preço de verdade.",
+  itens: [
+    { titulo: "Quem vai comprar", texto: "Antes da proposta, saiba por quanto os apartamentos do prédio foram vendidos de verdade, compare com o preço pedido e veja o que há em volta: escolas, comércio e ocorrências." },
+    { titulo: "Corretor", texto: "Responda o cliente com a venda registrada, não com a média dos anúncios. E gere, na própria conversa, um relatório do imóvel com o seu nome, o seu CRECI e o seu telefone." },
+    { titulo: "Investidor", texto: "Compare prédios e bairros pelo m² das vendas reais e peça ao assistente para avisar quando sair venda nova, todo mês, assim que o ITBI atualizar." },
+  ],
+} as const;
+
 export const DIFERENCIAL = {
   rotulo: "Por que é diferente",
   titulo: ["Os outros te dão uma tela.", "A gente te dá uma resposta."],
@@ -49,7 +60,7 @@ export const CORRETORES = {
   titulo: ["Peça o relatório na conversa.", "Mande o link para o cliente."],
   texto: (porMes: number, porMesPro: number, preco: number, aberto: boolean) =>
     aberto ? `Diga ao assistente o prédio e o apartamento. Um formulário confirma seus dados e, em segundos, sai um relatório com o seu nome, o seu CRECI e o seu telefone: preço provável, faixa, as vendas registradas na Prefeitura, a história do prédio e o que há em volta. Abre no celular do cliente e vira PDF. Toda conta gera ${porMes} relatórios por mês, de graça. O Premium custa R$ ${preco} por mês no cartão, com ${porMesPro} relatórios por mês e mais perguntas ao assistente.`
-      : `Diga ao assistente o prédio e o apartamento. Um formulário confirma seus dados e, em segundos, sai um relatório com o seu nome, o seu CRECI e o seu telefone: preço provável, faixa, as vendas registradas na Prefeitura, a história do prédio e o que há em volta. Abre no celular do cliente e vira PDF. Hoje toda conta gera ${porMes} relatórios por mês, de graça; o Premium para corretores vem em breve, com mais perguntas e mais relatórios.`,
+      : `Diga ao assistente o prédio e o apartamento. Um formulário confirma seus dados e, em segundos, sai um relatório com o seu nome, o seu CRECI e o seu telefone: preço provável, faixa, as vendas registradas na Prefeitura, a história do prédio e o que há em volta. Abre no celular do cliente e vira PDF. Hoje toda conta gera ${porMes} relatórios por mês, de graça; o Premium vem em breve, com mais perguntas e mais relatórios.`,
   assinar: "Assinar o Premium",
   itens: [
     "Preço provável e faixa, com as vendas que sustentam o número",

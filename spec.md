@@ -766,7 +766,7 @@ Critérios de aceite:
 - [ ] Teste de cliente com `node scripts/test-client.mjs` contra o deploy de preview passa.
 
 ### 8.26 Relatório do imóvel para o cliente (teaser do Premium)
-Pedido do usuário (19/12/2026): um produto Premium para corretores, começando pelo relatório como "em breve". Plano em `plans/8.26-relatorio-imovel.md`.
+Pedido do usuário (19/12/2026): um produto Premium para corretores, começando pelo relatório como "em breve". Plano em `plans/8.26-relatorio-imovel.md`. Decisão de 19/12/2026: o Premium não é só para corretores; qualquer pessoa (comprador, investidor, corretor) assina para ter mais consultas e mais relatórios.
 - [ ] Com token OAuth de uma conta, o MCP oferece o relatório: `abrir_formulario_relatorio` (assistente com formulário, MCP Apps) e `registrar_relatorio` (prévia com token HMAC e segunda chamada com `confirmar`; é o caminho de quem não tem formulário e a reserva de quem tem, quando o formulário não aparece), mais `meus_relatorios` e `apagar_relatorio`. A chave do painel não vê essas ferramentas.
 - [ ] O formulário vem preenchido com o prédio, as plantas com área, o que a pessoa já disse e os dados do corretor guardados; pede nome, CRECI com UF e telefone, e "quero saber do Premium". Nada é gravado sem o clique (ou sem a prévia confirmada).
 - [ ] O relatório grava a foto dos números do dia (avaliação 11.25, história, liquidez, entorno, vizinhança, ocorrências e até 10 vendas do prédio, a mesma planta primeiro) em `m2_relatorios`, com código aleatório de 22 caracteres; o link `/r/<código>` é público, fora dos buscadores, não expira e mostra os números daquele dia.
@@ -1376,7 +1376,7 @@ O agente de código deve **perguntar em vez de assumir** quando cruzar com estes
 
 **28.4 Expansão geográfica.** Novos bairros de São Paulo (basta incluir na tabela `bairros` e em `config/bairros.ts`; Moema, Vila Nova Conceição, Brooklin e Campo Belo entraram no 8.14) e, depois, Rio de Janeiro (ITBI do Rio via transparência), BH e Porto Alegre.
 
-**28.5 Produto externo.** Planos por chave de API com preço fixo e página pública. (Perfis de cliente e limites de uso gratuitos foram antecipados no 8.10. O relatório do imóvel entrou no 8.26 como teaser do Premium para corretores; a assinatura pelo Asaas entrou no 8.27 (regra 11.30), a carteira e o radar para o 8.28, o comparativo e a mensagem ao cliente para o 8.29. Validação periódica do CRECI em lote: só por um caminho permitido, como API ou convênio com o COFECI.)
+**28.5 Produto externo.** Planos por chave de API com preço fixo e página pública. (Perfis de cliente e limites de uso gratuitos foram antecipados no 8.10. O relatório do imóvel entrou no 8.26 como teaser do Premium; a assinatura pelo Asaas entrou no 8.27 (regra 11.30), a carteira e o radar para o 8.28, o comparativo e a mensagem ao cliente para o 8.29. Validação periódica do CRECI em lote: só por um caminho permitido, como API ou convênio com o COFECI.)
 
 **28.6 Preço pedido x preço fechado: antecipado no épico 8.21 (regra 11.25).** Texto original preservado: Usar os anúncios de venda coletados para medir, por prédio, a diferença entre o preço pedido e o fechado.
 

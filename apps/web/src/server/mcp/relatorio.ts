@@ -33,7 +33,7 @@ export const MENSAGENS_RELATORIO = {
   // 8.27: o caminho do Premium só aparece com ele aberto (Asaas em produção); no teste, a mensagem de antes.
   cotaEsgotada: (limite: number, aberto = premiumAberto()) => aberto
     ? `Você já gerou os ${limite} relatórios deste mês. A cota volta no dia 1º. Com o Premium (R$ ${PREMIUM_PRECO_MENSAL} por mês no cartão) são ${RELATORIO_POR_MES_PRO} por mês: peça para assinar o Premium (ferramenta assinar_premium) ou assine em ${siteOrigin()}/premium.`
-    : `Você já gerou os ${limite} relatórios deste mês. A cota volta no dia 1º. O Premium para corretores, em breve, terá ${RELATORIO_POR_MES_PRO} por mês.`,
+    : `Você já gerou os ${limite} relatórios deste mês. A cota volta no dia 1º. O Premium, em breve, terá ${RELATORIO_POR_MES_PRO} por mês.`,
   pronto: (endereco: string, usados: number, limite: number | null) =>
     `Relatório de ${endereco} pronto${limite === null ? "" : ` (${usados} de ${limite} deste mês)`}.`,
   naoEncontrado: "Relatório não encontrado nesta conta.",
@@ -102,7 +102,7 @@ export const ESQUEMA_RELATORIO = z.object({
   creci: z.preprocess((v) => (typeof v === "string" ? v.replace(/\s/g, "").toUpperCase() : v), z.string().regex(/^[0-9]{1,7}(-[FJ])?$/)).describe("Número do CRECI, ex.: 123456 ou 12345-J"),
   creci_uf: z.preprocess((v) => (typeof v === "string" ? v.trim().toUpperCase() : v), z.enum(UFS)).describe("Estado do CRECI, ex.: SP"),
   telefone: z.preprocess((v) => (typeof v === "string" ? v.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "") : v), z.string().regex(/^[0-9]{10,11}$/)).describe("Telefone com DDD"),
-  quer_premium: z.boolean().default(false).describe("Quer ser avisado quando o Premium para corretores abrir"),
+  quer_premium: z.boolean().default(false).describe("Quer ser avisado quando o Premium abrir"),
   incluir_vendas: capitulo(CAPITULOS_RELATORIO.incluir_vendas),
   incluir_predio: capitulo(CAPITULOS_RELATORIO.incluir_predio),
   incluir_moradores: capitulo(CAPITULOS_RELATORIO.incluir_moradores),
@@ -180,7 +180,7 @@ export async function montarFormularioRelatorio(db: M2Client, clienteId: string,
     { tipo: "texto", nome: "creci", rotulo: "CRECI", obrigatorio: true, dica: "Só o número, ex.: 123456 ou 12345-J.", max: 9 },
     { tipo: "select", nome: "creci_uf", rotulo: "Estado do CRECI", obrigatorio: true, opcoes: UFS.map((u) => ({ valor: u, rotulo: u })) },
     { tipo: "telefone", nome: "telefone", rotulo: "Telefone com DDD", obrigatorio: true, max: 20 },
-    { tipo: "marcar", nome: "quer_premium", rotulo: "Quero saber quando o Premium para corretores abrir" },
+    { tipo: "marcar", nome: "quer_premium", rotulo: "Quero saber quando o Premium abrir" },
   ];
   const valores = Object.fromEntries(Object.entries({
     unidade: args.unidade, publico: args.publico ?? "comprador", preco_pedido: args.preco_pedido === undefined ? undefined : String(Math.round(args.preco_pedido)),

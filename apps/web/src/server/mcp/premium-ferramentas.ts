@@ -42,7 +42,7 @@ export function registrarFerramentasDoPremium(server: McpServer, ctx: ContextoMc
 
   server.registerTool("assinar_premium", {
     title: "Assinar o Premium",
-    description: "Gera o link para o corretor assinar o Premium do Fechou por Quanto (R$ 50 por mês no cartão, pelo Asaas): 30 relatórios do imóvel por mês e 600 consultas por dia. Use quando a pessoa pedir para assinar ou quando a cota do Básico acabar e ela quiser continuar. O pagamento é feito na página do Asaas; o link vale 1 hora. Não grava nada no cartão.",
+    description: "Gera o link para a pessoa assinar o Premium do Fechou por Quanto (R$ 50 por mês no cartão, pelo Asaas): 30 relatórios do imóvel por mês e 600 consultas por dia. Use quando a pessoa pedir para assinar ou quando a cota do Básico acabar e ela quiser continuar. O pagamento é feito na página do Asaas; o link vale 1 hora. Não grava nada no cartão.",
     inputSchema: vazio,
     annotations: { title: "Assinar o Premium", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   }, async () => {

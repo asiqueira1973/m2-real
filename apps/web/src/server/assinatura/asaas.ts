@@ -75,7 +75,7 @@ export function corpoDoCheckout(assinaturaId: string, urlSite: string, agora: Da
     minutesToExpire: PREMIUM_CHECKOUT_MINUTOS,
     externalReference: assinaturaId,
     callback: { successUrl: volta("pago"), cancelUrl: volta("cancelado"), expiredUrl: volta("expirado") },
-    items: [{ name: "Fechou por Quanto Premium", description: "Assinatura mensal para corretores: mais consultas ao assistente, relatórios do imóvel e os próximos recursos", quantity: 1, value: PREMIUM_PRECO_MENSAL }],
+    items: [{ name: "Fechou por Quanto Premium", description: "Assinatura mensal: mais consultas ao assistente, mais relatórios do imóvel e os próximos recursos", quantity: 1, value: PREMIUM_PRECO_MENSAL }],
     subscription: { cycle: "MONTHLY", nextDueDate: dataHoraAsaas(agora) },
   };
 }
@@ -92,7 +92,7 @@ async function chamar(cfg: ConfigAsaas, caminho: string, init: RequestInit, faze
 
 /**
  * Cria o checkout no Asaas. Recebe: configuração, id da assinatura, URL do site e, nos testes, um fetch falso.
- * Devolve: id do checkout e o link para o corretor pagar.
+ * Devolve: id do checkout e o link para a pessoa pagar.
  */
 export async function criarCheckout(cfg: ConfigAsaas, assinaturaId: string, urlSite: string, fazerFetch: typeof fetch = fetch, agora = new Date()): Promise<{ id: string; link: string }> {
   const r = await chamar(cfg, "/checkouts", { method: "POST", body: JSON.stringify(corpoDoCheckout(assinaturaId, urlSite, agora)) }, fazerFetch);

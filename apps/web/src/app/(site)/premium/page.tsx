@@ -1,5 +1,5 @@
 /**
- * [Público] Premium para corretores (regra 11.30; épico 8.27): preço, o que o plano inclui e, com a conta do Google
+ * [Público] Premium (regra 11.30; épico 8.27): preço, o que o plano inclui e, com a conta do Google
  * (a mesma do assistente), assinar pelo checkout do Asaas, ver a situação e cancelar. O Pro é liberado pelo webhook
  * do Asaas, não pela volta do checkout: ao voltar com ?checkout=pago, a página diz que está confirmando.
  * Trava do teste: com a chave de teste do Asaas (sandbox), só os e-mails de ASAAS_EMAILS_TESTE veem o Premium;
@@ -16,7 +16,7 @@ import { currentClient } from "@/server/oauth/contas";
 import { assinar, cancelar } from "./acoes";
 
 export const metadata: Metadata = {
-  title: "Premium para corretores · Fechou por Quanto",
+  title: "Premium · Fechou por Quanto",
   description: `R$ ${PREMIUM_PRECO_MENSAL} por mês: ${RELATORIO_POR_MES_PRO} relatórios do imóvel por mês e ${MCP_PRO_CHAMADAS_POR_DIA} consultas por dia ao seu assistente.`,
 };
 export const dynamic = "force-dynamic";
@@ -46,11 +46,11 @@ export default async function PremiumPage({ searchParams }: { searchParams: Prom
   return (
     <main className={s.secao}>
       <div className={s.wrap}>
-        <p className={s.rotulo}>Para corretores</p>
+        <p className={s.rotulo}>Para quem usa todo dia</p>
         <h1 className={`${s.display} ${s.titulo}`}>Premium. <span className={s.tituloCinza}>R$ {PREMIUM_PRECO_MENSAL} por mês.</span></h1>
         <p className={s.lead}>
-          Para o corretor que usa o Fechou por Quanto no trabalho: mais perguntas por dia ao assistente e mais relatórios do imóvel
-          com o seu nome, o seu CRECI e o seu telefone. Os próximos recursos para corretores também entram no Premium.
+          Para quem usa o Fechou por Quanto com frequência, seja corretor, investidor ou quem está comprando: mais consultas por dia
+          ao assistente e mais relatórios do imóvel por mês. Os próximos recursos também entram no Premium.
           No cartão de crédito, renova sozinho todo mês e você cancela quando quiser.
         </p>
         <ul className={s.listaCorretor}>
@@ -102,10 +102,10 @@ function EmBreve({ entrou }: { entrou: boolean }) {
   return (
     <main className={s.secao}>
       <div className={s.wrap}>
-        <p className={s.rotulo}>Para corretores</p>
+        <p className={s.rotulo}>Para quem usa todo dia</p>
         <h1 className={`${s.display} ${s.titulo}`}>Premium. <span className={s.tituloCinza}>Em breve.</span></h1>
         <p className={s.lead}>
-          Hoje toda conta gera {RELATORIO_POR_MES_BASICO} relatórios do imóvel por mês, de graça. O Premium para corretores vem em breve, com mais
+          Hoje toda conta gera {RELATORIO_POR_MES_BASICO} relatórios do imóvel por mês, de graça. O Premium vem em breve, com mais
           relatórios e mais perguntas ao assistente.
         </p>
         <div className={s.acoes}>

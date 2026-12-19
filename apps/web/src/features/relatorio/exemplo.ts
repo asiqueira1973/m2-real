@@ -1,5 +1,5 @@
 /**
- * Relatório de exemplo do site (épico 8.26, teaser "Premium para corretores em breve"). Os números são reais: saíram
+ * Relatório de exemplo do site (épico 8.26, teaser do Premium). Os números são reais: saíram
  * do MCP do Fechou por Quanto em 19/12/2026 (avaliar_apartamento e vendas_predio da Alameda Jauaperi, 185, em Moema),
  * no formato que fotoDosDados grava (entorno, vizinhança e ocorrências com os números por grupo, como avaliar_apartamento devolve). Só o corretor é um marcador ("Seu nome"), porque o exemplo não é de ninguém.
  */

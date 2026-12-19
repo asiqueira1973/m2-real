@@ -11,7 +11,7 @@ import { PREMIUM_PRECO_MENSAL, RELATORIO_POR_MES_BASICO, RELATORIO_POR_MES_PRO }
 import { RELATORIO_EXEMPLO } from "@/features/relatorio/exemplo";
 import { paginaRelatorio } from "@/features/relatorio/modelo";
 import {
-  ATUALIZACAO, BAIRROS, COMO_FUNCIONA, CONECTAR, CONVERSA, CORRETORES, DIFERENCIAL, ENDERECO_MCP, FAQ, FONTES, HERO, PAGINA_CONECTAR, PERGUNTAS, PROBLEMA, SELOS, TESTE,
+  ATUALIZACAO, BAIRROS, COMO_FUNCIONA, CONECTAR, CONVERSA, CORRETORES, DIFERENCIAL, PARA_QUEM, ENDERECO_MCP, FAQ, FONTES, HERO, PAGINA_CONECTAR, PERGUNTAS, PROBLEMA, SELOS, TESTE,
 } from "@/features/site/conteudo";
 import { Copiar } from "@/features/site/copiar";
 import { TesteEndereco } from "@/features/site/teste";
@@ -83,6 +83,16 @@ export default async function SitePage() {
         </div>
         <div className={`${s.wrap} ${s.foto}`}>
           <Image src="/site/skyline.webp" alt="Skyline de prédios residenciais de São Paulo ao entardecer" width={1800} height={1020} priority sizes="(max-width: 1120px) 100vw, 1120px" />
+        </div>
+      </section>
+
+      <section id="para-quem" className={s.secao}>
+        <div className={s.wrap}>
+          <p className={s.rotulo}>{PARA_QUEM.rotulo}</p>
+          <h2 className={`${s.display} ${s.titulo}`}>{PARA_QUEM.titulo}</h2>
+          <div className={s.colunas3} style={{ marginTop: 48 }}>
+            {PARA_QUEM.itens.map((i) => <div key={i.titulo} className={s.item}><h3 className={s.display}>{i.titulo}</h3><p>{i.texto}</p></div>)}
+          </div>
         </div>
       </section>
 
