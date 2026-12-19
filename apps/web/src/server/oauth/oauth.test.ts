@@ -93,6 +93,9 @@ describe("6.5: cookies do cliente", () => {
     expect(safeReturnPath("https://malicioso.test")).toBe("/oauth/entrar");
     expect(safeReturnPath("//malicioso.test")).toBe("/oauth/entrar");
     expect(safeReturnPath("/painel/chaves")).toBe("/oauth/entrar");
+    // 8.27: a página do Premium também entra com a conta do Google.
+    expect(safeReturnPath("/premium")).toBe("/premium");
+    expect(safeReturnPath("/premium?x=1")).toBe("/oauth/entrar");
     expect(decodeLoginCookie(encodeLoginCookie({ state: "s", verifier: "v", volta: "https://x" }))).toEqual({ state: "s", verifier: "v", volta: "/oauth/entrar" });
     expect(decodeLoginCookie("lixo")).toBeNull();
   });
