@@ -14,9 +14,16 @@ describe("paginaRelatorio (11.29)", () => {
     expect(p.corretor).toMatchObject({ creci: "CRECI 000000/SP", telefone: "(11) 90000-0000", whatsapp: "https://wa.me/5511900000000" });
     expect(p.apto).toEqual(["153 m² privativos", "3 quartos"]);
     expect(p.vendas.linhas.filter((v) => v.mesmaPlanta)).toHaveLength(8);
+    expect(p.vendas.linhas.every((v) => v.area === "153 m²")).toBe(true);
+    expect(p.vendas.nota).toBe("Valores declarados na transferência (ITBI da Prefeitura de São Paulo), sem correção. Só as de tamanho parecido, de 115 a 191 m² privativos; outras 12 vendas do prédio são de outro tamanho.");
     expect(p.data).toBe("19 de dezembro de 2026");
     expect(p.pedido).toBeNull();
     expect(p.emVolta.map((e) => e.titulo)).toEqual(["Quem mora perto", "Escolas e comércio", "Ocorrências registradas"]);
+  });
+  it("relatório antigo, sem a faixa de tamanho: a nota diz só quantas de quantas", () => {
+    const r = structuredClone(RELATORIO_EXEMPLO);
+    r.dados.vendas_predio = { meses: 36, total: 20, lista: r.dados.vendas_predio!.lista };
+    expect(paginaRelatorio(r).vendas.nota).toBe("Valores declarados na transferência (ITBI da Prefeitura de São Paulo), sem correção. As 8 primeiras de 20.");
   });
   it("a história não repete os parágrafos que têm seção própria", () => {
     const r = structuredClone(RELATORIO_EXEMPLO);

@@ -689,6 +689,12 @@ export const RELATORIO_POR_MES_PRO = 30;
 /** Regra 11.29: vendas registradas listadas no relatório (da mesma planta primeiro, depois do prédio). */
 export const RELATORIO_VENDAS_LISTADAS = 10;
 
+/**
+ * Regra 11.29: o relatório lista só as vendas de tamanho parecido com o apartamento avaliado, com área privativa até
+ * 25% acima ou abaixo da dele (decisão do usuário, 19/12/2026: estúdio de 24 m² não serve de comparação para 153 m²).
+ */
+export const RELATORIO_VENDAS_TOLERANCIA_AREA = 0.25;
+
 /** Regra 11.29: tamanho do código do link /r/<código> (base64url de 16 bytes aleatórios, 128 bits). */
 export const RELATORIO_CODIGO_TAMANHO = 22;
 

@@ -1,39 +1,53 @@
 /**
  * Relatório do imóvel em PDF (regra 11.29; épico 8.26): o mesmo conteúdo da página /r/<código>, montado no servidor
  * em A4. Existe porque o navegador embutido dos assistentes (Muse, apps de chat) não imprime: o "Baixar PDF" da
- * página aponta para cá e abre o arquivo pronto. Fonte Helvetica embutida no PDF (acentos do português cobertos).
+ * página aponta para cá e abre o arquivo pronto. Fonte Geist embutida no PDF (a mesma
+ * dos títulos do site; arquivos em ./fontes, licença OFL).
  * Recebe: a linha gravada e o link do relatório. Devolve: o PDF em bytes.
  */
-import { Document, Image, Link, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { Document, Font, Image, Link, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import QRCode from "qrcode";
 import { paginaRelatorio, type LinhaRelatorio } from "./modelo";
+
+/**
+ * Pasta das fontes: relativa à raiz do app (apps/web), que é o diretório de trabalho do Next (local e Vercel; o
+ * next.config inclui os .ttf nas rotas do PDF) e, nos testes rodados da raiz do monorepo, apps/web/.
+ */
+const NO_APP = join(process.cwd(), "src", "features", "relatorio", "fontes");
+const NA_RAIZ = join(process.cwd(), "apps", "web", "src", "features", "relatorio", "fontes");
+const FONTES = existsSync(NO_APP) ? NO_APP : NA_RAIZ;
+Font.register({ family: "Geist", fonts: [{ src: join(FONTES, "Geist-Regular.ttf"), fontWeight: 400 }, { src: join(FONTES, "Geist-SemiBold.ttf"), fontWeight: 600 }] });
+// Sem hifenização: palavras do português não são quebradas com hífen no meio.
+Font.registerHyphenationCallback((palavra) => [palavra]);
 
 const TINTA = "#0a0a0a";
 const CINZA = "#5c5c5c";
 const LINHA = "#dcdcdc";
 
 const s = StyleSheet.create({
-  pagina: { paddingTop: 40, paddingBottom: 56, paddingHorizontal: 44, fontFamily: "Helvetica", fontSize: 10, color: TINTA, lineHeight: 1.45 },
-  marca: { fontFamily: "Helvetica-Bold", fontSize: 11, marginBottom: 18 },
+  pagina: { paddingTop: 40, paddingBottom: 56, paddingHorizontal: 44, fontFamily: "Geist", fontSize: 10, color: TINTA, lineHeight: 1.45 },
+  marca: { fontWeight: 600, fontSize: 11, marginBottom: 18 },
   kicker: { fontSize: 8, color: CINZA, letterSpacing: 1, textTransform: "uppercase", marginBottom: 4 },
-  titulo: { fontFamily: "Helvetica-Bold", fontSize: 22, lineHeight: 1.25, marginBottom: 4 },
+  titulo: { fontWeight: 600, fontSize: 22, lineHeight: 1.25, marginBottom: 4 },
   endereco: { fontSize: 12, lineHeight: 1.4, marginBottom: 2 },
   meta: { fontSize: 9, color: CINZA },
   regua: { borderBottomWidth: 1.5, borderBottomColor: TINTA, marginTop: 10, marginBottom: 12 },
   corretor: { backgroundColor: "#f2f2f2", padding: 12, marginBottom: 14 },
   rotulo: { fontSize: 8, color: CINZA, letterSpacing: 1, textTransform: "uppercase", marginBottom: 3 },
-  corretorNome: { fontFamily: "Helvetica-Bold", fontSize: 13, lineHeight: 1.3, marginBottom: 2 },
+  corretorNome: { fontWeight: 600, fontSize: 13, lineHeight: 1.3, marginBottom: 2 },
   bloco: { marginBottom: 14 },
-  h2: { fontFamily: "Helvetica-Bold", fontSize: 13, lineHeight: 1.3, marginBottom: 6 },
-  h3: { fontFamily: "Helvetica-Bold", fontSize: 10, marginBottom: 3 },
-  valor: { fontFamily: "Helvetica-Bold", fontSize: 24, lineHeight: 1.25, marginBottom: 4 },
-  valorMenor: { fontFamily: "Helvetica-Bold", fontSize: 15, lineHeight: 1.3, marginBottom: 2 },
+  h2: { fontWeight: 600, fontSize: 13, lineHeight: 1.3, marginBottom: 6 },
+  h3: { fontWeight: 600, fontSize: 10, marginBottom: 3 },
+  valor: { fontWeight: 600, fontSize: 24, lineHeight: 1.25, marginBottom: 4 },
+  valorMenor: { fontWeight: 600, fontSize: 15, lineHeight: 1.3, marginBottom: 2 },
   compara: { borderTopWidth: 0.75, borderTopColor: LINHA, borderTopStyle: "dashed", paddingTop: 8, marginTop: 8 },
   paragrafo: { marginBottom: 4 },
   tabela: { borderTopWidth: 1, borderTopColor: TINTA, marginTop: 6 },
   linha: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: LINHA, paddingVertical: 3 },
   cab: { fontSize: 8, color: CINZA },
-  destaque: { fontFamily: "Helvetica-Bold" },
+  destaque: { fontWeight: 600 },
   rodape: { borderTopWidth: 0.75, borderTopColor: LINHA, paddingTop: 10, marginTop: 6, flexDirection: "row", gap: 16 },
   fontes: { flex: 1 },
   qr: { width: 86, alignItems: "center" },
@@ -99,7 +113,7 @@ export async function pdfDoRelatorio(linha: LinhaRelatorio, url: string): Promis
         {p.vendas.linhas.length ? (
           <View style={s.bloco}>
             <Text style={s.h2}>{p.vendas.titulo}</Text>
-            <Text style={s.meta}>Valores declarados na transferência (ITBI da Prefeitura de São Paulo), sem correção.{p.vendas.total > p.vendas.linhas.length ? ` As ${p.vendas.linhas.length} primeiras de ${p.vendas.total}.` : ""}</Text>
+            <Text style={s.meta}>{p.vendas.nota}</Text>
             <View style={s.tabela}>
               <View style={s.linha} fixed>
                 <Text style={[s.cab, celula("data")]}>Data</Text>
