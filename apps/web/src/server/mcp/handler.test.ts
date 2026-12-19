@@ -19,6 +19,7 @@ vi.mock("@m2-real/db/server", () => ({
 }));
 
 const { mcpHandler } = await import("./handler");
+const { MENSAGENS_RELATORIO } = await import("./relatorio");
 
 // Pedido "initialize" do MCP: responde sem tocar no banco, então serve para ver se a credencial passou.
 const INITIALIZE = { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "teste", version: "1" } } };
@@ -87,13 +88,15 @@ describe("mcpHandler (6.3; 11.22)", () => {
       expect(JSON.stringify(f.inputSchema), f.name).not.toMatch(/"(anyOf|oneOf|nullable)"/);
     }
   });
-  it("8.26: conta com formulário vê abrir_formulario e salvar (só do formulário) e o recurso ui://; sem formulário, registrar_relatorio", async () => {
+  it("8.26: conta com formulário vê abrir_formulario, salvar (só do formulário), o recurso ui:// e a prévia de reserva; sem formulário, registrar_relatorio", async () => {
     const lerJson = async (r: Response) => { const t = await r.text(); return JSON.parse(t.trim().startsWith("{") ? t : t.split("\n").find((l) => l.startsWith("data: "))!.slice(6)); };
     const nomes = async () => ((await lerJson(await mcpHandler(pedido("fpq_mcp_valido", TOOLS_LIST)))).result.tools as { name: string; annotations: Record<string, unknown>; title: string; _meta?: { ui?: { visibility?: string[] } } }[]);
     token = { id: "t", m2_clientes: { bloqueado_em: null }, cliente_id: "c1", ui_cliente: "sim" };
     const comUi = await nomes();
     expect(comUi.map((f) => f.name)).toEqual(expect.arrayContaining(["abrir_formulario_relatorio", "salvar_relatorio", "meus_relatorios", "apagar_relatorio"]));
-    expect(comUi.map((f) => f.name)).not.toContain("registrar_relatorio");
+    // Saída de emergência (8.26): o Claude às vezes não desenha o formulário (não pede o HTML); a prévia no chat segue disponível.
+    expect(comUi.map((f) => f.name)).toContain("registrar_relatorio");
+    expect(MENSAGENS_RELATORIO.formularioAberto).toMatch(/registrar_relatorio/);
     expect(comUi.find((f) => f.name === "salvar_relatorio")!._meta?.ui?.visibility).toEqual(["app"]);
     for (const f of comUi) expect(f.annotations, f.name).toMatchObject({ title: f.title, readOnlyHint: expect.any(Boolean), destructiveHint: expect.any(Boolean), openWorldHint: false });
     expect(comUi.find((f) => f.name === "apagar_relatorio")!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
