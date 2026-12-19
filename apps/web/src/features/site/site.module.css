@@ -186,3 +186,21 @@
 .testeResultado p { margin: 0 0 12px; }
 .testeResultado .botao { margin-top: 20px; }
 .testePredio { font-weight: 500; }
+
+/* Por que é diferente (19/12/2026): comparação com os sites de preço, a coluna do Fechou por Quanto em destaque. */
+.tituloCinza { color: var(--ink-45); }
+.somenteLeitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.comparativo { width: 100%; border-collapse: collapse; border-top: 1px solid var(--ink); margin-top: 8px; }
+.comparativo thead th { text-align: left; font-size: 13px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-45); padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.comparativo tbody th { text-align: left; font-weight: 500; padding: 20px 16px 20px 0; border-bottom: 1px solid var(--line); vertical-align: baseline; width: 22%; }
+.comparativo td { padding: 20px 16px; border-bottom: 1px solid var(--line); vertical-align: baseline; color: var(--ink-45); width: 36%; }
+.comparativo .comparativoNos { color: var(--ink); font-weight: 500; background: var(--bg-alt); }
+.comparativo thead .comparativoNos { color: var(--ink); }
+.comparativoRotulo { display: none; }
+@media (max-width: 640px) {
+  .comparativo thead { display: none; }
+  .comparativo tr { display: grid; grid-template-columns: 1fr; padding: 16px 0; border-bottom: 1px solid var(--line); }
+  .comparativo tbody th, .comparativo td { padding: 6px 0; border: 0; width: auto; }
+  .comparativo td.comparativoNos { padding: 10px 12px; }
+  .comparativoRotulo { display: block; font-size: 12px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-45); margin-bottom: 2px; }
+}
