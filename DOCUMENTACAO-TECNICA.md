@@ -450,7 +450,7 @@ Todas com `search_path = ''` e nomes qualificados. "Quem executa": `authenticate
 |---|---|---|
 | `m2_eh_admin()` | authenticated, service_role (SECURITY DEFINER, stable) | Verdadeiro se `auth.uid()` tem linha em `m2_perfis` com papel `admin` e `ativo`. Usada por todas as políticas de leitura e pelas funções de escrita |
 | `m2_normalizar_endereco(texto)` | authenticated, service_role (immutable) | Regra 11.5: sem acento, maiúsculas, pontuação vira espaço, espaços simples, abreviações R/AV/AL/PCA/DR/PROF/CEL/MIN/CAP/SEN/VER expandidas como palavra inteira. Espelhada em TS em `shared/endereco.ts` |
-| `m2_buscar_predio_por_endereco(texto, limiar_similaridade = 0.4, limite = 5)` | authenticated, service_role (INVOKER, stable) | Regra 11.5: normaliza; com vírgula, o número é o 1º grupo de dígitos depois dela; sem vírgula, o último grupo de dígitos. Com número: prédio com `numero` igual **ou** número em `numeros_imovel`, e similaridade trigram do logradouro ≥ limiar. Sem número: só o limiar. Devolve até `limite` prédios (id, endereço, bairro, slug, ano, total de unidades, similaridade), do mais similar |
+| `m2_buscar_predio_por_endereco(texto, limiar_similaridade = 0.4, limite = 5, minimo_guias_endereco = 2)` | authenticated, service_role (INVOKER, stable) | Regra 11.5: normaliza; com vírgula, o número é o 1º grupo de dígitos depois dela; sem vírgula, o último grupo de dígitos. Com número: prédio com `numero` igual **ou** número em `numeros_imovel`, e similaridade trigram do logradouro ≥ limiar. Com número, também o prédio cujas vendas do ITBI foram declaradas nesse logradouro e número em pelo menos `minimo_guias_endereco` guias (esquinas; correção de 19/12/2026, índice `m2_transacoes_numero_predio_idx`). Sem número: só o limiar, pelo endereço do IPTU. Devolve até `limite` prédios (id, endereço do IPTU, bairro, slug, ano, total de unidades, similaridade, `endereco_vendas` quando achado pelo endereço das vendas), primeiro os achados pelo IPTU, do mais similar |
 
 **Leituras do painel e do MCP (SECURITY INVOKER: o RLS vale; sem admin, vêm vazias)**
 
@@ -577,7 +577,7 @@ O MCP usa a **service role** (só em `src/server/`). Toda chamada lê também a 
 
 | Ferramenta | Tabelas / funções |
 |---|---|
-| `buscar_predio` | `m2_buscar_predio_por_endereco()` (`m2_predios`, `m2_bairros`) |
+| `buscar_predio` | `m2_buscar_predio_por_endereco()` (`m2_predios`, `m2_bairros`, `m2_transacoes`) |
 | `ficha_predio` | `m2_predios` + `m2_bairros`, `m2_plantas`; entorno por `m2_entorno_predio()` (`m2_predios`, `m2_censo_setores`); vizinhança por `m2_vizinhanca_predio()` (`m2_cargas_vizinhanca`, `m2_escolas`, `m2_comercios`); ocorrências por `m2_ocorrencias_predio()` (`m2_cargas_vizinhanca`, `m2_ocorrencias_predio`) |
 | `vendas_predio` | `m2_vendas_consolidadas` + `m2_unidades` |
 | `m2_bairro` | `m2_mediana_bairro()` (`m2_vendas_consolidadas`, `m2_predios`, `m2_bairros`, `m2_plantas`), `m2_bairros`, `m2_cobertura_bairros` |

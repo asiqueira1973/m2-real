@@ -43,13 +43,17 @@ function toVenda(v: LinhaVenda): VendaMcp & { planta_id: string | null } {
   };
 }
 
-/** buscar_predio (13.2; regra 11.5). Recebe: cliente e endereço. Devolve: até 5 prédios. */
+/**
+ * buscar_predio (13.2; regra 11.5). Recebe: cliente e endereço. Devolve: até 5 prédios; quem foi achado pelo
+ * endereço das vendas do ITBI (diferente do IPTU) leva endereco_vendas (correção de 19/12/2026).
+ */
 export async function searchBuilding(db: M2Client, endereco: string) {
   const { data, error } = await db.rpc("m2_buscar_predio_por_endereco", { texto: endereco });
   if (error) throw falha("prédios", error);
   return (data ?? []).map((p) => ({
     predio_id: p.predio_id, endereco: p.endereco, bairro: p.bairro, ano_construcao: p.ano_construcao, total_unidades: p.total_unidades,
     similaridade: Math.round(Number(p.similaridade) * 1000) / 1000,
+    ...(p.endereco_vendas ? { endereco_vendas: p.endereco_vendas } : {}),
   }));
 }
 

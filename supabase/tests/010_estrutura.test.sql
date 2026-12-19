@@ -31,7 +31,7 @@ select enum_has_labels('public', 'm2_status_casamento_edital', array['casado_uni
 -- 7.4: funções.
 select has_function('public', 'm2_eh_admin', array[]::text[], 'm2_eh_admin() existe (7.4)');
 select has_function('public', 'm2_normalizar_endereco', array['text'], 'm2_normalizar_endereco existe (11.5)');
-select has_function('public', 'm2_buscar_predio_por_endereco', array['text','real','integer'], 'm2_buscar_predio_por_endereco existe (7.4)');
+select has_function('public', 'm2_buscar_predio_por_endereco', array['text','real','integer','integer'], 'm2_buscar_predio_por_endereco existe (7.4; com o mínimo de guias da 11.5, 19/12/2026)');
 select has_function('public', 'm2_confirmar_area_planta', array['uuid','numeric','smallint','text'], 'm2_confirmar_area_planta existe (7.4)');
 select has_function('public', 'm2_casar_anuncio', array['uuid','uuid','uuid'], 'm2_casar_anuncio existe (7.4)');
 select has_function('public', 'm2_casar_edital', array['uuid','uuid','uuid'], 'm2_casar_edital existe (7.4)');
