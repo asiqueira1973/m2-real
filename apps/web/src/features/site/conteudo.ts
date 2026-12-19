@@ -10,14 +10,34 @@ import { MCP_CHAMADAS_POR_DIA, MCP_CHAMADAS_POR_MINUTO } from "@m2-real/ingestao
 export const ENDERECO_MCP = "https://fechouporquanto.com.br/mcp";
 
 export const HERO = {
-  selo: "Vendas registradas na Prefeitura de São Paulo",
+  selo: "O primeiro com MCP · Vendas registradas na Prefeitura de São Paulo",
   titulo: ["Por quanto o apartamento foi vendido.", "De verdade."],
   subtitulo:
-    "Pergunte ao seu assistente de IA e receba o valor das vendas reais, prédio a prédio, com a área certa e o grau de confiança de cada número.",
+    "Tem site que mostra o preço do anúncio. Tem site que mostra a média do bairro. O Fechou por Quanto é o primeiro que funciona dentro do seu assistente de IA: você pergunta do seu jeito e recebe as vendas reais, prédio a prédio, com a área certa e o grau de confiança de cada número.",
   acaoPrincipal: "Conectar ao meu assistente",
   acaoSecundaria: "Ver perguntas de exemplo",
-  assistentes: "Funciona no Claude, no ChatGPT e no Grok. No Claude, já está no diretório oficial de conectores.",
+  assistentes: "Funciona no Claude, no ChatGPT, no Grok e no Muse. No Claude, já está no diretório oficial de conectores.",
 };
+
+/**
+ * "Por que é diferente" (decisão do usuário, 19/12/2026: "vários apps/sites fazem coisas parecidas, mas só
+ * a gente tem MCP"). Compara com os sites de preço em geral, sem citar nenhum.
+ */
+export const DIFERENCIAL = {
+  rotulo: "Por que é diferente",
+  titulo: ["Os outros te dão uma tela.", "A gente te dá uma resposta."],
+  texto:
+    "Há vários sites e apps de preço de imóvel. Todos pedem que você entre, filtre, compare e tire a conclusão sozinho. O Fechou por Quanto é o primeiro a funcionar por MCP, o padrão que liga o seu assistente de IA a dados de verdade. Você pergunta; o assistente consulta, cruza e explica.",
+  colunas: { aspecto: "", outros: "Sites e apps de preço", nos: "Fechou por Quanto" },
+  linhas: [
+    { aspecto: "Onde você consulta", outros: "Num site ou app a mais, com filtros e mapas", nos: "No assistente que você já usa: Claude, ChatGPT, Grok ou Muse" },
+    { aspecto: "O preço", outros: "O pedido no anúncio ou a média do bairro", nos: "A venda registrada na Prefeitura, prédio a prédio, com a vaga somada" },
+    { aspecto: "A área", outros: "A do anúncio ou a do IPTU, sem dizer qual", nos: "A privativa, com um selo que diz quanto confiar nela" },
+    { aspecto: "O resto da decisão", outros: "Em outra aba, em outro site", nos: "Na mesma conversa: escolas, comércio, ocorrências, quem mora em volta e a inflação do período" },
+    { aspecto: "A conclusão", outros: "Você faz as contas", nos: "O assistente compara, calcula e escreve. Não ficou claro? Pergunte de novo" },
+  ],
+  acao: "Conectar em três minutos",
+} as const;
 
 /** Mock da conversa do hero: dados reais do ITBI, sem o número da unidade. */
 export const CONVERSA = {
@@ -156,6 +176,7 @@ export const FAQ = {
   rotulo: "Perguntas frequentes",
   itens: [
     { p: "É grátis?", r: `Sim. Cada pessoa pode fazer até ${MCP_CHAMADAS_POR_DIA} consultas por dia e ${MCP_CHAMADAS_POR_MINUTO} por minuto, somando todos os assistentes conectados.` },
+    { p: "O que é MCP e por que isso importa?", r: "MCP (Model Context Protocol) é o padrão aberto que deixa um assistente de IA consultar uma fonte de dados enquanto conversa com você. Com ele, o Claude, o ChatGPT, o Grok ou o Muse buscam as vendas no Fechou por Quanto na hora, em vez de responder de memória ou com o que acharem na internet. O Fechou por Quanto foi o primeiro serviço de preço de imóvel a funcionar assim." },
     { p: "O Fechou por Quanto diz quanto vale um apartamento?", r: "Diz o preço provável, com uma faixa e o grau de confiança, a partir das vendas reais da mesma planta, do mesmo prédio ou de prédios parecidos do bairro nos últimos três anos, corrigidas pela inflação. Conta também a história do prédio e compara com o preço pedido no anúncio. É uma estimativa de mercado, não um laudo de avaliação." },
     { p: "Vocês veem quem comprou ou vendeu?", r: "Não. O Fechou por Quanto não guarda nome, CPF ou qualquer dado de compradores, vendedores ou proprietários. Da sua conta, guardamos só o e-mail do Google." },
     { p: "Com que frequência os dados mudam?", r: "As vendas entram todo mês, no dia 8. Os anúncios e editais que calibram a área são conferidos toda semana." },
@@ -166,7 +187,7 @@ export const FAQ = {
 
 export const RODAPE = {
   produto: "Fechou por Quanto",
-  frase: "Preço real de apartamentos em São Paulo, direto no seu assistente.",
+  frase: "Preço real de apartamentos em São Paulo, direto no seu assistente. O primeiro com MCP.",
   links: [
     { rotulo: "Privacidade", href: "/privacidade" },
     { rotulo: "Termos", href: "/termos" },
