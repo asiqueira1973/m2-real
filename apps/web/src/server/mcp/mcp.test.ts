@@ -104,6 +104,16 @@ describe("ferramentas (13.2): schemas, mensagens e campos comuns", () => {
     expect(r).toHaveProperty("atualizado_em");
   });
 
+  it("buscar_predio achado pelo endereço das vendas → mostra o endereço do IPTU e por qual endereço achou (regra 11.5, 19/12/2026)", async () => {
+    resetHealthCache();
+    const linha = { predio_id: "p", logradouro: "RUA AUGUSTA", numero: 1819, endereco: "RUA AUGUSTA, 1819", bairro: "Jardins", bairro_slug: "jardins",
+      ano_construcao: 1962, total_unidades: 46, similaridade: 1, endereco_vendas: "AVENIDA PAULISTA, 2073" };
+    const r = await runTool(banco({ m2_execucoes_ingestao: execucoes }, [linha]), "buscar_predio", { endereco: "Av. Paulista, 2073" });
+    expect(r.predios).toEqual([expect.objectContaining({ endereco: "RUA AUGUSTA, 1819", endereco_vendas: "AVENIDA PAULISTA, 2073" })]);
+    const iptu = await runTool(banco({ m2_execucoes_ingestao: execucoes }, [{ ...linha, endereco_vendas: null }]), "buscar_predio", { endereco: "Rua Augusta, 1819" });
+    expect((iptu.predios as object[])[0]).not.toHaveProperty("endereco_vendas");
+  });
+
   it("dados desatualizados (O5): rotina que falhou aparece na resposta", async () => {
     resetHealthCache();
     const falhou = execucoes.map((e) => (e.rotina === "calibracao" ? { ...e, status: "falhou", mensagem_erro: "timeout" } : e));
