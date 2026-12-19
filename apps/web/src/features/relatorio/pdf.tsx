@@ -45,12 +45,12 @@ const s = StyleSheet.create({
   compara: { borderTopWidth: 0.75, borderTopColor: LINHA, borderTopStyle: "dashed", paddingTop: 8, marginTop: 8 },
   paragrafo: { marginBottom: 4 },
   tabela: { borderTopWidth: 1, borderTopColor: TINTA, marginTop: 6 },
-  linha: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: LINHA, paddingVertical: 3 },
+  linha: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: LINHA, paddingVertical: 3, fontWeight: 400 },
   cab: { fontSize: 8, color: CINZA },
   destaque: { fontWeight: 600 },
   rodape: { borderTopWidth: 0.75, borderTopColor: LINHA, paddingTop: 10, marginTop: 6, flexDirection: "row", gap: 16 },
   fontes: { flex: 1 },
-  qr: { width: 86, alignItems: "center" },
+  qr: { width: 132, alignItems: "center" },
   aviso: { fontSize: 8.5, color: CINZA, marginTop: 4 },
   numero: { position: "absolute", bottom: 24, left: 44, right: 44, fontSize: 8, color: CINZA },
 });
@@ -64,6 +64,8 @@ export async function pdfDoRelatorio(linha: LinhaRelatorio, url: string): Promis
   const p = paginaRelatorio(linha);
   const qr = await QRCode.toDataURL(url, { margin: 0, errorCorrectionLevel: "M", width: 240 });
   const enderecoCurto = url.replace(/^https?:\/\//, "");
+  // Negrito só separa a mesma planta quando a tabela mistura plantas; com todas iguais, fica tudo em peso normal.
+  const misturado = p.vendas.linhas.some((v) => v.mesmaPlanta) && p.vendas.linhas.some((v) => !v.mesmaPlanta);
 
   return renderToBuffer(
     <Document title={`Relatório · ${p.titulo}`} author={p.corretor.nome} creator="Fechou por Quanto" language="pt-BR">
@@ -115,7 +117,7 @@ export async function pdfDoRelatorio(linha: LinhaRelatorio, url: string): Promis
             <Text style={s.h2}>{p.vendas.titulo}</Text>
             <Text style={s.meta}>{p.vendas.nota}</Text>
             <View style={s.tabela}>
-              <View style={s.linha} fixed>
+              <View style={s.linha}>
                 <Text style={[s.cab, celula("data")]}>Data</Text>
                 <Text style={[s.cab, celula("unidade")]}>Unidade</Text>
                 <Text style={[s.cab, celula("valor", true)]}>Valor</Text>
@@ -124,7 +126,7 @@ export async function pdfDoRelatorio(linha: LinhaRelatorio, url: string): Promis
                 <Text style={[s.cab, celula("selo")]}>Selo da área</Text>
               </View>
               {p.vendas.linhas.map((v, i) => (
-                <View key={i} style={[s.linha, v.mesmaPlanta ? s.destaque : {}]} wrap={false}>
+                <View key={i} style={[s.linha, v.mesmaPlanta && misturado ? s.destaque : {}]} wrap={false}>
                   <Text style={celula("data")}>{v.data}</Text>
                   <Text style={celula("unidade")}>{v.unidade}</Text>
                   <Text style={celula("valor", true)}>{v.valor}</Text>
@@ -167,7 +169,7 @@ export async function pdfDoRelatorio(linha: LinhaRelatorio, url: string): Promis
           </View>
           <View style={s.qr}>
             <Image src={qr} style={{ width: 72, height: 72, marginBottom: 4 }} />
-            <Text style={{ fontSize: 6.5, color: CINZA, textAlign: "center" }}>{enderecoCurto}</Text>
+            <Text style={{ fontSize: 6, color: CINZA, textAlign: "center" }}>{enderecoCurto}</Text>
           </View>
         </View>
 
