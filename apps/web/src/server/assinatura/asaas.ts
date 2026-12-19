@@ -75,7 +75,7 @@ export function corpoDoCheckout(assinaturaId: string, urlSite: string, agora: Da
     minutesToExpire: PREMIUM_CHECKOUT_MINUTOS,
     externalReference: assinaturaId,
     callback: { successUrl: volta("pago"), cancelUrl: volta("cancelado"), expiredUrl: volta("expirado") },
-    items: [{ name: "Fechou por Quanto Pro", description: "Assinatura mensal: 30 relatórios por mês e 600 consultas por dia", quantity: 1, value: PREMIUM_PRECO_MENSAL }],
+    items: [{ name: "Fechou por Quanto Premium", description: "Assinatura mensal para corretores: mais consultas ao assistente, relatórios do imóvel e os próximos recursos", quantity: 1, value: PREMIUM_PRECO_MENSAL }],
     subscription: { cycle: "MONTHLY", nextDueDate: dataHoraAsaas(agora) },
   };
 }
@@ -112,10 +112,23 @@ export async function cancelarNoAsaas(cfg: ConfigAsaas, assinaturaAsaasId: strin
  * Recebe: o recebido e o esperado (ASAAS_WEBHOOK_TOKEN). Devolve: verdadeiro só se os dois existem e são iguais.
  */
 export function tokenDoWebhookConfere(recebido: string | null, esperado: string | undefined): boolean {
-  if (!recebido || !esperado || esperado.length < 16) return false;
-  const a = Buffer.from(recebido);
-  const b = Buffer.from(esperado);
-  return a.length === b.length && timingSafeEqual(a, b);
+  return motivoDaRecusa(recebido, esperado) === null;
+}
+
+/**
+ * Por que o token do webhook não confere, para o log (nunca o token em si). Espaço ou quebra de linha em volta,
+ * comuns ao colar no painel da Vercel ou do Asaas, são ignorados.
+ * Recebe: o recebido e o esperado. Devolve: nulo se confere; senão o motivo.
+ */
+export function motivoDaRecusa(recebido: string | null, esperado: string | undefined): "sem_cabecalho" | "token_nao_configurado" | "token_curto" | "diferente" | null {
+  const r = recebido?.trim();
+  const e = esperado?.trim();
+  if (!e) return "token_nao_configurado";
+  if (!r) return "sem_cabecalho";
+  if (e.length < 16) return "token_curto";
+  const a = Buffer.from(r);
+  const b = Buffer.from(e);
+  return a.length === b.length && timingSafeEqual(a, b) ? null : "diferente";
 }
 
 /** Evento do Asaas reduzido aos campos usados (nada do pagador nem do cartão). */
