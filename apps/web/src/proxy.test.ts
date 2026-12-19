@@ -15,6 +15,9 @@ describe("proxy.matcher (8.11)", () => {
     expect(passa("/r/abcdefghijklmnopqrstu_")).toBe(false);
     expect(passa("/r/curto")).toBe(true);
     expect(passa("/relatorio-exemplo")).toBe(false);
+    expect(passa("/r/abcdefghijklmnopqrstu_/pdf")).toBe(false);
+    expect(passa("/relatorio-exemplo/pdf")).toBe(false);
+    expect(passa("/r/abcdefghijklmnopqrstu_/outra")).toBe(true);
   });
   it("MCP e OAuth fora do proxy", () => {
     for (const u of ["/mcp", "/api/mcp", "/oauth/entrar", "/.well-known/oauth-authorization-server", "/api/auth/google"]) expect(passa(u), u).toBe(false);

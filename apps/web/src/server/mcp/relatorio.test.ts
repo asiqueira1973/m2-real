@@ -10,7 +10,7 @@ const appraisalBuilding = vi.fn();
 vi.mock("./ferramentas", () => ({ runTool: (...a: unknown[]) => runTool(...a) }));
 vi.mock("./dados", () => ({ appraisalBuilding: (...a: unknown[]) => appraisalBuilding(...a) }));
 
-const { codigoDaPrevia, fotoDosDados, gerarRelatorio, montarFormularioRelatorio, novoCodigo, validarRelatorio, apagarRelatorio } = await import("./relatorio");
+const { CAPITULOS_RELATORIO, codigoDaPrevia, fotoDosDados, previaRelatorio, gerarRelatorio, montarFormularioRelatorio, novoCodigo, validarRelatorio, apagarRelatorio } = await import("./relatorio");
 
 const predio = {
   predio: { id: PREDIO, endereco: "Alameda Jauaperi, 185", bairro: "Moema", ano_construcao: 1998, qtd_pavimentos: 12, total_unidades: 48, logradouro: "Alameda Jauaperi", bairro_id: 1 },
@@ -85,6 +85,44 @@ describe("fotoDosDados (11.29)", () => {
     expect(lista).toHaveLength(RELATORIO_VENDAS_LISTADAS);
     expect(lista[0]).toMatchObject({ data: "2025-01-01", mesma_planta: true, selo_area: "Calibrada" });
     expect((d.vendas_predio as { total: number }).total).toBe(14);
+  });
+  it("capítulos: todos por padrão; desmarcado não entra na foto nem fica escondido na história", async () => {
+    const extras = {
+      historia: { texto: "O prédio tem 12 andares. Censo: 500 moradores. Escolas: 3. Ocorrências: 10 roubos." },
+      liquidez: { vendas_12m_predio: 2 }, entorno: { texto: "Censo: 500 moradores." }, vizinhanca: { texto: "Escolas: 3." }, ocorrencias: { texto: "Ocorrências: 10 roubos." },
+    };
+    runTool.mockImplementation(async (_db: unknown, nome: string) => (nome === "avaliar_apartamento" ? { ...avaliacao, ...extras } : { vendas: [venda("2026-01-01", PLANTA)] }));
+    const todos = validarRelatorio(base);
+    if (!todos.ok) throw new Error("inválido");
+    expect(Object.keys(CAPITULOS_RELATORIO).every((c) => todos.dados[c as keyof typeof todos.dados] === true)).toBe(true);
+    const cheio = await fotoDosDados({} as never, todos.dados, { tokenId: "t" });
+    expect(cheio.avaliacao).toMatchObject({ historia: { texto: "O prédio tem 12 andares." }, entorno: extras.entorno, vizinhanca: extras.vizinhanca, ocorrencias: extras.ocorrencias, liquidez: extras.liquidez });
+    const sem = validarRelatorio({ ...base, incluir_ocorrencias: false, incluir_vendas: false, incluir_moradores: false });
+    if (!sem.ok) throw new Error("inválido");
+    const enxuto = await fotoDosDados({} as never, sem.dados, { tokenId: "t" });
+    expect(enxuto.avaliacao).not.toHaveProperty("ocorrencias");
+    expect(enxuto.avaliacao).not.toHaveProperty("entorno");
+    expect(enxuto.avaliacao).toHaveProperty("vizinhanca");
+    expect(JSON.stringify(enxuto)).not.toContain("roubos");
+    expect(enxuto.vendas_predio).toBeNull();
+    const semPredio = validarRelatorio({ ...base, incluir_predio: false });
+    if (!semPredio.ok) throw new Error("inválido");
+    const d = await fotoDosDados({} as never, semPredio.dados, { tokenId: "t" });
+    expect(d.avaliacao).not.toHaveProperty("historia");
+    expect(d.avaliacao).not.toHaveProperty("liquidez");
+  });
+  it("formulário traz um marcar por capítulo, todos marcados; a prévia diz o que vai e o que fica fora", async () => {
+    const { db } = fakeDb({ m2_cota_relatorio: [{ usados: 0, limite: null }] });
+    const f = await montarFormularioRelatorio(db, "c1", { predio_id: PREDIO }, "f1");
+    for (const c of Object.keys(CAPITULOS_RELATORIO)) {
+      expect(f.campos.find((x) => x.nome === c)?.tipo).toBe("marcar");
+      expect(f.valores[c]).toBe(true);
+    }
+    const v = validarRelatorio({ ...base, incluir_ocorrencias: false });
+    if (!v.ok) throw new Error("inválido");
+    const p = previaRelatorio(v.dados);
+    expect(p.capitulos[0]).toBe("Quanto vale");
+    expect(p.fora).toEqual([CAPITULOS_RELATORIO.incluir_ocorrencias]);
   });
   it("sem avaliação possível: erro para a pessoa, sem gravar", async () => {
     runTool.mockResolvedValue({ mensagem: "sem vendas" });

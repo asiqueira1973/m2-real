@@ -26,7 +26,8 @@ export type DadosRelatorio = {
     liquidez?: { vendas_12m_predio: number; giro_anual_pct: number | null; vendas_mes_bairro: number | null; posicao_bairro: string | null };
     entorno?: Texto; vizinhanca?: Texto & { escolas?: Texto; comercio?: Texto }; ocorrencias?: Texto;
   };
-  vendas_predio: { meses: number; total: number; lista: Venda[] };
+  /** Nulo quando o corretor tirou o capítulo das vendas (regra 11.29). */
+  vendas_predio: { meses: number; total: number; lista: Venda[] } | null;
   aviso: string;
 };
 
@@ -112,9 +113,9 @@ export function paginaRelatorio(r: LinhaRelatorio) {
     },
     pedido, anuncio,
     vendas: {
-      titulo: `Vendas registradas no prédio (${d.vendas_predio.meses} meses)`,
-      total: d.vendas_predio.total,
-      linhas: d.vendas_predio.lista.map((x) => ({
+      titulo: `Vendas registradas no prédio (${d.vendas_predio?.meses ?? MCP_VENDAS_MESES_PADRAO} meses)`,
+      total: d.vendas_predio?.total ?? 0,
+      linhas: (d.vendas_predio?.lista ?? []).map((x) => ({
         data: data(x.data), unidade: x.unidade ?? "—", valor: reais(x.valor_total), area: area(x.area_privativa), m2: reaisPorM2(x.m2_privativo), selo: x.selo_area, mesmaPlanta: !!x.mesma_planta,
       })),
     },

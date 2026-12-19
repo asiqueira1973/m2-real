@@ -20,7 +20,7 @@ export async function Relatorio({ linha, url, exemplo = false }: { linha: LinhaR
     <div className={`${s.pagina} ${geist.variable}`}>
       <div className={s.barra}>
         <a href={siteOrigin()} className={s.marca}>Fechou por Quanto</a>
-        <Imprimir className={s.botao} />
+        <Imprimir href={`${url}/pdf`} className={s.botao} />
       </div>
 
       <main className={s.folha}>
