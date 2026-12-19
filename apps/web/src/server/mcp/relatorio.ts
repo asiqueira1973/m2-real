@@ -247,7 +247,7 @@ function prontoParaEnviar(codigo: string, endereco: string, preparadoPara: strin
 
 /**
  * Gera o relatório (regra 11.29). Com `codigo` (prévia confirmada), se esse relatório já existe, devolve ele e não grava nada.
- * Senão: tira a foto dos dados (sem avaliação, para aqui sem gravar nada), guarda os dados do corretor e grava com a cota no banco.
+ * Senão: tira a foto dos dados (sem avaliação, para aqui sem gravar nada), grava com a cota no banco e, aceito, guarda os dados do corretor.
  * Recebe: cliente, conta, dados validados, contexto e, opcional, o código. Devolve: a resposta do salvar (com o link) e o texto para WhatsApp.
  */
 export async function gerarRelatorio(db: M2Client, clienteId: string, d: DadosRelatorio, ctx: ContextoMcp, codigoFixo?: string): Promise<RespostaSalvar & { ok: true; codigo: string; texto_whatsapp: string }> {
@@ -261,8 +261,6 @@ export async function gerarRelatorio(db: M2Client, clienteId: string, d: DadosRe
     }
   }
   const dados = await fotoDosDados(db, d, ctx);
-  const salvo = await db.rpc("m2_salva_corretor", { p_cliente_id: clienteId, p_nome: d.nome, p_creci: d.creci, p_creci_uf: d.creci_uf, p_telefone: d.telefone, p_quer_premium: d.quer_premium });
-  if (salvo.error) throw new Error(`Falha ao guardar os dados do corretor: ${salvo.error.message}`);
   const codigo = codigoFixo ?? novoCodigo();
   const { data, error } = await db.rpc("m2_cria_relatorio", {
     p_cliente_id: clienteId, p_codigo: codigo, p_predio_id: d.predio_id, p_planta_id: d.planta_id ?? (null as unknown as string), p_unidade: d.unidade ?? (null as unknown as string),
@@ -275,6 +273,10 @@ export async function gerarRelatorio(db: M2Client, clienteId: string, d: DadosRe
   if (error) throw new Error(`Falha ao gravar o relatório: ${error.message}`);
   const r = data?.[0];
   if (!r?.permitido) throw new ErroRelatorio(MENSAGENS_RELATORIO.cotaEsgotada(r?.limite ?? RELATORIO_POR_MES_BASICO));
+  // Perfil do corretor só depois de o relatório entrar na cota: recusado, nada é gravado (regra 11.29).
+  // O relatório já está gravado (com os dados do corretor nele), então uma falha aqui só vai para o log.
+  const salvo = await db.rpc("m2_salva_corretor", { p_cliente_id: clienteId, p_nome: d.nome, p_creci: d.creci, p_creci_uf: d.creci_uf, p_telefone: d.telefone, p_quer_premium: d.quer_premium });
+  if (salvo.error) console.error("erro_salva_corretor", salvo.error.message);
   return prontoParaEnviar(codigo, (dados.imovel as { endereco: string }).endereco, d.preparado_para, r.usados, r.limite);
 }
 
