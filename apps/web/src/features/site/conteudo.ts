@@ -10,10 +10,10 @@ import { MCP_CHAMADAS_POR_DIA, MCP_CHAMADAS_POR_MINUTO } from "@m2-real/ingestao
 export const ENDERECO_MCP = "https://fechouporquanto.com.br/mcp";
 
 export const HERO = {
-  selo: "O primeiro com MCP · Vendas registradas na Prefeitura de São Paulo",
+  selo: "A primeira plataforma de imóveis que roda na sua IA, via MCP",
   titulo: ["Por quanto o apartamento foi vendido.", "De verdade."],
   subtitulo:
-    "Tem site que mostra o preço do anúncio. Tem site que mostra a média do bairro. O Fechou por Quanto é o primeiro que funciona dentro do seu assistente de IA: você pergunta do seu jeito e recebe as vendas reais, prédio a prédio, com a área certa e o grau de confiança de cada número.",
+    "Tem site que mostra o preço do anúncio. Tem site que mostra a média do bairro. O Fechou por Quanto é o primeiro que funciona dentro do seu assistente de IA: você pergunta do seu jeito e recebe as vendas reais, prédio a prédio, com a área certa e o grau de confiança de cada número. E ele responde também o que há em volta do apartamento: escolas, comércio, padarias e restaurantes por perto, e as ocorrências registradas pela SSP-SP.",
   acaoPrincipal: "Conectar ao meu assistente",
   acaoSecundaria: "Ver perguntas de exemplo",
   assistentes: "Funciona no Claude, no ChatGPT, no Grok e no Muse. No Claude, já está no diretório oficial de conectores.",

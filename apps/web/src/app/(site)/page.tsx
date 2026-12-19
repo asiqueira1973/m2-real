@@ -48,7 +48,7 @@ export default async function SitePage() {
       <section className={s.hero}>
         <div className={`${s.wrap} ${s.heroGrid}`}>
           <div>
-            <p className={s.kicker}>{HERO.selo}</p>
+            <p className={s.heroSelo}>{HERO.selo}</p>
             <h1 className={`${s.display} ${s.heroTitulo}`}>{HERO.titulo.map((l) => <span key={l}>{l}</span>)}</h1>
             <p className={s.heroSub}>{HERO.subtitulo}</p>
             <div className={s.acoes}>
