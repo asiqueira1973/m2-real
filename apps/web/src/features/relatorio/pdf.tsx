@@ -35,7 +35,8 @@ const s = StyleSheet.create({
   endereco: { fontSize: 12, lineHeight: 1.4, marginBottom: 2 },
   meta: { fontSize: 9, color: CINZA },
   regua: { borderBottomWidth: 1.5, borderBottomColor: TINTA, marginTop: 10, marginBottom: 12 },
-  corretor: { backgroundColor: "#f2f2f2", padding: 12, marginBottom: 14 },
+  corretor: { backgroundColor: "#f2f1ee", padding: 12, marginBottom: 14, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  whats: { backgroundColor: "#1f8a4c", color: "#ffffff", paddingVertical: 6, paddingHorizontal: 10, fontSize: 9.5, fontWeight: 600, textDecoration: "none" },
   rotulo: { fontSize: 8, color: CINZA, letterSpacing: 1, textTransform: "uppercase", marginBottom: 3 },
   corretorNome: { fontWeight: 600, fontSize: 13, lineHeight: 1.3, marginBottom: 2 },
   bloco: { marginBottom: 14 },
@@ -53,6 +54,9 @@ const s = StyleSheet.create({
   fontes: { flex: 1 },
   qr: { width: 132, alignItems: "center" },
   aviso: { fontSize: 8.5, color: CINZA, marginTop: 4 },
+  cartao: { backgroundColor: "#f2f1ee", padding: 10 },
+  ponto: { width: 5, height: 5, borderRadius: 3, backgroundColor: TINTA, marginTop: 5, marginRight: 7 },
+  grupo: { flex: 1, borderWidth: 0.75, borderColor: LINHA, padding: 6 },
   numero: { position: "absolute", bottom: 24, left: 44, right: 44, fontSize: 8, color: CINZA },
 });
 
@@ -97,6 +101,57 @@ function GraficoPdf({ g }: { g: Grafico }) {
   );
 }
 
+type Pagina = ReturnType<typeof paginaRelatorio>;
+
+/** Item de lista com marcador. Recebe: o texto e se é pequeno. Devolve: a linha. */
+function Item({ texto, pequeno = false }: { texto: string; pequeno?: boolean }) {
+  return (
+    <View style={{ flexDirection: "row", marginTop: 2 }}>
+      <Text style={{ width: 8, fontSize: pequeno ? 8 : 9.5, color: CINZA, lineHeight: pequeno ? 1.3 : 1.45 }}>•</Text>
+      <Text style={{ flex: 1, fontSize: pequeno ? 8 : 9.5, lineHeight: pequeno ? 1.3 : 1.45, color: pequeno ? TINTA : CINZA }}>{texto}</Text>
+    </View>
+  );
+}
+
+/** Cartão do corretor, no topo e no fim, com o link do WhatsApp. Recebe: a página e se é o do fim. */
+function CorretorPdf({ p, fim = false }: { p: Pagina; fim?: boolean }) {
+  return (
+    <View style={[s.corretor, fim ? { marginTop: 4 } : {}]} wrap={false}>
+      <View>
+        <Text style={s.rotulo}>{fim ? "Quer visitar ou fazer uma proposta?" : "Seu corretor"}</Text>
+        <Text style={s.corretorNome}>{p.corretor.nome}</Text>
+        <Text style={s.meta}>{p.corretor.creci} · {p.corretor.telefone}</Text>
+      </View>
+      <Link src={p.corretor.whatsapp} style={s.whats}>Falar no WhatsApp</Link>
+    </View>
+  );
+}
+
+const COR_SELO = { abaixo: { backgroundColor: "#e3f3e8", color: "#135c32" }, perto: { backgroundColor: "#efede8", color: "#4a4a4a" }, acima: { backgroundColor: "#fbe6e1", color: "#8a2a14" } } as const;
+
+/** Ocorrências: selo geral e barras do prédio contra o prédio típico do bairro. Recebe: o quadro. */
+function QuadroPdf({ q }: { q: NonNullable<Pagina["emVolta"][number]["quadro"]> }) {
+  return (
+    <View style={{ marginBottom: 6 }} wrap={false}>
+      <Text style={[{ alignSelf: "flex-start", paddingVertical: 3, paddingHorizontal: 7, fontWeight: 600, fontSize: 9, marginBottom: 6 }, COR_SELO[q.geral]]}>{q.selo}</Text>
+      {q.linhas.map((l) => (
+        <View key={l.rotulo} style={{ flexDirection: "row", alignItems: "center", marginBottom: 4 }}>
+          <Text style={{ width: 92, fontSize: 9 }}>{l.rotulo}</Text>
+          <View style={{ flex: 1 }}>
+            <View style={{ width: `${l.pctPredio}%`, backgroundColor: TINTA, height: 9, marginBottom: 2, alignItems: "flex-end" }}><Text style={{ color: "#ffffff", fontSize: 7, fontWeight: 600, paddingRight: 3, lineHeight: 1.25 }}>{l.predio}</Text></View>
+            <View style={{ width: `${l.pctMediana}%`, backgroundColor: "#cfcfcf", height: 9, alignItems: "flex-end" }}><Text style={{ fontSize: 7, fontWeight: 600, paddingRight: 3, lineHeight: 1.25 }}>{l.mediana}</Text></View>
+          </View>
+          <Text style={[{ width: 52, marginLeft: 6, textAlign: "center", fontSize: 8, fontWeight: 600, paddingVertical: 2 }, COR_SELO[l.comparacao]]}>{l.selo}</Text>
+        </View>
+      ))}
+      <Text style={s.aviso}>{q.legenda}</Text>
+    </View>
+  );
+}
+
+/** Agrupa de 3 em 3 (uma linha de quadros no PDF). */
+const linhasDeTres = <T,>(xs: readonly T[]): T[][] => Array.from({ length: Math.ceil(xs.length / 3) }, (_, i) => xs.slice(i * 3, i * 3 + 3));
+
 /** Uma venda da tabela. Recebe: a linha já formatada. Devolve: a linha do PDF (não quebra entre páginas). */
 function LinhaVenda({ v }: { v: ReturnType<typeof paginaRelatorio>["vendas"]["linhas"][number] }) {
   return (
@@ -122,45 +177,47 @@ export async function pdfDoRelatorio(linha: LinhaRelatorio, url: string): Promis
     <Document title={`Relatório · ${p.titulo}`} author={p.corretor.nome} creator="Fechou por Quanto" language="pt-BR">
       <Page size="A4" style={s.pagina}>
         <Text style={s.marca}>Fechou por Quanto</Text>
-        <Text style={s.kicker}>Relatório do imóvel · {p.publico}</Text>
+        <Text style={s.kicker}>Apresentação do imóvel · {p.publico}</Text>
         <Text style={s.titulo}>{p.titulo}</Text>
         <Text style={s.endereco}>{p.endereco}</Text>
+        <Text style={s.meta}>{[...p.apto, ...p.fichas].join(" · ")}</Text>
         <Text style={s.meta}>{p.preparadoPara ? `Preparado para ${p.preparadoPara} · ` : ""}{p.data}</Text>
         <View style={s.regua} />
 
-        <View style={s.corretor} wrap={false}>
-          <Text style={s.rotulo}>Corretor</Text>
-          <Text style={s.corretorNome}>{p.corretor.nome}</Text>
-          <Text style={s.meta}>{p.corretor.creci} · <Link src={p.corretor.whatsapp}>{p.corretor.telefone}</Link></Text>
-          <Text style={[s.meta, { marginTop: 4 }]}>CRECI informado pelo corretor.</Text>
-        </View>
+        <CorretorPdf p={p} />
 
+        {/* Resumo: os números grandes primeiro (material de apresentação do corretor, não auditoria). */}
         <View style={s.bloco} wrap={false}>
-          <Text style={s.h2}>O apartamento</Text>
-          <Text>{p.apto.join(" · ")} · Área {p.seloArea}</Text>
-          {p.fichas.length ? <Text style={s.meta}>{p.fichas.join(" · ")}</Text> : null}
-        </View>
-
-        <View style={s.bloco} wrap={false}>
-          <Text style={s.h2}>Quanto vale</Text>
-          <Text style={s.valor}>{p.preco.provavel}</Text>
-          <Text>Faixa provável {p.preco.faixa} · {p.preco.m2}</Text>
-          <Text style={s.meta}>{p.preco.base}</Text>
-          <Text style={s.meta}>{p.preco.confianca}. {p.preco.motivo}</Text>
-          {p.pedido ? (
-            <View style={s.compara}>
-              <Text style={s.rotulo}>Preço pedido</Text>
-              <Text style={s.valorMenor}>{p.pedido.valor}</Text>
-              <Text style={s.meta}>{p.pedido.texto}</Text>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <View style={[s.cartao, { flex: 2 }]}>
+              <Text style={s.rotulo}>Preço provável</Text>
+              <Text style={s.valor}>{p.preco.provavel}</Text>
+              <Text style={s.meta}>Faixa {p.preco.faixa}</Text>
+            </View>
+            <View style={[s.cartao, { flex: 1 }]}>
+              <Text style={s.rotulo}>Metro quadrado</Text>
+              <Text style={s.valorMenor}>{p.preco.m2.replace("/m²", "")}</Text>
+              <Text style={s.meta}>Área {p.seloArea.toLowerCase()}</Text>
+            </View>
+          </View>
+          {p.pedido || p.anuncio ? (
+            <View style={[s.cartao, { marginTop: 8 }]}>
+              <Text style={s.rotulo}>{p.pedido ? "Preço pedido" : "Anunciar por"}</Text>
+              <Text style={s.valorMenor}>{(p.pedido ?? p.anuncio)!.valor}</Text>
+              <Text style={s.meta}>{(p.pedido ?? p.anuncio)!.texto}</Text>
             </View>
           ) : null}
-          {p.anuncio ? (
-            <View style={s.compara}>
-              <Text style={s.rotulo}>Preço de anúncio sugerido</Text>
-              <Text style={s.valorMenor}>{p.anuncio.valor}</Text>
-              <Text style={s.meta}>{p.anuncio.texto}</Text>
+          {p.destaques.length ? (
+            <View style={{ marginTop: 10 }}>
+              {p.destaques.map((d) => (
+                <View key={d} style={{ flexDirection: "row", marginBottom: 3 }}>
+                  <View style={s.ponto} />
+                  <Text style={{ fontSize: 10.5 }}>{d}</Text>
+                </View>
+              ))}
             </View>
           ) : null}
+          <Text style={[s.aviso, { marginTop: 6 }]}>{p.preco.base} {p.preco.confianca}.</Text>
         </View>
 
         {p.vendas.linhas.length ? (
@@ -176,7 +233,7 @@ export async function pdfDoRelatorio(linha: LinhaRelatorio, url: string): Promis
                 <Text style={[s.cab, celula("valor", true)]}>Valor</Text>
                 <Text style={[s.cab, celula("area", true)]}>Área privativa</Text>
                 <Text style={[s.cab, celula("m2", true)]}>m²</Text>
-                <Text style={[s.cab, celula("selo")]}>Selo da área</Text>
+                <Text style={[s.cab, celula("selo")]}>Selo</Text>
               </View>
               {p.vendas.linhas.slice(0, 2).map((v, i) => <LinhaVenda key={i} v={v} />)}
             </View>
@@ -184,11 +241,11 @@ export async function pdfDoRelatorio(linha: LinhaRelatorio, url: string): Promis
           </View>
         ) : null}
 
-        {p.historia || p.liquidez.length ? (
+        {p.historia.length || p.liquidez.length ? (
           <View style={s.bloco}>
             <Text style={s.h2}>O prédio</Text>
-            {p.historia ? <Text style={s.paragrafo}>{p.historia}</Text> : null}
-            {p.liquidez.map((t) => <Text key={t} style={s.meta}>{t}</Text>)}
+            {p.historia.map((t) => <Text key={t} style={s.paragrafo}>{t}</Text>)}
+            {p.liquidez.map((t) => <Item key={t} texto={t} />)}
           </View>
         ) : null}
 
@@ -196,19 +253,45 @@ export async function pdfDoRelatorio(linha: LinhaRelatorio, url: string): Promis
           <View style={s.bloco}>
             <Text style={s.h2}>Em volta</Text>
             {p.emVolta.map((e) => (
-              <View key={e.titulo} style={{ marginBottom: 8 }} wrap={false}>
-                <Text style={s.h3}>{e.titulo}</Text>
-                <Text>{e.texto}</Text>
+              <View key={e.titulo} style={{ marginBottom: 10 }}>
+                {/* Título e o primeiro conteúdo juntos: o título nunca fica sozinho no pé da página. */}
+                {e.grupos ? (
+                  linhasDeTres(e.grupos).map((linha, k) => (
+                    <View key={k} wrap={false} style={{ marginBottom: 6 }}>
+                      {k === 0 ? <Text style={s.h3}>{e.titulo}</Text> : null}
+                      <View style={{ flexDirection: "row", gap: 6 }}>
+                        {linha.map((g) => (
+                          <View key={g.titulo} style={s.grupo}>
+                            <Text style={{ fontWeight: 600, fontSize: 10 }}>{g.titulo}</Text>
+                            <Text style={[s.meta, { fontSize: 8.5 }]}>{g.resumo}</Text>
+                            {g.itens.map((x) => <Item key={x} texto={x} pequeno />)}
+                          </View>
+                        ))}
+                        {Array.from({ length: 3 - linha.length }, (_, i) => <View key={`vazio${i}`} style={{ flex: 1 }} />)}
+                      </View>
+                    </View>
+                  ))
+                ) : (
+                  <View wrap={false}>
+                    <Text style={s.h3}>{e.titulo}</Text>
+                    {e.quadro ? <QuadroPdf q={e.quadro} /> : null}
+                    <Text>{e.texto}</Text>
+                  </View>
+                )}
+                {e.nota && e.grupos ? <Text style={s.aviso}>{e.nota}</Text> : null}
                 {e.fonte ? <Text style={s.aviso}>Fonte: {e.fonte}.</Text> : null}
               </View>
             ))}
           </View>
         ) : null}
 
+        <CorretorPdf p={p} fim />
+
         <View style={s.rodape} wrap={false}>
           <View style={s.fontes}>
             <Text style={s.h3}>Fontes e método</Text>
-            <Text style={s.meta}>Vendas do ITBI da Prefeitura de São Paulo; área do IPTU (GeoSampa) com a área privativa calibrada por anúncios e editais; correção pelo IPCA (IBGE). O selo diz quanto a área privativa é confiável: Confirmada, Calibrada, Indicativa, Estimada ou Sem dado.</Text>
+            <Text style={s.meta}>{p.preco.base} {p.preco.confianca}. {p.preco.motivo}</Text>
+            <Text style={s.meta}>Vendas do ITBI da Prefeitura de São Paulo; área do IPTU (GeoSampa) com a área privativa calibrada por anúncios e editais; correção pelo IPCA (IBGE). Estimativa de mercado: não substitui laudo técnico (NBR 14653). O selo diz quanto a área privativa é confiável: Confirmada, Calibrada, Indicativa, Estimada ou Sem dado.</Text>
             <Text style={s.meta}>Os números são os do dia em que o relatório foi gerado. Pode haver vendas mais novas: a Prefeitura publica o ITBI todo mês, com algumas semanas de atraso.</Text>
             <Text style={s.aviso}>{p.aviso}</Text>
           </View>
