@@ -48,3 +48,15 @@ describe("paginaRelatorio (11.29)", () => {
     expect(telefone("11987654321")).toBe("(11) 98765-4321");
   });
 });
+
+describe("8.26: destaque da mesma planta na tabela de vendas", () => {
+  it("com todas as vendas da mesma planta, nenhuma linha fica em negrito", () => {
+    expect(paginaRelatorio(RELATORIO_EXEMPLO).vendas.linhas.some((v) => v.destaque)).toBe(false);
+  });
+  it("quando a tabela mistura plantas, só as da mesma planta ficam em negrito", () => {
+    const v = RELATORIO_EXEMPLO.dados.vendas_predio!;
+    const misturada = { ...v, lista: v.lista.map((x, i) => ({ ...x, mesma_planta: i < 3 })) };
+    const p = paginaRelatorio({ ...RELATORIO_EXEMPLO, dados: { ...RELATORIO_EXEMPLO.dados, vendas_predio: misturada } });
+    expect(p.vendas.linhas.map((l) => l.destaque)).toEqual([true, true, true, false, false, false, false, false]);
+  });
+});
