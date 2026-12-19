@@ -10,10 +10,10 @@ import { MCP_CHAMADAS_POR_DIA, MCP_CHAMADAS_POR_MINUTO } from "@m2-real/ingestao
 export const ENDERECO_MCP = "https://fechouporquanto.com.br/mcp";
 
 export const HERO = {
-  selo: "O primeiro com MCP · Vendas registradas na Prefeitura de São Paulo",
+  selo: "A primeira plataforma de imóveis que roda na sua IA, via MCP",
   titulo: ["Por quanto o apartamento foi vendido.", "De verdade."],
   subtitulo:
-    "Tem site que mostra o preço do anúncio. Tem site que mostra a média do bairro. O Fechou por Quanto é o primeiro que funciona dentro do seu assistente de IA: você pergunta do seu jeito e recebe as vendas reais, prédio a prédio, com a área certa e o grau de confiança de cada número.",
+    "Tem site que mostra o preço do anúncio. Tem site que mostra a média do bairro. O Fechou por Quanto é o primeiro que funciona dentro do seu assistente de IA: você pergunta do seu jeito e recebe as vendas reais, prédio a prédio, com a área certa e o grau de confiança de cada número. E ele responde também o que há em volta do apartamento: escolas, comércio, padarias e restaurantes por perto, e as ocorrências registradas pela SSP-SP.",
   acaoPrincipal: "Conectar ao meu assistente",
   acaoSecundaria: "Ver perguntas de exemplo",
   assistentes: "Funciona no Claude, no ChatGPT, no Grok e no Muse. No Claude, já está no diretório oficial de conectores.",
@@ -200,6 +200,7 @@ export const FAQ = {
   itens: [
     { p: "É grátis?", r: `Sim. Cada pessoa pode fazer até ${MCP_CHAMADAS_POR_DIA} consultas por dia e ${MCP_CHAMADAS_POR_MINUTO} por minuto, somando todos os assistentes conectados.` },
     { p: "O que é MCP e por que isso importa?", r: "MCP (Model Context Protocol) é o padrão aberto que deixa um assistente de IA consultar uma fonte de dados enquanto conversa com você. Com ele, o Claude, o ChatGPT, o Grok ou o Muse buscam as vendas no Fechou por Quanto na hora, em vez de responder de memória ou com o que acharem na internet. O Fechou por Quanto foi o primeiro serviço de preço de imóvel a funcionar assim." },
+    { p: "Por que é melhor buscar informação de imóvel dentro da IA do que em sites?", r: `Nos sites, cada prédio é uma busca nova, com filtro, aba e anúncio no meio. Na IA, você pergunta do seu jeito e a conversa continua sem recomeçar. Das respostas saem relatórios próprios, com os prédios e os recortes que interessam a você, e não um modelo pronto igual para todo mundo. Com as tarefas e lembretes do próprio assistente, dá para combinar que, todo mês, quando o ITBI atualizar, ele confira se saiu venda nova num prédio e avise. E a resposta não fica presa numa tela: combina com os seus outros dados e sai pelos outros conectores do assistente, como o Gmail, para mandar um relatório por e-mail. Tudo com as vendas reais registradas no ITBI da Prefeitura, prédio a prédio, e ${MCP_CHAMADAS_POR_DIA} consultas grátis por dia.` },
     { p: "O Fechou por Quanto diz quanto vale um apartamento?", r: "Diz o preço provável, com uma faixa e o grau de confiança, a partir das vendas reais da mesma planta, do mesmo prédio ou de prédios parecidos do bairro nos últimos três anos, corrigidas pela inflação. Conta também a história do prédio e compara com o preço pedido no anúncio. É uma estimativa de mercado, não um laudo de avaliação." },
     { p: "Vocês veem quem comprou ou vendeu?", r: "Não. O Fechou por Quanto não guarda nome, CPF ou qualquer dado de compradores, vendedores ou proprietários. Da sua conta, guardamos só o e-mail do Google." },
     { p: "Com que frequência os dados mudam?", r: "As vendas entram todo mês, no dia 8. Os anúncios e editais que calibram a área são conferidos toda semana." },
