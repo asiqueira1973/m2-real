@@ -9,7 +9,12 @@ import { registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/e
 import type { McpServer } from "@modelcontextprotocol/server";
 import { FORMULARIO_HTML } from "./ui/generated";
 
-export const FORMULARIO_URI = `ui://fechouporquanto/formulario-${createHash("sha256").update(FORMULARIO_HTML).digest("hex").slice(0, 12)}.html`;
+/**
+ * Versão do endereço: muda quando o assistente pode ter guardado uma leitura ruim do recurso (19/12/2026: o Claude
+ * parou de pedir o HTML depois de uma leitura recusada, e o HTML em si não tinha mudado).
+ */
+const VERSAO_URI = "2";
+export const FORMULARIO_URI = `ui://fechouporquanto/formulario-${createHash("sha256").update(VERSAO_URI).update(FORMULARIO_HTML).digest("hex").slice(0, 12)}.html`;
 
 /** Registra o HTML do formulário como recurso. Recebe: o servidor MCP. Devolve: nada. */
 export function registrarRecursoDoFormulario(server: McpServer): void {
