@@ -1,7 +1,7 @@
 // Épico 8.26 (regra 11.29): a página /r/<código> lê a foto gravada e só formata (não recalcula).
 import { describe, expect, it } from "vitest";
 import { RELATORIO_EXEMPLO } from "./exemplo";
-import { lugaresPerto, paginaRelatorio, paragrafosDaHistoria, quadroOcorrencias, telefone } from "./modelo";
+import { cartaoQuemAssina, lugaresPerto, paginaRelatorio, paragrafosDaHistoria, quadroOcorrencias, telefone } from "./modelo";
 
 describe("paginaRelatorio (11.29)", () => {
   it("exemplo real (Alameda Jauaperi, 185): preço, faixa, base, corretor e vendas da mesma planta marcadas", () => {
@@ -11,7 +11,7 @@ describe("paginaRelatorio (11.29)", () => {
     expect(p.preco.provavel).toBe("R$ 3.602.000");
     expect(p.preco.faixa).toBe("de R$ 3.434.000 a R$ 3.723.000");
     expect(p.preco.base).toBe("Com base em 8 vendas da mesma planta, neste prédio, dos últimos 36 meses, com os valores atualizados pela inflação até out/2026.");
-    expect(p.corretor).toMatchObject({ creci: "CRECI 000000/SP", telefone: "(11) 90000-0000", whatsapp: "https://wa.me/5511900000000" });
+    expect(p.corretor).toMatchObject({ rotulo: "Seu corretor", meta: "CRECI 000000/SP · (11) 90000-0000", whatsapp: "https://wa.me/5511900000000", contatoNoFim: true });
     expect(p.apto).toEqual(["153 m² privativos", "3 quartos"]);
     expect(p.vendas.linhas.filter((v) => v.mesmaPlanta)).toHaveLength(8);
     expect(p.vendas.linhas.every((v) => v.area === "153 m²")).toBe(true);
@@ -123,5 +123,24 @@ describe("8.26: relatório como apresentação do corretor (decisão do usuário
   it("com preço pedido, o primeiro destaque diz se está acima ou abaixo do provável", () => {
     const r = { ...RELATORIO_EXEMPLO, dados: { ...RELATORIO_EXEMPLO.dados, avaliacao: { ...a, avaliacao: { ...a.avaliacao, preco_pedido: 3_900_000, diferenca_pedido_pct: 8.3, posicao_pedido: "acima_da_faixa" } } } };
     expect(paginaRelatorio(r).destaques[0]).toBe("Preço pedido 8,3% acima do preço provável");
+  });
+});
+
+describe("cartaoQuemAssina (11.29; CRECI opcional, decisão do usuário 19/12/2026)", () => {
+  it("corretor: CRECI e telefone, cartão de contato no fim", () => {
+    expect(cartaoQuemAssina({ nome: "Ana Souza", creci: "123456-F", creci_uf: "SP", telefone: "11987654321" })).toEqual({
+      rotulo: "Seu corretor", nome: "Ana Souza", meta: "CRECI 123456-F/SP · (11) 98765-4321", whatsapp: "https://wa.me/5511987654321", contatoNoFim: true,
+    });
+  });
+  it("sem CRECI: \"Preparado por\", sem cartão de contato no fim", () => {
+    expect(cartaoQuemAssina({ nome: "Bruno", creci: null, creci_uf: null, telefone: null })).toEqual({
+      rotulo: "Preparado por", nome: "Bruno", meta: "", whatsapp: null, contatoNoFim: false,
+    });
+    expect(cartaoQuemAssina({ nome: "Bruno", telefone: "11987654321" })?.contatoNoFim).toBe(false);
+  });
+  it("sem ninguém (relatório para a própria pessoa): sem cartão", () => {
+    expect(cartaoQuemAssina({})).toBeNull();
+    expect(cartaoQuemAssina({ nome: " ", creci: "", telefone: "" })).toBeNull();
+    expect(paginaRelatorio({ ...RELATORIO_EXEMPLO, corretor: {} }).corretor).toBeNull();
   });
 });

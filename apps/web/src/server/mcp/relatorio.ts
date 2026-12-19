@@ -1,6 +1,6 @@
 /**
- * Relatório do imóvel para o cliente (regra 11.29; épico 8.26). SÓ SERVIDOR (credencial de serviço).
- * O corretor pede o relatório na conversa; o formulário (ou a prévia, no assistente sem formulário) confere os
+ * Relatório do imóvel (regra 11.29; épico 8.26). SÓ SERVIDOR (credencial de serviço).
+ * Qualquer pessoa com conta (corretor, comprador, investidor) pede o relatório na conversa; o formulário (ou a prévia, no assistente sem formulário) confere os
  * dados; o servidor tira uma foto dos números de hoje (avaliar_apartamento + vendas do prédio), grava em
  * m2_relatorios com um código aleatório e devolve o link público /r/<código>. Os números do link não mudam depois.
  */
@@ -33,7 +33,7 @@ export const MENSAGENS_RELATORIO = {
   // 8.27: o caminho do Premium só aparece com ele aberto (Asaas em produção); no teste, a mensagem de antes.
   cotaEsgotada: (limite: number, aberto = premiumAberto()) => aberto
     ? `Você já gerou os ${limite} relatórios deste mês. A cota volta no dia 1º. Com o Premium (R$ ${PREMIUM_PRECO_MENSAL} por mês no cartão) são ${RELATORIO_POR_MES_PRO} por mês: peça para assinar o Premium (ferramenta assinar_premium) ou assine em ${siteOrigin()}/premium.`
-    : `Você já gerou os ${limite} relatórios deste mês. A cota volta no dia 1º. O Premium para corretores, em breve, terá ${RELATORIO_POR_MES_PRO} por mês.`,
+    : `Você já gerou os ${limite} relatórios deste mês. A cota volta no dia 1º. O Premium, em breve, terá ${RELATORIO_POR_MES_PRO} por mês.`,
   pronto: (endereco: string, usados: number, limite: number | null) =>
     `Relatório de ${endereco} pronto${limite === null ? "" : ` (${usados} de ${limite} deste mês)`}.`,
   naoEncontrado: "Relatório não encontrado nesta conta.",
@@ -52,10 +52,10 @@ const MENSAGEM_CAMPO: Record<string, string> = {
   publico: "Escolha para quem é o relatório.",
   preco_pedido: "Preço em reais, só números, ex.: 1500000.",
   preparado_para: "Só o primeiro nome, até 40 caracteres.",
-  nome: "Escreva seu nome (3 a 80 caracteres).",
+  nome: "Escreva o nome de quem assina (3 a 80 caracteres). Com CRECI, o nome é obrigatório.",
   creci: "CRECI só com números, com -F ou -J no fim se tiver, ex.: 123456 ou 12345-J.",
   creci_uf: "Escolha o estado do CRECI.",
-  telefone: "Telefone com DDD, ex.: 11 98765-4321.",
+  telefone: "Telefone com DDD, ex.: 11 98765-4321, ou deixe em branco.",
   quer_premium: "Marque ou desmarque.",
   incluir_vendas: "Marque ou desmarque.",
   incluir_predio: "Marque ou desmarque.",
@@ -90,25 +90,33 @@ export const CAPITULOS_RELATORIO = {
 export type Capitulo = keyof typeof CAPITULOS_RELATORIO;
 const capitulo = (rotulo: string) => z.boolean().default(true).describe(`Incluir o capítulo "${rotulo}" (padrão: sim)`);
 
-/** Entrada do relatório (formulário e prévia). Normaliza antes de validar: o token da prévia assina o dado normalizado. */
-export const ESQUEMA_RELATORIO = z.object({
+/** Campos do relatório (formulário e prévia), sem as regras entre campos. É o que as ferramentas anunciam. */
+export const CAMPOS_RELATORIO = z.object({
   predio_id: z.uuid().describe("id devolvido por buscar_predio"),
   planta_id: z.preprocess(opcional, z.uuid().optional()).describe("Planta do apartamento (da ficha_predio), quando o número do apartamento não é conhecido"),
   unidade: z.preprocess(opcional, z.string().min(1).max(20).optional()).describe("Número do apartamento, ex.: '94' (acha a planta)"),
   publico: z.enum(["comprador", "proprietario"]).describe("comprador: para quem vai comprar; proprietario: para quem vai vender"),
   preco_pedido: z.preprocess(dinheiro, z.number().positive().max(1e10).optional()).describe("Preço pedido no anúncio, em reais"),
   preparado_para: z.preprocess(opcional, z.string().min(1).max(40).optional()).describe("Primeiro nome do cliente (opcional)"),
-  nome: z.preprocess(texto, z.string().min(3).max(80)).describe("Nome do corretor, como aparece no relatório"),
-  creci: z.preprocess((v) => (typeof v === "string" ? v.replace(/\s/g, "").toUpperCase() : v), z.string().regex(/^[0-9]{1,7}(-[FJ])?$/)).describe("Número do CRECI, ex.: 123456 ou 12345-J"),
-  creci_uf: z.preprocess((v) => (typeof v === "string" ? v.trim().toUpperCase() : v), z.enum(UFS)).describe("Estado do CRECI, ex.: SP"),
-  telefone: z.preprocess((v) => (typeof v === "string" ? v.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "") : v), z.string().regex(/^[0-9]{10,11}$/)).describe("Telefone com DDD"),
-  quer_premium: z.boolean().default(false).describe("Quer ser avisado quando o Premium para corretores abrir"),
+  // Quem assina é opcional (regra 11.29; decisão do usuário, 19/12/2026): o relatório é do imóvel e serve também a quem
+  // compra ou investe. O corretor põe nome, CRECI e telefone; quem gera para si deixa em branco.
+  nome: z.preprocess(opcional, z.string().min(3).max(80).optional()).describe("Nome de quem assina o relatório (opcional; o corretor põe o dele)"),
+  creci: z.preprocess((v) => { const t = opcional(v); return typeof t === "string" ? t.replace(/\s/g, "").toUpperCase() : t; }, z.string().regex(/^[0-9]{1,7}(-[FJ])?$/).optional()).describe("Número do CRECI, só se for corretor, ex.: 123456 ou 12345-J"),
+  creci_uf: z.preprocess((v) => { const t = opcional(v); return typeof t === "string" ? t.toUpperCase() : t; }, z.enum(UFS).optional()).describe("Estado do CRECI, ex.: SP (só com CRECI)"),
+  telefone: z.preprocess((v) => { const t = opcional(v); return typeof t === "string" ? t.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "") : t; }, z.string().regex(/^[0-9]{10,11}$/).optional()).describe("Telefone com DDD (opcional)"),
+  quer_premium: z.boolean().optional().describe("Quer ser avisado quando o Premium abrir (só antes de ele abrir)"),
   incluir_vendas: capitulo(CAPITULOS_RELATORIO.incluir_vendas),
   incluir_predio: capitulo(CAPITULOS_RELATORIO.incluir_predio),
   incluir_moradores: capitulo(CAPITULOS_RELATORIO.incluir_moradores),
   incluir_escolas_comercio: capitulo(CAPITULOS_RELATORIO.incluir_escolas_comercio),
   incluir_ocorrencias: capitulo(CAPITULOS_RELATORIO.incluir_ocorrencias),
 });
+
+/** Entrada do relatório validada. Normaliza antes de validar: o token da prévia assina o dado normalizado. */
+export const ESQUEMA_RELATORIO = CAMPOS_RELATORIO
+  // Regra 11.29: CRECI sem nome não diz de quem é; o estado só vale com CRECI (sem ele, SP).
+  .superRefine((d, c) => { if (d.creci && !d.nome) c.addIssue({ code: "custom", path: ["nome"], message: "nome" }); })
+  .transform((d) => ({ ...d, creci_uf: d.creci ? d.creci_uf ?? "SP" : undefined }));
 export type DadosRelatorio = z.output<typeof ESQUEMA_RELATORIO>;
 
 /** Entrada de abrir_formulario_relatorio: o que o assistente já sabe; o resto a pessoa preenche. */
@@ -175,17 +183,19 @@ export async function montarFormularioRelatorio(db: M2Client, clienteId: string,
     { tipo: "texto", nome: "preparado_para", rotulo: "Preparado para (opcional)", dica: "Só o primeiro nome do cliente.", max: 40 },
     { tipo: "secao", nome: "s_capitulos", rotulo: "O que vai no relatório" },
     ...(Object.entries(CAPITULOS_RELATORIO).map(([nome, rotulo]) => ({ tipo: "marcar" as const, nome, rotulo }))),
-    { tipo: "secao", nome: "s_corretor", rotulo: "Seus dados (aparecem no relatório)" },
-    { tipo: "texto", nome: "nome", rotulo: "Seu nome", obrigatorio: true, max: 80 },
-    { tipo: "texto", nome: "creci", rotulo: "CRECI", obrigatorio: true, dica: "Só o número, ex.: 123456 ou 12345-J.", max: 9 },
-    { tipo: "select", nome: "creci_uf", rotulo: "Estado do CRECI", obrigatorio: true, opcoes: UFS.map((u) => ({ valor: u, rotulo: u })) },
-    { tipo: "telefone", nome: "telefone", rotulo: "Telefone com DDD", obrigatorio: true, max: 20 },
-    { tipo: "marcar", nome: "quer_premium", rotulo: "Quero saber quando o Premium para corretores abrir" },
+    // Regra 11.29 (decisão do usuário, 19/12/2026): quem assina é opcional; o corretor preenche, quem gera para si deixa em branco.
+    { tipo: "secao", nome: "s_corretor", rotulo: "Quem assina (opcional)" },
+    { tipo: "texto", nome: "nome", rotulo: "Nome", dica: "Aparece no relatório. Em branco, o relatório sai sem assinatura.", max: 80 },
+    { tipo: "texto", nome: "creci", rotulo: "CRECI (se for corretor)", dica: "Só o número, ex.: 123456 ou 12345-J.", max: 9 },
+    { tipo: "select", nome: "creci_uf", rotulo: "Estado do CRECI", opcoes: UFS.map((u) => ({ valor: u, rotulo: u })) },
+    { tipo: "telefone", nome: "telefone", rotulo: "Telefone com DDD (opcional)", dica: "Vira o botão de WhatsApp no relatório.", max: 20 },
+    // 8.27: com o Premium aberto, a lista de espera não faz mais sentido.
+    ...(premiumAberto() ? [] : [{ tipo: "marcar" as const, nome: "quer_premium", rotulo: "Quero saber quando o Premium abrir" }]),
   ];
   const valores = Object.fromEntries(Object.entries({
     unidade: args.unidade, publico: args.publico ?? "comprador", preco_pedido: args.preco_pedido === undefined ? undefined : String(Math.round(args.preco_pedido)),
     preparado_para: args.preparado_para, nome: p?.nome ?? undefined, creci: p?.creci ?? undefined, creci_uf: p?.creci_uf ?? "SP",
-    telefone: p?.telefone ?? undefined, quer_premium: !!p?.quer_premium_em,
+    telefone: p?.telefone ?? undefined, quer_premium: premiumAberto() ? undefined : !!p?.quer_premium_em,
     ...Object.fromEntries(Object.keys(CAPITULOS_RELATORIO).map((c) => [c, true])),
   }).filter(([, v]) => v !== undefined)) as Formulario["valores"];
   const restantes = cota.limite === null ? null : cota.limite - cota.usados;
@@ -205,8 +215,8 @@ export function previaRelatorio(d: DadosRelatorio) {
     predio_id: d.predio_id, unidade: d.unidade ?? null, planta_id: d.planta_id ?? null,
     publico: d.publico === "comprador" ? "para quem vai comprar" : "para quem vai vender",
     preco_pedido: d.preco_pedido ?? null, preparado_para: d.preparado_para ?? null,
-    corretor: { nome: d.nome, creci: `CRECI ${d.creci}/${d.creci_uf}`, telefone: d.telefone },
-    quer_premium: d.quer_premium,
+    quem_assina: d.nome || d.telefone ? { nome: d.nome ?? null, creci: d.creci ? `CRECI ${d.creci}/${d.creci_uf}` : null, telefone: d.telefone ?? null } : "ninguém (relatório sem assinatura)",
+    ...(d.quer_premium === undefined ? {} : { quer_premium: d.quer_premium }),
     capitulos: ["Quanto vale", ...(Object.keys(CAPITULOS_RELATORIO) as Capitulo[]).filter((c) => d[c]).map((c) => CAPITULOS_RELATORIO[c])],
     fora: (Object.keys(CAPITULOS_RELATORIO) as Capitulo[]).filter((c) => !d[c]).map((c) => CAPITULOS_RELATORIO[c]),
   };
@@ -319,7 +329,7 @@ export async function gerarRelatorio(db: M2Client, clienteId: string, d: DadosRe
   const { data, error } = await db.rpc("m2_cria_relatorio", {
     p_cliente_id: clienteId, p_codigo: codigo, p_predio_id: d.predio_id, p_planta_id: d.planta_id ?? (null as unknown as string), p_unidade: d.unidade ?? (null as unknown as string),
     p_publico: d.publico, p_preco_pedido: d.preco_pedido ?? (null as unknown as number), p_preparado_para: d.preparado_para ?? (null as unknown as string),
-    p_corretor: { nome: d.nome, creci: d.creci, creci_uf: d.creci_uf, telefone: d.telefone }, p_dados: dados as never,
+    p_corretor: { nome: d.nome ?? null, creci: d.creci ?? null, creci_uf: d.creci_uf ?? null, telefone: d.telefone ?? null }, p_dados: dados as never,
     p_limite_basico: RELATORIO_POR_MES_BASICO, p_limite_pro: RELATORIO_POR_MES_PRO,
   });
   // 23505: o código da prévia já foi usado por um relatório que depois foi apagado; não se gera outro com a mesma prévia.
@@ -327,11 +337,26 @@ export async function gerarRelatorio(db: M2Client, clienteId: string, d: DadosRe
   if (error) throw new Error(`Falha ao gravar o relatório: ${error.message}`);
   const r = data?.[0];
   if (!r?.permitido) throw new ErroRelatorio(MENSAGENS_RELATORIO.cotaEsgotada(r?.limite ?? RELATORIO_POR_MES_BASICO));
-  // Perfil do corretor só depois de o relatório entrar na cota: recusado, nada é gravado (regra 11.29).
-  // O relatório já está gravado (com os dados do corretor nele), então uma falha aqui só vai para o log.
-  const salvo = await db.rpc("m2_salva_corretor", { p_cliente_id: clienteId, p_nome: d.nome, p_creci: d.creci, p_creci_uf: d.creci_uf, p_telefone: d.telefone, p_quer_premium: d.quer_premium });
-  if (salvo.error) console.error("erro_salva_corretor", salvo.error.message);
+  // Perfil de quem assina só depois de o relatório entrar na cota: recusado, nada é gravado (regra 11.29). Campo em
+  // branco grava vazio (o próximo formulário vem como a pessoa deixou). Sem a pergunta do Premium (já aberto), a
+  // lista de espera fica como estava. O relatório já está gravado, então uma falha aqui só vai para o log.
+  const querPremium = d.quer_premium ?? await esperaPremiumAtual(db, clienteId);
+  if (querPremium !== null) {
+    const nulo = null as unknown as string;
+    const salvo = await db.rpc("m2_salva_corretor", { p_cliente_id: clienteId, p_nome: d.nome ?? nulo, p_creci: d.creci ?? nulo, p_creci_uf: d.creci_uf ?? nulo, p_telefone: d.telefone ?? nulo, p_quer_premium: querPremium });
+    if (salvo.error) console.error("erro_salva_corretor", salvo.error.message);
+  }
   return prontoParaEnviar(codigo, (dados.imovel as { endereco: string }).endereco, d.preparado_para, r.usados, r.limite);
+}
+
+/**
+ * Se a conta está na lista de espera do Premium (8.27: com ele aberto, o formulário não pergunta mais).
+ * Recebe: cliente e conta. Devolve: verdadeiro se pediu aviso, ou nulo se não deu para ler (aí o perfil não é gravado).
+ */
+async function esperaPremiumAtual(db: M2Client, clienteId: string): Promise<boolean | null> {
+  const { data, error } = await db.from("m2_clientes").select("quer_premium_em").eq("id", clienteId).maybeSingle();
+  if (error) { console.error("erro_le_espera_premium", error.message); return null; }
+  return !!data?.quer_premium_em;
 }
 
 /** meus_relatorios. Recebe: cliente e conta. Devolve: os últimos relatórios (com link) e a cota do mês. */

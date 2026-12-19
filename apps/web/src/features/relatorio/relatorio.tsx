@@ -40,16 +40,21 @@ function GraficoVendas({ g }: { g: Grafico }) {
 
 type Pagina = ReturnType<typeof paginaRelatorio>;
 
-/** Cartão do corretor, no topo e no fim. Recebe: a página e se é o do fim. Devolve: o cartão com o WhatsApp. */
+/**
+ * Cartão de quem assina, no topo e no fim (regra 11.29). Recebe: a página e se é o do fim. Devolve: o cartão, ou nada
+ * quando o relatório não tem quem assina (gerado para a própria pessoa) e, no fim, quando não é corretor com telefone.
+ */
 function Corretor({ p, fim = false }: { p: Pagina; fim?: boolean }) {
+  const c = p.corretor;
+  if (!c || (fim && !c.contatoNoFim)) return null;
   return (
-    <section className={`${s.corretor} ${fim ? s.corretorFim : ""}`} aria-label="Corretor">
+    <section className={`${s.corretor} ${fim ? s.corretorFim : ""}`} aria-label={c.rotulo}>
       <div>
-        <p className={s.rotulo}>{fim ? "Quer visitar ou fazer uma proposta?" : "Seu corretor"}</p>
-        <p className={s.corretorNome}>{p.corretor.nome}</p>
-        <p className={s.meta}>{p.corretor.creci} · {p.corretor.telefone}</p>
+        <p className={s.rotulo}>{fim ? "Quer visitar ou fazer uma proposta?" : c.rotulo}</p>
+        <p className={s.corretorNome}>{c.nome}</p>
+        {c.meta ? <p className={s.meta}>{c.meta}</p> : null}
       </div>
-      <a className={s.whats} href={p.corretor.whatsapp}>Falar no WhatsApp</a>
+      {c.whatsapp ? <a className={s.whats} href={c.whatsapp}>Falar no WhatsApp</a> : null}
     </section>
   );
 }
@@ -87,7 +92,7 @@ export async function Relatorio({ linha, url, exemplo = false }: { linha: LinhaR
       </div>
 
       <main className={s.folha}>
-        {exemplo ? <p className={s.exemplo}>Exemplo com números reais. O corretor gera o dele pelo assistente, com o nome, o CRECI e o telefone dele. <strong>Premium para corretores: fechouporquanto.com.br/premium.</strong></p> : null}
+        {exemplo ? <p className={s.exemplo}>Exemplo com números reais. Qualquer pessoa gera o seu pelo assistente; o corretor pode pôr o nome, o CRECI e o telefone. <strong>Premium: fechouporquanto.com.br/premium.</strong></p> : null}
         <header className={s.topo}>
           <p className={s.kicker}>Apresentação do imóvel · {p.publico}</p>
           <h1 className={s.titulo}>{p.titulo}</h1>

@@ -1,7 +1,7 @@
 /**
  * [Público] Site do Fechou por Quanto (épico 8.11; seção 10): explica o produto em linguagem de
  * negócio, mostra uma conversa de exemplo com vendas reais do ITBI, o que o diferencia dos sites de preço (o primeiro
- * com MCP; 19/12/2026), o relatório para corretores (teaser do Premium; 8.26), os selos (11.9), perguntas de
+ * com MCP; 19/12/2026), o relatório do imóvel (teaser do Premium; 8.26), os selos (11.9), perguntas de
  * exemplo, o quadro de fontes com os registros e o ritmo de cada uma, os bairros cobertos com as vendas de 24 meses, o "Teste aqui" (8.13) e o resumo de como conectar. Relido uma vez por dia.
  */
 import type { Metadata } from "next";
@@ -11,7 +11,7 @@ import { PREMIUM_PRECO_MENSAL, RELATORIO_POR_MES_BASICO, RELATORIO_POR_MES_PRO }
 import { RELATORIO_EXEMPLO } from "@/features/relatorio/exemplo";
 import { paginaRelatorio } from "@/features/relatorio/modelo";
 import {
-  ATUALIZACAO, BAIRROS, COMO_FUNCIONA, CONECTAR, CONVERSA, CORRETORES, DIFERENCIAL, ENDERECO_MCP, FAQ, FONTES, HERO, PAGINA_CONECTAR, PERGUNTAS, PROBLEMA, SELOS, TESTE,
+  ATUALIZACAO, BAIRROS, COMO_FUNCIONA, CONECTAR, CONVERSA, RELATORIO, DIFERENCIAL, PARA_QUEM, ENDERECO_MCP, FAQ, FONTES, HERO, PAGINA_CONECTAR, PERGUNTAS, PROBLEMA, SELOS, TESTE,
 } from "@/features/site/conteudo";
 import { Copiar } from "@/features/site/copiar";
 import { TesteEndereco } from "@/features/site/teste";
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
 
 const numero = new Intl.NumberFormat("pt-BR");
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-/** Épico 8.26: o cartão do relatório de exemplo no teaser para corretores (números reais da Alameda Jauaperi, 185). */
+/** Épico 8.26: o cartão do relatório de exemplo na seção do relatório (números reais da Alameda Jauaperi, 185). */
 const exemplo = paginaRelatorio(RELATORIO_EXEMPLO);
 
 /** "2026-10-06" → "6 de outubro de 2026". */
@@ -86,6 +86,16 @@ export default async function SitePage() {
         </div>
       </section>
 
+      <section id="para-quem" className={s.secao}>
+        <div className={s.wrap}>
+          <p className={s.rotulo}>{PARA_QUEM.rotulo}</p>
+          <h2 className={`${s.display} ${s.titulo}`}>{PARA_QUEM.titulo}</h2>
+          <div className={s.colunas3} style={{ marginTop: 48 }}>
+            {PARA_QUEM.itens.map((i) => <div key={i.titulo} className={s.item}><h3 className={s.display}>{i.titulo}</h3><p>{i.texto}</p></div>)}
+          </div>
+        </div>
+      </section>
+
       <section id="diferencial" className={s.secao}>
         <div className={s.wrap}>
           <p className={s.rotulo}>{DIFERENCIAL.rotulo}</p>
@@ -109,19 +119,19 @@ export default async function SitePage() {
         </div>
       </section>
 
-      <section id="corretores" className={s.secao}>
+      <section id="relatorio" className={s.secao}>
         <div className={`${s.wrap} ${s.duas}`}>
           <div>
-            <p className={s.rotulo}>{CORRETORES.rotulo(aberto)}</p>
-            <h2 className={`${s.display} ${s.titulo}`}>{CORRETORES.titulo[0]} <span className={s.tituloCinza}>{CORRETORES.titulo[1]}</span></h2>
-            <p className={s.lead} style={{ marginBottom: 24 }}>{CORRETORES.texto(RELATORIO_POR_MES_BASICO, RELATORIO_POR_MES_PRO, PREMIUM_PRECO_MENSAL, aberto)}</p>
-            <ul className={s.listaCorretor}>{CORRETORES.itens.map((i) => <li key={i}>{i}</li>)}</ul>
+            <p className={s.rotulo}>{RELATORIO.rotulo(aberto)}</p>
+            <h2 className={`${s.display} ${s.titulo}`}>{RELATORIO.titulo[0]} <span className={s.tituloCinza}>{RELATORIO.titulo[1]}</span></h2>
+            <p className={s.lead} style={{ marginBottom: 24 }}>{RELATORIO.texto(RELATORIO_POR_MES_BASICO, RELATORIO_POR_MES_PRO, PREMIUM_PRECO_MENSAL, aberto)}</p>
+            <ul className={s.listaCorretor}>{RELATORIO.itens.map((i) => <li key={i}>{i}</li>)}</ul>
             <div className={s.acoes}>
-              {aberto ? <><Link href="/premium" className={s.botao}>{CORRETORES.assinar}</Link><Link href="/relatorio-exemplo" className={s.botaoSec}>{CORRETORES.acao}</Link></> : <Link href="/relatorio-exemplo" className={s.botao}>{CORRETORES.acao}</Link>}
+              {aberto ? <><Link href="/premium" className={s.botao}>{RELATORIO.assinar}</Link><Link href="/relatorio-exemplo" className={s.botaoSec}>{RELATORIO.acao}</Link></> : <Link href="/relatorio-exemplo" className={s.botao}>{RELATORIO.acao}</Link>}
             </div>
           </div>
           <div className={s.relatorioCard} aria-label="Exemplo de relatório">
-            <p className={s.relatorioPedido}>{CORRETORES.pedido}</p>
+            <p className={s.relatorioPedido}>{RELATORIO.pedido}</p>
             <div className={s.relatorioFolha}>
               <p className={s.relatorioKicker}>Relatório do imóvel · Para quem vai comprar</p>
               <p className={`${s.display} ${s.relatorioTitulo}`}>{exemplo.titulo}</p>
@@ -130,9 +140,9 @@ export default async function SitePage() {
               <p className={`${s.display} ${s.relatorioValor}`}>{exemplo.preco.provavel}</p>
               <p className={s.relatorioMeta}>Faixa {exemplo.preco.faixa} · {exemplo.preco.m2}</p>
               <p className={s.relatorioMeta}>{exemplo.preco.base}</p>
-              <p className={s.relatorioCorretor}>Seu nome · CRECI · telefone</p>
+              <p className={s.relatorioCorretor}>Assinatura do corretor opcional: nome · CRECI · telefone</p>
             </div>
-            <p className={s.legenda}>{CORRETORES.aviso}</p>
+            <p className={s.legenda}>{RELATORIO.aviso}</p>
           </div>
         </div>
       </section>

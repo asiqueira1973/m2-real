@@ -37,15 +37,38 @@ export type DadosRelatorio = {
     liquidez?: { vendas_12m_predio: number; giro_anual_pct: number | null; vendas_mes_bairro: number | null; posicao_bairro: string | null };
     entorno?: Entorno; vizinhanca?: Vizinhanca; ocorrencias?: Ocorrencias;
   };
-  /** Nulo quando o corretor tirou o capítulo das vendas (regra 11.29). */
+  /** Nulo quando quem gerou tirou o capítulo das vendas (regra 11.29). */
   vendas_predio: { meses: number; total: number; lista: Venda[]; area_de?: number; area_ate?: number; outros_tamanhos?: number } | null;
   aviso: string;
 };
 
 export type LinhaRelatorio = {
   codigo: string; publico: "comprador" | "proprietario"; unidade: string | null; preco_pedido: number | null; preparado_para: string | null;
-  corretor: { nome: string; creci: string; creci_uf: string; telefone: string }; dados: DadosRelatorio; criado_em: string;
+  /** Quem assina (8.26; opcional desde 19/12/2026): vazio quando a pessoa gera o relatório para ela mesma. */
+  corretor: QuemAssina; dados: DadosRelatorio; criado_em: string;
 };
+
+/** Dados de quem assina, como gravados em m2_relatorios.corretor. Todos opcionais: o relatório é do imóvel, não do corretor. */
+export type QuemAssina = { nome?: string | null; creci?: string | null; creci_uf?: string | null; telefone?: string | null };
+
+/**
+ * Cartão de quem assina (regra 11.29; decisão do usuário, 19/12/2026: o CRECI é opcional e o relatório também serve a
+ * quem compra ou investe). Recebe: os dados gravados. Devolve: o cartão do topo (nulo sem nome nem telefone), com
+ * "Seu corretor" quando há CRECI e "Preparado por" quando não há, e se vai o cartão de contato do fim (só corretor com telefone).
+ */
+export function cartaoQuemAssina(c: QuemAssina | null | undefined) {
+  const nome = c?.nome?.trim() || null;
+  const fone = c?.telefone?.trim() || null;
+  const creci = c?.creci?.trim() ? `CRECI ${c.creci.trim()}${c.creci_uf ? `/${c.creci_uf}` : ""}` : null;
+  if (!nome && !fone) return null;
+  return {
+    rotulo: creci ? "Seu corretor" : "Preparado por",
+    nome: nome ?? telefone(fone!),
+    meta: [creci, nome && fone ? telefone(fone) : null].filter((x): x is string => !!x).join(" · "),
+    whatsapp: fone ? whatsapp(fone) : null,
+    contatoNoFim: !!creci && !!fone,
+  };
+}
 
 const NIVEL: Record<string, string> = {
   mesma_planta: "vendas da mesma planta, neste prédio",
@@ -236,7 +259,7 @@ export function telefone(t: string): string {
   return m ? `(${m[1]}) ${m[2]}-${m[3]}` : t;
 }
 
-/** Link do WhatsApp do corretor (wa.me com o 55 do Brasil). */
+/** Link do WhatsApp de quem assina (wa.me com o 55 do Brasil). */
 export const whatsapp = (t: string) => `https://wa.me/55${t}`;
 
 /** "2026-12-19T14:00:00Z" → "19 de dezembro de 2026" (São Paulo). */
@@ -290,7 +313,7 @@ export function paginaRelatorio(r: LinhaRelatorio) {
     publico: r.publico === "comprador" ? "Para quem vai comprar" : "Para quem vai vender",
     preparadoPara: r.preparado_para,
     data: dataExtenso(r.criado_em),
-    corretor: { nome: r.corretor.nome, creci: `CRECI ${r.corretor.creci}/${r.corretor.creci_uf}`, telefone: telefone(r.corretor.telefone), whatsapp: whatsapp(r.corretor.telefone) },
+    corretor: cartaoQuemAssina(r.corretor),
     fichas, apto,
     seloArea: a.selo_area,
     preco: {

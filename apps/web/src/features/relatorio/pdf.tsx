@@ -113,16 +113,21 @@ function Item({ texto, pequeno = false }: { texto: string; pequeno?: boolean }) 
   );
 }
 
-/** Cartão do corretor, no topo e no fim, com o link do WhatsApp. Recebe: a página e se é o do fim. */
+/**
+ * Cartão de quem assina, no topo e no fim, com o link do WhatsApp (regra 11.29). Recebe: a página e se é o do fim.
+ * Devolve: nada sem quem assina e, no fim, quando não é corretor com telefone.
+ */
 function CorretorPdf({ p, fim = false }: { p: Pagina; fim?: boolean }) {
+  const c = p.corretor;
+  if (!c || (fim && !c.contatoNoFim)) return null;
   return (
     <View style={[s.corretor, fim ? { marginTop: 4 } : {}]} wrap={false}>
       <View>
-        <Text style={s.rotulo}>{fim ? "Quer visitar ou fazer uma proposta?" : "Seu corretor"}</Text>
-        <Text style={s.corretorNome}>{p.corretor.nome}</Text>
-        <Text style={s.meta}>{p.corretor.creci} · {p.corretor.telefone}</Text>
+        <Text style={s.rotulo}>{fim ? "Quer visitar ou fazer uma proposta?" : c.rotulo}</Text>
+        <Text style={s.corretorNome}>{c.nome}</Text>
+        {c.meta ? <Text style={s.meta}>{c.meta}</Text> : null}
       </View>
-      <Link src={p.corretor.whatsapp} style={s.whats}>Falar no WhatsApp</Link>
+      {c.whatsapp ? <Link src={c.whatsapp} style={s.whats}>Falar no WhatsApp</Link> : null}
     </View>
   );
 }
@@ -174,7 +179,7 @@ export async function pdfDoRelatorio(linha: LinhaRelatorio, url: string): Promis
   const grafico = graficoDoRelatorio(linha);
 
   return renderToBuffer(
-    <Document title={`Relatório · ${p.titulo}`} author={p.corretor.nome} creator="Fechou por Quanto" language="pt-BR">
+    <Document title={`Relatório · ${p.titulo}`} author={p.corretor?.nome ?? "Fechou por Quanto"} creator="Fechou por Quanto" language="pt-BR">
       <Page size="A4" style={s.pagina}>
         <Text style={s.marca}>Fechou por Quanto</Text>
         <Text style={s.kicker}>Apresentação do imóvel · {p.publico}</Text>
@@ -186,7 +191,7 @@ export async function pdfDoRelatorio(linha: LinhaRelatorio, url: string): Promis
 
         <CorretorPdf p={p} />
 
-        {/* Resumo: os números grandes primeiro (material de apresentação do corretor, não auditoria). */}
+        {/* Resumo: os números grandes primeiro (material de apresentação, não auditoria). */}
         <View style={s.bloco} wrap={false}>
           <View style={{ flexDirection: "row", gap: 8 }}>
             <View style={[s.cartao, { flex: 2 }]}>

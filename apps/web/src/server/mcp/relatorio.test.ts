@@ -39,8 +39,34 @@ describe("validarRelatorio (11.29)", () => {
     const v = validarRelatorio({ ...base, preco_pedido: "R$ 1.500.000,00", unidade: " 94 ", preparado_para: "" });
     expect(v.ok).toBe(true);
     if (!v.ok) return;
-    expect(v.dados).toMatchObject({ nome: "Ana Souza", creci: "12345-J", creci_uf: "SP", telefone: "11987654321", preco_pedido: 1500000, unidade: "94", quer_premium: false });
+    expect(v.dados).toMatchObject({ nome: "Ana Souza", creci: "12345-J", creci_uf: "SP", telefone: "11987654321", preco_pedido: 1500000, unidade: "94" });
+    // Sem a pergunta (Premium aberto), a lista de espera fica como estava: o campo não vira "false".
+    expect(v.dados.quer_premium).toBeUndefined();
     expect(v.dados.preparado_para).toBeUndefined();
+  });
+  it("quem assina é opcional: relatório para a própria pessoa, sem nome, CRECI nem telefone", () => {
+    const v = validarRelatorio({ ...base, nome: "", creci: " ", creci_uf: "", telefone: "" });
+    expect(v.ok).toBe(true);
+    if (!v.ok) return;
+    expect(v.dados.nome).toBeUndefined();
+    expect(v.dados.creci).toBeUndefined();
+    expect(v.dados.creci_uf).toBeUndefined();
+    expect(v.dados.telefone).toBeUndefined();
+  });
+  it("nome sem CRECI vale (\"Preparado por\"); a UF sem CRECI é descartada", () => {
+    const v = validarRelatorio({ ...base, creci: undefined, creci_uf: "RJ", telefone: undefined });
+    expect(v.ok).toBe(true);
+    if (!v.ok) return;
+    expect(v.dados).toMatchObject({ nome: "Ana Souza" });
+    expect(v.dados.creci_uf).toBeUndefined();
+  });
+  it("CRECI sem nome é recusado (não diz de quem é) e CRECI sem UF fica SP", () => {
+    const v = validarRelatorio({ ...base, nome: "" });
+    expect(v.ok).toBe(false);
+    if (v.ok) return;
+    expect(v.erros.map((e) => e.campo)).toEqual(["nome"]);
+    const w = validarRelatorio({ ...base, creci_uf: "" });
+    expect(w.ok && w.dados.creci_uf).toBe("SP");
   });
   it("erro por campo, com a mensagem e sem repetir o valor digitado", () => {
     const v = validarRelatorio({ ...base, creci: "abc", telefone: "123", publico: "x", preco_pedido: "muito" });
@@ -171,6 +197,16 @@ describe("gerarRelatorio e apagarRelatorio (11.29)", () => {
     const v = validarRelatorio(base);
     if (!v.ok) throw new Error("inválido");
     await expect(gerarRelatorio(db, "c1", v.dados, { tokenId: "t" })).rejects.toThrow(/já gerou os 3 relatórios/);
+  });
+  it("sem quem assina: grava o relatório sem assinatura e mantém a lista de espera do Premium", async () => {
+    runTool.mockImplementation(async (_db: unknown, nome: string) => (nome === "avaliar_apartamento" ? avaliacao : { vendas: [] }));
+    const { db, rpc } = fakeDb({ m2_cria_relatorio: [{ permitido: true, usados: 1, limite: 3 }] }, { quer_premium_em: "2026-12-19T10:00:00Z" });
+    const v = validarRelatorio({ predio_id: PREDIO, publico: "comprador" });
+    if (!v.ok) throw new Error("inválido");
+    await gerarRelatorio(db, "c1", v.dados, { tokenId: "t" });
+    const args = Object.fromEntries(rpc.mock.calls.map((c) => [c[0], c[1]])) as Record<string, Record<string, unknown>>;
+    expect(args.m2_cria_relatorio!.p_corretor).toEqual({ nome: null, creci: null, creci_uf: null, telefone: null });
+    expect(args.m2_salva_corretor).toMatchObject({ p_nome: null, p_creci: null, p_creci_uf: null, p_telefone: null, p_quer_premium: true });
   });
   it("sem avaliação possível: não grava nada, nem o perfil do corretor", async () => {
     runTool.mockResolvedValue({ mensagem: "sem vendas" });

@@ -22,7 +22,7 @@ export const INSTRUCOES_MCP = [
   "A ferramenta `sobre` explica o próprio serviço (o que é, bairros, fontes, método, selos, cobertura).",
   "A ferramenta `buscar_predio` acha o prédio pelo endereço e devolve o predio_id que as outras ferramentas recebem.",
   "A ferramenta `avaliar_apartamento` estima o preço provável de um apartamento, com faixa e confiança, e conta a história do prédio.",
-  "Com a conta conectada, o corretor também gera um relatório do imóvel para o cliente (link com preço provável, vendas registradas e o que há em volta), confirmado por ele num formulário ou numa prévia.",
+  "Com a conta conectada, qualquer pessoa também gera um relatório do imóvel (link com preço provável, vendas registradas e o que há em volta), para si ou, se for corretor, para o cliente, confirmado num formulário ou numa prévia.",
   "O selo diz quanto a área privativa é confiável; os valores são os declarados no ITBI, e a estimativa de preço não é laudo.",
 ].join(" ");
 
@@ -90,9 +90,9 @@ export function aboutPayload(cobertura: readonly CoberturaBairro[], vendaMaisRec
       comparaveis: "Vendas parecidas no bairro (área ±20%, década ±1).",
       avaliar_apartamento: "Preço provável de um apartamento, com faixa, confiança, comparação com o preço pedido, liquidez, a história, o entorno, a vizinhança e as ocorrências por perto do prédio e um resumo para WhatsApp.",
       sobre: "Este resumo.",
-      relatorio: `Relatório do imóvel para o cliente (8.26), só com a conta conectada: abrir_formulario_relatorio (assistente com formulário) ou registrar_relatorio (prévia e confirmação), meus_relatorios e apagar_relatorio. Gera um link com preço provável, faixa, vendas registradas, a história do prédio e o que há em volta, com o nome, o CRECI e o telefone do corretor. ${RELATORIO_POR_MES_BASICO} por mês na conta Básico; ${premiumAberto() ? `${RELATORIO_POR_MES_PRO} no Premium` : "o Premium para corretores vem em breve"}.`,
+      relatorio: `Relatório do imóvel (8.26), só com a conta conectada: abrir_formulario_relatorio (assistente com formulário) ou registrar_relatorio (prévia e confirmação), meus_relatorios e apagar_relatorio. Gera um link com preço provável, faixa, vendas registradas, a história do prédio e o que há em volta, e, se quem gera quiser, com nome, CRECI e telefone (opcionais; o corretor põe os dele). ${RELATORIO_POR_MES_BASICO} por mês na conta Básico; ${premiumAberto() ? `${RELATORIO_POR_MES_PRO} no Premium` : "o Premium vem em breve"}.`,
       // 8.27: o Premium só é descrito com o Asaas em produção (no teste do sandbox, segue "em breve").
-      ...(premiumAberto() ? { premium: `Premium para corretores (8.27): R$ ${PREMIUM_PRECO_MENSAL} por mês no cartão, pelo Asaas, com ${RELATORIO_POR_MES_PRO} relatórios por mês e ${MCP_PRO_CHAMADAS_POR_DIA} consultas por dia. Ferramentas assinar_premium (link de pagamento), minha_assinatura e cancelar_assinatura (com prévia); ou em https://fechouporquanto.com.br/premium.` } : {}),
+      ...(premiumAberto() ? { premium: `Premium (8.27), para quem usa com frequência (corretor, investidor ou quem está comprando): R$ ${PREMIUM_PRECO_MENSAL} por mês no cartão, pelo Asaas, com ${RELATORIO_POR_MES_PRO} relatórios por mês e ${MCP_PRO_CHAMADAS_POR_DIA} consultas por dia. Ferramentas assinar_premium (link de pagamento), minha_assinatura e cancelar_assinatura (com prévia); ou em https://fechouporquanto.com.br/premium.` } : {}),
     },
     limites: `Cada pessoa pode fazer até ${MCP_CHAMADAS_POR_MINUTO} consultas por minuto e ${MCP_CHAMADAS_POR_DIA} por dia, somando todos os assistentes conectados.`,
     avisos: [

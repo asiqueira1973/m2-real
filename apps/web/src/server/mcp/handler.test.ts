@@ -160,7 +160,7 @@ describe("mcpHandler (6.3; 11.22)", () => {
       return JSON.parse(t.trim().startsWith("{") ? t : t.split("\n").find((l) => l.startsWith("data: "))!.slice(6)).result;
     };
     const previa = await chamar(args);
-    expect(previa.structuredContent).toMatchObject({ ok: true, previa: { corretor: { creci: "CRECI 12345/SP" } }, token_previa: expect.stringMatching(/^\d+\.[0-9a-f]{64}$/) });
+    expect(previa.structuredContent).toMatchObject({ ok: true, previa: { quem_assina: { creci: "CRECI 12345/SP" } }, token_previa: expect.stringMatching(/^\d+\.[0-9a-f]{64}$/) });
     expect(rpc.mock.calls.map((c) => c[0])).toEqual(["m2_usa_token_mcp"]);
     const recusa = await chamar({ ...args, nome: "Outra Pessoa", confirmar: true, token_previa: previa.structuredContent.token_previa });
     expect(recusa.isError).toBe(true);
