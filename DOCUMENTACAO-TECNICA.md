@@ -869,6 +869,10 @@ No MCP, `ficha_predio` e `avaliar_apartamento` chamam `m2_ocorrencias_predio`. O
 
 **Trava do teste.** `premiumAberto()` é verdadeiro só com `ASAAS_API_KEY` e `ASAAS_AMBIENTE=producao`. Fora disso, o site (rótulo e botão da seção de corretores), a página `/premium`, a cota esgotada do relatório e o `sobre` seguem "Premium em breve". `configAsaasPara(email)` devolve a configuração com o Premium aberto ou, no sandbox, para os e-mails de `ASAAS_EMAILS_TESTE` (vírgula, sem diferença de maiúsculas); é ela que decide se as ferramentas do Premium aparecem no MCP (o contexto traz o e-mail da conta do token) e se as ações da página assinam ou cancelam.
 
+**Pagamentos para as notas.** `src/server/assinatura/pagamentos.ts`: `pagamentosDoMes` lê `GET /payments?paymentDate[ge]&paymentDate[le]` (100 por página, até 50 páginas), fica só com as cobranças cujo `subscription` está em `m2_assinaturas.asaas_assinatura_id` (lidas em lotes de 500, abaixo do max_rows) e busca `GET /customers/{id}` uma vez por pagador. Situação: `CONFIRMED`, `RECEIVED` e `RECEIVED_IN_CASH` somam; estorno e contestação aparecem e não somam. `csvDosPagamentos` faz o CSV (";", vírgula decimal, BOM). Tela `/painel/pagamentos` (admin, menu Operação), com mês por `?mes=AAAA-MM`.
+
+**Contrato do MCP.** `src/server/mcp/contrato.test.ts` fotografa instruções, `tools/list` e `resources/list` em três situações (conta com formulário, conta sem formulário, chave sem conta), com o Premium aberto e a URL de produção fixos, em `src/server/mcp/__contrato__/mcp.json`. Mudou a foto, mudou o que o assistente guardou ao conectar: o PR diz "Precisa reconectar o MCP" (CLAUDE.md).
+
 **Configuração.** Na Vercel: `ASAAS_API_KEY`, `ASAAS_WEBHOOK_TOKEN`, `ASAAS_AMBIENTE` e, no teste, `ASAAS_EMAILS_TESTE`. No Asaas: webhook para `https://fechouporquanto.com.br/api/asaas/webhook` com o mesmo token e os eventos de checkout, assinatura e cobrança.
 
 ---

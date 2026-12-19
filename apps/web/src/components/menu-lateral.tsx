@@ -9,7 +9,7 @@ import { usePathname } from "next/navigation";
 const GRUPOS = [
   { titulo: "Base", itens: [{ rotulo: "Visão geral", href: "/painel" }, { rotulo: "Prédios", href: "/painel/predios" }] },
   { titulo: "Qualidade", itens: [{ rotulo: "Fila de revisão", href: "/painel/revisao" }, { rotulo: "Evidências sem vínculo", href: "/painel/evidencias" }] },
-  { titulo: "Operação", itens: [{ rotulo: "Execuções", href: "/painel/execucoes" }, { rotulo: "Chaves de API", href: "/painel/chaves" }] },
+  { titulo: "Operação", itens: [{ rotulo: "Execuções", href: "/painel/execucoes" }, { rotulo: "Chaves de API", href: "/painel/chaves" }, { rotulo: "Pagamentos do Premium", href: "/painel/pagamentos" }] },
 ] as const;
 
 /** Item ativo: "/painel" só nele mesmo; os demais também nas subpáginas (/painel/predios/[id]). */

@@ -1,0 +1,1384 @@
+{
+  "conta_com_formulario": {
+    "instrucoes": "Fechou por Quanto: por quanto os apartamentos foram realmente vendidos em 16 bairros de São Paulo, nas zonas oeste e sul e no centro (Perdizes, Pompeia, Pinheiros, Vila Madalena, Alto de Pinheiros, Alto da Lapa, Higienópolis, Jardins, Cerqueira César, Itaim Bibi, Moema, Vila Nova Conceição, Brooklin, Campo Belo, República, Santa Cecília), a partir do ITBI da Prefeitura, com a área privativa calibrada por anúncios e editais. Diferencial: as vendas vêm do ITBI, carregado todo mês (dia 8), assim que a Prefeitura publica; não são preços de anúncio. Todo m² vem com um selo de confiança da área privativa: Confirmada (edital ou revisão), Calibrada (2+ anúncios que concordam), Indicativa (1 anúncio), Estimada (área do IPTU × fator de prédios parecidos) ou Sem dado. A ferramenta `sobre` explica o próprio serviço (o que é, bairros, fontes, método, selos, cobertura). A ferramenta `buscar_predio` acha o prédio pelo endereço e devolve o predio_id que as outras ferramentas recebem. A ferramenta `avaliar_apartamento` estima o preço provável de um apartamento, com faixa e confiança, e conta a história do prédio. Com a conta conectada, qualquer pessoa também gera um relatório do imóvel (link com preço provável, vendas registradas e o que há em volta), para si ou, se for corretor, para o cliente, confirmado num formulário ou numa prévia. O selo diz quanto a área privativa é confiável; os valores são os declarados no ITBI, e a estimativa de preço não é laudo.",
+    "ferramentas": [
+      {
+        "name": "abrir_formulario_relatorio",
+        "title": "Relatório do imóvel",
+        "description": "Abre um formulário para gerar o relatório do imóvel, para a própria pessoa (quem compra ou investe) ou para o corretor enviar ao cliente (link com preço provável, faixa, vendas registradas, história do prédio e o que há em volta). Use depois de buscar_predio. Preencha o que a pessoa já disse; ela confere, desmarca os capítulos que não quer (todos vêm marcados) e clica em Gerar relatório. Não grava nada sozinho.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "predio_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "id devolvido por buscar_predio"
+            },
+            "unidade": {
+              "description": "Número do apartamento, se a pessoa disse",
+              "type": "string",
+              "maxLength": 20
+            },
+            "preco_pedido": {
+              "description": "Preço pedido no anúncio, em reais, se a pessoa disse",
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "publico": {
+              "description": "Para quem é o relatório, se a pessoa disse",
+              "type": "string",
+              "enum": [
+                "comprador",
+                "proprietario"
+              ]
+            },
+            "preparado_para": {
+              "description": "Primeiro nome do cliente, se a pessoa disse",
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          "required": [
+            "predio_id"
+          ]
+        },
+        "annotations": {
+          "title": "Relatório do imóvel",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "_meta": {
+          "ui": {
+            "resourceUri": "ui://fechouporquanto/formulario-c0a18af1e258.html",
+            "visibility": [
+              "model"
+            ]
+          },
+          "ui/resourceUri": "ui://fechouporquanto/formulario-c0a18af1e258.html"
+        }
+      },
+      {
+        "name": "apagar_relatorio",
+        "title": "Apagar relatório",
+        "description": "Apaga um relatório desta conta: o link deixa de funcionar. Confirme com a pessoa antes. Apagar não devolve a cota do mês.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "codigo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300,
+              "description": "Código ou link do relatório (de meus_relatorios)"
+            }
+          },
+          "required": [
+            "codigo"
+          ]
+        },
+        "annotations": {
+          "title": "Apagar relatório",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "assinar_premium",
+        "title": "Assinar o Premium",
+        "description": "Gera o link para a pessoa assinar o Premium do Fechou por Quanto (R$ 50 por mês no cartão, pelo Asaas): 30 relatórios do imóvel por mês e 600 consultas por dia. Use quando a pessoa pedir para assinar ou quando a cota do Básico acabar e ela quiser continuar. O pagamento é feito na página do Asaas; o link vale 1 hora. Não grava nada no cartão.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {}
+        },
+        "annotations": {
+          "title": "Assinar o Premium",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": true
+        }
+      },
+      {
+        "name": "avaliar_apartamento",
+        "title": "Avaliar apartamento",
+        "description": "Preço provável de um apartamento, com faixa (p25 a p75), confiança e o nível usado (mesma planta, mesmo prédio ou prédios parecidos do bairro), a partir das vendas reais dos últimos 36 meses corrigidas pelo IPCA. Traz também a comparação com o preço pedido, a margem entre pedido e fechado, a liquidez, a história, o entorno (Censo 2022) a vizinhança do prédio (escolas e comércio por perto) e as ocorrências registradas pela SSP-SP por perto, e um resumo pronto para WhatsApp. Estimativa de mercado, não laudo.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "predio_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "id devolvido por buscar_predio"
+            },
+            "unidade": {
+              "description": "Número do apartamento, ex.: '94' ou 'apto 94' (acha a planta)",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 30
+            },
+            "area_privativa": {
+              "description": "Área privativa do apartamento em m², quando a unidade não é conhecida",
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "preco_pedido": {
+              "description": "Preço pedido no anúncio, em reais, para comparar com o preço provável",
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "predio_id"
+          ]
+        },
+        "annotations": {
+          "title": "Avaliar apartamento",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "buscar_predio",
+        "title": "Buscar prédio",
+        "description": "Acha até 5 prédios dos bairros cobertos pelo endereço (similaridade de texto + número), também pelo endereço com que as vendas foram declaradas quando o prédio tem mais de uma entrada (endereco_vendas).",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "endereco": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 200,
+              "description": "Endereço livre, ex.: 'Rua Caiubi, 324'"
+            }
+          },
+          "required": [
+            "endereco"
+          ]
+        },
+        "annotations": {
+          "title": "Buscar prédio",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "cancelar_assinatura",
+        "title": "Cancelar o Premium",
+        "description": "Cancela a assinatura do Premium: as cobranças param e a conta segue Pro até o fim do mês já pago. Duas chamadas: a primeira, sem confirmar, devolve a prévia e um token_previa; mostre a prévia e, se a pessoa concordar, chame de novo com confirmar=true e o token.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "confirmar": {
+              "description": "true só depois de mostrar a prévia à pessoa e ela concordar",
+              "type": "boolean"
+            },
+            "token_previa": {
+              "description": "o token devolvido pela prévia",
+              "type": "string"
+            }
+          }
+        },
+        "annotations": {
+          "title": "Cancelar o Premium",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": true
+        }
+      },
+      {
+        "name": "comparaveis",
+        "title": "Vendas comparáveis",
+        "description": "Vendas parecidas no mesmo bairro: área privativa ±20% e década de construção ±1, primeiro na mesma rua, depois as mais recentes.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "predio_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "id devolvido por buscar_predio"
+            },
+            "area_privativa": {
+              "description": "Área privativa de referência em m²; sem ela, a planta mais comum do prédio",
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "meses": {
+              "default": 24,
+              "description": "Janela em meses (padrão 24)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 120
+            },
+            "limite": {
+              "default": 10,
+              "description": "Máximo de vendas devolvidas (padrão 10)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30
+            }
+          },
+          "required": [
+            "predio_id"
+          ]
+        },
+        "annotations": {
+          "title": "Vendas comparáveis",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "ficha_predio",
+        "title": "Ficha do prédio",
+        "description": "Ficha do prédio: plantas com área IPTU, área privativa, fator e selo de confiança, se as vagas têm cadastro próprio, a história do prédio, o entorno pelo Censo 2022 (moradores, apartamentos e idades num raio de 500 m, com a cidade para comparar) e a vizinhança: escolas a até 1000 m (públicas e particulares, as mais próximas com nome) e mercados, padarias, farmácias, restaurantes e academias com empresa ativa na Receita a até 300 m (os mais próximos com o nome fantasia), além das ocorrências registradas pela SSP-SP a até 500 m (roubos, furtos, veículos e celulares nos últimos 12 meses publicados, com a mediana do bairro para comparar).",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "predio_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "id devolvido por buscar_predio"
+            }
+          },
+          "required": [
+            "predio_id"
+          ]
+        },
+        "annotations": {
+          "title": "Ficha do prédio",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "m2_bairro",
+        "title": "m² do bairro",
+        "description": "Mediana, p25 e p75 do m² privativo das vendas do bairro, com o número de vendas, a distribuição por selo e a cobertura.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "bairro": {
+              "type": "string",
+              "enum": [
+                "perdizes",
+                "pompeia",
+                "pinheiros",
+                "vila-madalena",
+                "alto-de-pinheiros",
+                "alto-da-lapa",
+                "higienopolis",
+                "jardins",
+                "cerqueira-cesar",
+                "itaim-bibi",
+                "moema",
+                "vila-nova-conceicao",
+                "brooklin",
+                "campo-belo",
+                "republica",
+                "santa-cecilia"
+              ],
+              "description": "Bairro coberto, em slug (ex.: pinheiros, vila-madalena)"
+            },
+            "meses": {
+              "default": 24,
+              "description": "Janela em meses (padrão 24)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60
+            },
+            "quartos": {
+              "description": "Só plantas com este número de quartos (quando conhecido)",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "bairro"
+          ]
+        },
+        "annotations": {
+          "title": "m² do bairro",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "meus_relatorios",
+        "title": "Meus relatórios",
+        "description": "Lista os últimos relatórios do imóvel gerados nesta conta, com o link de cada um e a cota do mês.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {}
+        },
+        "annotations": {
+          "title": "Meus relatórios",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "minha_assinatura",
+        "title": "Minha assinatura",
+        "description": "Mostra o plano da conta (Básico, Pro ou Admin), a situação da assinatura do Premium, até quando está pago e se pode assinar ou cancelar.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {}
+        },
+        "annotations": {
+          "title": "Minha assinatura",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "registrar_relatorio",
+        "title": "Relatório do imóvel",
+        "description": "Gera o relatório do imóvel, para a própria pessoa (quem compra ou investe) ou para o corretor enviar ao cliente (link com preço provável, faixa, vendas registradas, história do prédio e o que há em volta). Duas chamadas: a primeira, sem confirmar, devolve a prévia e um token_previa (nada é gravado); mostre a prévia e, se a pessoa concordar, chame de novo com os mesmos dados, confirmar=true e o token. Quem assina é opcional: se a pessoa for corretor, pergunte o nome, o CRECI e o telefone dela; se o relatório for para ela mesma, deixe em branco. Não invente. Todos os capítulos vão por padrão (vendas do prédio, o prédio, quem mora perto, escolas e comércio, ocorrências da SSP-SP); antes de confirmar, pergunte se ela quer tirar algum, em especial as ocorrências.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "predio_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "id devolvido por buscar_predio"
+            },
+            "planta_id": {
+              "description": "Planta do apartamento (da ficha_predio), quando o número do apartamento não é conhecido",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "unidade": {
+              "description": "Número do apartamento, ex.: '94' (acha a planta)",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20
+            },
+            "publico": {
+              "type": "string",
+              "enum": [
+                "comprador",
+                "proprietario"
+              ],
+              "description": "comprador: para quem vai comprar; proprietario: para quem vai vender"
+            },
+            "preco_pedido": {
+              "description": "Preço pedido no anúncio, em reais",
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000000000
+            },
+            "preparado_para": {
+              "description": "Primeiro nome do cliente (opcional)",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "nome": {
+              "description": "Nome de quem assina o relatório (opcional; o corretor põe o dele)",
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 80
+            },
+            "creci": {
+              "description": "Número do CRECI, só se for corretor, ex.: 123456 ou 12345-J",
+              "type": "string",
+              "pattern": "^[0-9]{1,7}(-[FJ])?$"
+            },
+            "creci_uf": {
+              "description": "Estado do CRECI, ex.: SP (só com CRECI)",
+              "type": "string",
+              "enum": [
+                "AC",
+                "AL",
+                "AM",
+                "AP",
+                "BA",
+                "CE",
+                "DF",
+                "ES",
+                "GO",
+                "MA",
+                "MG",
+                "MS",
+                "MT",
+                "PA",
+                "PB",
+                "PE",
+                "PI",
+                "PR",
+                "RJ",
+                "RN",
+                "RO",
+                "RR",
+                "RS",
+                "SC",
+                "SE",
+                "SP",
+                "TO"
+              ]
+            },
+            "telefone": {
+              "description": "Telefone com DDD (opcional)",
+              "type": "string",
+              "pattern": "^[0-9]{10,11}$"
+            },
+            "quer_premium": {
+              "description": "Quer ser avisado quando o Premium abrir (só antes de ele abrir)",
+              "type": "boolean"
+            },
+            "incluir_vendas": {
+              "default": true,
+              "description": "Incluir o capítulo \"Vendas registradas no prédio\" (padrão: sim)",
+              "type": "boolean"
+            },
+            "incluir_predio": {
+              "default": true,
+              "description": "Incluir o capítulo \"O prédio (história e quanto vende)\" (padrão: sim)",
+              "type": "boolean"
+            },
+            "incluir_moradores": {
+              "default": true,
+              "description": "Incluir o capítulo \"Quem mora perto (Censo)\" (padrão: sim)",
+              "type": "boolean"
+            },
+            "incluir_escolas_comercio": {
+              "default": true,
+              "description": "Incluir o capítulo \"Escolas e comércio\" (padrão: sim)",
+              "type": "boolean"
+            },
+            "incluir_ocorrencias": {
+              "default": true,
+              "description": "Incluir o capítulo \"Ocorrências registradas (SSP-SP)\" (padrão: sim)",
+              "type": "boolean"
+            },
+            "confirmar": {
+              "description": "true só depois de mostrar a prévia à pessoa e ela concordar",
+              "type": "boolean"
+            },
+            "token_previa": {
+              "description": "o token devolvido pela prévia",
+              "type": "string"
+            }
+          },
+          "required": [
+            "predio_id",
+            "publico"
+          ]
+        },
+        "annotations": {
+          "title": "Relatório do imóvel",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "salvar_relatorio",
+        "title": "Gerar o relatório",
+        "description": "Chamada pelo formulário do relatório quando a pessoa clica em Gerar relatório.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "predio_id": {
+              "description": "predio_id"
+            },
+            "planta_id": {
+              "description": "planta_id"
+            },
+            "unidade": {
+              "description": "unidade"
+            },
+            "publico": {
+              "description": "publico"
+            },
+            "preco_pedido": {
+              "description": "preco_pedido"
+            },
+            "preparado_para": {
+              "description": "preparado_para"
+            },
+            "nome": {
+              "description": "nome"
+            },
+            "creci": {
+              "description": "creci"
+            },
+            "creci_uf": {
+              "description": "creci_uf"
+            },
+            "telefone": {
+              "description": "telefone"
+            },
+            "quer_premium": {
+              "description": "quer_premium"
+            },
+            "incluir_vendas": {
+              "description": "incluir_vendas"
+            },
+            "incluir_predio": {
+              "description": "incluir_predio"
+            },
+            "incluir_moradores": {
+              "description": "incluir_moradores"
+            },
+            "incluir_escolas_comercio": {
+              "description": "incluir_escolas_comercio"
+            },
+            "incluir_ocorrencias": {
+              "description": "incluir_ocorrencias"
+            }
+          }
+        },
+        "annotations": {
+          "title": "Gerar o relatório",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "_meta": {
+          "ui": {
+            "resourceUri": "ui://fechouporquanto/formulario-c0a18af1e258.html",
+            "visibility": [
+              "app"
+            ]
+          },
+          "ui/resourceUri": "ui://fechouporquanto/formulario-c0a18af1e258.html"
+        }
+      },
+      {
+        "name": "sobre",
+        "title": "Sobre o Fechou por Quanto",
+        "description": "O que é o Fechou por Quanto: frequência de atualização (ITBI mensal) e a venda mais recente da base, bairros cobertos, fontes de dados, como o m² é calculado, o que significam os selos e a cobertura atual de cada bairro. Serve para perguntas sobre o próprio serviço.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {}
+        },
+        "annotations": {
+          "title": "Sobre o Fechou por Quanto",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "vendas_predio",
+        "title": "Vendas do prédio",
+        "description": "Vendas reais (ITBI) do prédio na janela, com m² privativo e selo de cada uma, e a mediana do m² (regra 11.17).",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "predio_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "id devolvido por buscar_predio"
+            },
+            "meses": {
+              "default": 36,
+              "description": "Janela em meses (padrão 36)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 120
+            }
+          },
+          "required": [
+            "predio_id"
+          ]
+        },
+        "annotations": {
+          "title": "Vendas do prédio",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      }
+    ],
+    "recursos": [
+      "ui://fechouporquanto/formulario-c0a18af1e258.html"
+    ]
+  },
+  "conta_sem_formulario": {
+    "instrucoes": "Fechou por Quanto: por quanto os apartamentos foram realmente vendidos em 16 bairros de São Paulo, nas zonas oeste e sul e no centro (Perdizes, Pompeia, Pinheiros, Vila Madalena, Alto de Pinheiros, Alto da Lapa, Higienópolis, Jardins, Cerqueira César, Itaim Bibi, Moema, Vila Nova Conceição, Brooklin, Campo Belo, República, Santa Cecília), a partir do ITBI da Prefeitura, com a área privativa calibrada por anúncios e editais. Diferencial: as vendas vêm do ITBI, carregado todo mês (dia 8), assim que a Prefeitura publica; não são preços de anúncio. Todo m² vem com um selo de confiança da área privativa: Confirmada (edital ou revisão), Calibrada (2+ anúncios que concordam), Indicativa (1 anúncio), Estimada (área do IPTU × fator de prédios parecidos) ou Sem dado. A ferramenta `sobre` explica o próprio serviço (o que é, bairros, fontes, método, selos, cobertura). A ferramenta `buscar_predio` acha o prédio pelo endereço e devolve o predio_id que as outras ferramentas recebem. A ferramenta `avaliar_apartamento` estima o preço provável de um apartamento, com faixa e confiança, e conta a história do prédio. Com a conta conectada, qualquer pessoa também gera um relatório do imóvel (link com preço provável, vendas registradas e o que há em volta), para si ou, se for corretor, para o cliente, confirmado num formulário ou numa prévia. O selo diz quanto a área privativa é confiável; os valores são os declarados no ITBI, e a estimativa de preço não é laudo.",
+    "ferramentas": [
+      {
+        "name": "apagar_relatorio",
+        "title": "Apagar relatório",
+        "description": "Apaga um relatório desta conta: o link deixa de funcionar. Confirme com a pessoa antes. Apagar não devolve a cota do mês.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "codigo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300,
+              "description": "Código ou link do relatório (de meus_relatorios)"
+            }
+          },
+          "required": [
+            "codigo"
+          ]
+        },
+        "annotations": {
+          "title": "Apagar relatório",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "assinar_premium",
+        "title": "Assinar o Premium",
+        "description": "Gera o link para a pessoa assinar o Premium do Fechou por Quanto (R$ 50 por mês no cartão, pelo Asaas): 30 relatórios do imóvel por mês e 600 consultas por dia. Use quando a pessoa pedir para assinar ou quando a cota do Básico acabar e ela quiser continuar. O pagamento é feito na página do Asaas; o link vale 1 hora. Não grava nada no cartão.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {}
+        },
+        "annotations": {
+          "title": "Assinar o Premium",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": true
+        }
+      },
+      {
+        "name": "avaliar_apartamento",
+        "title": "Avaliar apartamento",
+        "description": "Preço provável de um apartamento, com faixa (p25 a p75), confiança e o nível usado (mesma planta, mesmo prédio ou prédios parecidos do bairro), a partir das vendas reais dos últimos 36 meses corrigidas pelo IPCA. Traz também a comparação com o preço pedido, a margem entre pedido e fechado, a liquidez, a história, o entorno (Censo 2022) a vizinhança do prédio (escolas e comércio por perto) e as ocorrências registradas pela SSP-SP por perto, e um resumo pronto para WhatsApp. Estimativa de mercado, não laudo.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "predio_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "id devolvido por buscar_predio"
+            },
+            "unidade": {
+              "description": "Número do apartamento, ex.: '94' ou 'apto 94' (acha a planta)",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 30
+            },
+            "area_privativa": {
+              "description": "Área privativa do apartamento em m², quando a unidade não é conhecida",
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "preco_pedido": {
+              "description": "Preço pedido no anúncio, em reais, para comparar com o preço provável",
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "predio_id"
+          ]
+        },
+        "annotations": {
+          "title": "Avaliar apartamento",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "buscar_predio",
+        "title": "Buscar prédio",
+        "description": "Acha até 5 prédios dos bairros cobertos pelo endereço (similaridade de texto + número), também pelo endereço com que as vendas foram declaradas quando o prédio tem mais de uma entrada (endereco_vendas).",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "endereco": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 200,
+              "description": "Endereço livre, ex.: 'Rua Caiubi, 324'"
+            }
+          },
+          "required": [
+            "endereco"
+          ]
+        },
+        "annotations": {
+          "title": "Buscar prédio",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "cancelar_assinatura",
+        "title": "Cancelar o Premium",
+        "description": "Cancela a assinatura do Premium: as cobranças param e a conta segue Pro até o fim do mês já pago. Duas chamadas: a primeira, sem confirmar, devolve a prévia e um token_previa; mostre a prévia e, se a pessoa concordar, chame de novo com confirmar=true e o token.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "confirmar": {
+              "description": "true só depois de mostrar a prévia à pessoa e ela concordar",
+              "type": "boolean"
+            },
+            "token_previa": {
+              "description": "o token devolvido pela prévia",
+              "type": "string"
+            }
+          }
+        },
+        "annotations": {
+          "title": "Cancelar o Premium",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": true
+        }
+      },
+      {
+        "name": "comparaveis",
+        "title": "Vendas comparáveis",
+        "description": "Vendas parecidas no mesmo bairro: área privativa ±20% e década de construção ±1, primeiro na mesma rua, depois as mais recentes.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "predio_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "id devolvido por buscar_predio"
+            },
+            "area_privativa": {
+              "description": "Área privativa de referência em m²; sem ela, a planta mais comum do prédio",
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "meses": {
+              "default": 24,
+              "description": "Janela em meses (padrão 24)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 120
+            },
+            "limite": {
+              "default": 10,
+              "description": "Máximo de vendas devolvidas (padrão 10)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30
+            }
+          },
+          "required": [
+            "predio_id"
+          ]
+        },
+        "annotations": {
+          "title": "Vendas comparáveis",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "ficha_predio",
+        "title": "Ficha do prédio",
+        "description": "Ficha do prédio: plantas com área IPTU, área privativa, fator e selo de confiança, se as vagas têm cadastro próprio, a história do prédio, o entorno pelo Censo 2022 (moradores, apartamentos e idades num raio de 500 m, com a cidade para comparar) e a vizinhança: escolas a até 1000 m (públicas e particulares, as mais próximas com nome) e mercados, padarias, farmácias, restaurantes e academias com empresa ativa na Receita a até 300 m (os mais próximos com o nome fantasia), além das ocorrências registradas pela SSP-SP a até 500 m (roubos, furtos, veículos e celulares nos últimos 12 meses publicados, com a mediana do bairro para comparar).",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "predio_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "id devolvido por buscar_predio"
+            }
+          },
+          "required": [
+            "predio_id"
+          ]
+        },
+        "annotations": {
+          "title": "Ficha do prédio",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "m2_bairro",
+        "title": "m² do bairro",
+        "description": "Mediana, p25 e p75 do m² privativo das vendas do bairro, com o número de vendas, a distribuição por selo e a cobertura.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "bairro": {
+              "type": "string",
+              "enum": [
+                "perdizes",
+                "pompeia",
+                "pinheiros",
+                "vila-madalena",
+                "alto-de-pinheiros",
+                "alto-da-lapa",
+                "higienopolis",
+                "jardins",
+                "cerqueira-cesar",
+                "itaim-bibi",
+                "moema",
+                "vila-nova-conceicao",
+                "brooklin",
+                "campo-belo",
+                "republica",
+                "santa-cecilia"
+              ],
+              "description": "Bairro coberto, em slug (ex.: pinheiros, vila-madalena)"
+            },
+            "meses": {
+              "default": 24,
+              "description": "Janela em meses (padrão 24)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60
+            },
+            "quartos": {
+              "description": "Só plantas com este número de quartos (quando conhecido)",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "bairro"
+          ]
+        },
+        "annotations": {
+          "title": "m² do bairro",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "meus_relatorios",
+        "title": "Meus relatórios",
+        "description": "Lista os últimos relatórios do imóvel gerados nesta conta, com o link de cada um e a cota do mês.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {}
+        },
+        "annotations": {
+          "title": "Meus relatórios",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "minha_assinatura",
+        "title": "Minha assinatura",
+        "description": "Mostra o plano da conta (Básico, Pro ou Admin), a situação da assinatura do Premium, até quando está pago e se pode assinar ou cancelar.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {}
+        },
+        "annotations": {
+          "title": "Minha assinatura",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "registrar_relatorio",
+        "title": "Relatório do imóvel",
+        "description": "Gera o relatório do imóvel, para a própria pessoa (quem compra ou investe) ou para o corretor enviar ao cliente (link com preço provável, faixa, vendas registradas, história do prédio e o que há em volta). Duas chamadas: a primeira, sem confirmar, devolve a prévia e um token_previa (nada é gravado); mostre a prévia e, se a pessoa concordar, chame de novo com os mesmos dados, confirmar=true e o token. Quem assina é opcional: se a pessoa for corretor, pergunte o nome, o CRECI e o telefone dela; se o relatório for para ela mesma, deixe em branco. Não invente. Todos os capítulos vão por padrão (vendas do prédio, o prédio, quem mora perto, escolas e comércio, ocorrências da SSP-SP); antes de confirmar, pergunte se ela quer tirar algum, em especial as ocorrências.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "predio_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "id devolvido por buscar_predio"
+            },
+            "planta_id": {
+              "description": "Planta do apartamento (da ficha_predio), quando o número do apartamento não é conhecido",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "unidade": {
+              "description": "Número do apartamento, ex.: '94' (acha a planta)",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20
+            },
+            "publico": {
+              "type": "string",
+              "enum": [
+                "comprador",
+                "proprietario"
+              ],
+              "description": "comprador: para quem vai comprar; proprietario: para quem vai vender"
+            },
+            "preco_pedido": {
+              "description": "Preço pedido no anúncio, em reais",
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000000000
+            },
+            "preparado_para": {
+              "description": "Primeiro nome do cliente (opcional)",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "nome": {
+              "description": "Nome de quem assina o relatório (opcional; o corretor põe o dele)",
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 80
+            },
+            "creci": {
+              "description": "Número do CRECI, só se for corretor, ex.: 123456 ou 12345-J",
+              "type": "string",
+              "pattern": "^[0-9]{1,7}(-[FJ])?$"
+            },
+            "creci_uf": {
+              "description": "Estado do CRECI, ex.: SP (só com CRECI)",
+              "type": "string",
+              "enum": [
+                "AC",
+                "AL",
+                "AM",
+                "AP",
+                "BA",
+                "CE",
+                "DF",
+                "ES",
+                "GO",
+                "MA",
+                "MG",
+                "MS",
+                "MT",
+                "PA",
+                "PB",
+                "PE",
+                "PI",
+                "PR",
+                "RJ",
+                "RN",
+                "RO",
+                "RR",
+                "RS",
+                "SC",
+                "SE",
+                "SP",
+                "TO"
+              ]
+            },
+            "telefone": {
+              "description": "Telefone com DDD (opcional)",
+              "type": "string",
+              "pattern": "^[0-9]{10,11}$"
+            },
+            "quer_premium": {
+              "description": "Quer ser avisado quando o Premium abrir (só antes de ele abrir)",
+              "type": "boolean"
+            },
+            "incluir_vendas": {
+              "default": true,
+              "description": "Incluir o capítulo \"Vendas registradas no prédio\" (padrão: sim)",
+              "type": "boolean"
+            },
+            "incluir_predio": {
+              "default": true,
+              "description": "Incluir o capítulo \"O prédio (história e quanto vende)\" (padrão: sim)",
+              "type": "boolean"
+            },
+            "incluir_moradores": {
+              "default": true,
+              "description": "Incluir o capítulo \"Quem mora perto (Censo)\" (padrão: sim)",
+              "type": "boolean"
+            },
+            "incluir_escolas_comercio": {
+              "default": true,
+              "description": "Incluir o capítulo \"Escolas e comércio\" (padrão: sim)",
+              "type": "boolean"
+            },
+            "incluir_ocorrencias": {
+              "default": true,
+              "description": "Incluir o capítulo \"Ocorrências registradas (SSP-SP)\" (padrão: sim)",
+              "type": "boolean"
+            },
+            "confirmar": {
+              "description": "true só depois de mostrar a prévia à pessoa e ela concordar",
+              "type": "boolean"
+            },
+            "token_previa": {
+              "description": "o token devolvido pela prévia",
+              "type": "string"
+            }
+          },
+          "required": [
+            "predio_id",
+            "publico"
+          ]
+        },
+        "annotations": {
+          "title": "Relatório do imóvel",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "sobre",
+        "title": "Sobre o Fechou por Quanto",
+        "description": "O que é o Fechou por Quanto: frequência de atualização (ITBI mensal) e a venda mais recente da base, bairros cobertos, fontes de dados, como o m² é calculado, o que significam os selos e a cobertura atual de cada bairro. Serve para perguntas sobre o próprio serviço.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {}
+        },
+        "annotations": {
+          "title": "Sobre o Fechou por Quanto",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "vendas_predio",
+        "title": "Vendas do prédio",
+        "description": "Vendas reais (ITBI) do prédio na janela, com m² privativo e selo de cada uma, e a mediana do m² (regra 11.17).",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "predio_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "id devolvido por buscar_predio"
+            },
+            "meses": {
+              "default": 36,
+              "description": "Janela em meses (padrão 36)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 120
+            }
+          },
+          "required": [
+            "predio_id"
+          ]
+        },
+        "annotations": {
+          "title": "Vendas do prédio",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      }
+    ],
+    "recursos": [
+      "ui://fechouporquanto/formulario-c0a18af1e258.html"
+    ]
+  },
+  "chave_sem_conta": {
+    "instrucoes": "Fechou por Quanto: por quanto os apartamentos foram realmente vendidos em 16 bairros de São Paulo, nas zonas oeste e sul e no centro (Perdizes, Pompeia, Pinheiros, Vila Madalena, Alto de Pinheiros, Alto da Lapa, Higienópolis, Jardins, Cerqueira César, Itaim Bibi, Moema, Vila Nova Conceição, Brooklin, Campo Belo, República, Santa Cecília), a partir do ITBI da Prefeitura, com a área privativa calibrada por anúncios e editais. Diferencial: as vendas vêm do ITBI, carregado todo mês (dia 8), assim que a Prefeitura publica; não são preços de anúncio. Todo m² vem com um selo de confiança da área privativa: Confirmada (edital ou revisão), Calibrada (2+ anúncios que concordam), Indicativa (1 anúncio), Estimada (área do IPTU × fator de prédios parecidos) ou Sem dado. A ferramenta `sobre` explica o próprio serviço (o que é, bairros, fontes, método, selos, cobertura). A ferramenta `buscar_predio` acha o prédio pelo endereço e devolve o predio_id que as outras ferramentas recebem. A ferramenta `avaliar_apartamento` estima o preço provável de um apartamento, com faixa e confiança, e conta a história do prédio. Com a conta conectada, qualquer pessoa também gera um relatório do imóvel (link com preço provável, vendas registradas e o que há em volta), para si ou, se for corretor, para o cliente, confirmado num formulário ou numa prévia. O selo diz quanto a área privativa é confiável; os valores são os declarados no ITBI, e a estimativa de preço não é laudo.",
+    "ferramentas": [
+      {
+        "name": "avaliar_apartamento",
+        "title": "Avaliar apartamento",
+        "description": "Preço provável de um apartamento, com faixa (p25 a p75), confiança e o nível usado (mesma planta, mesmo prédio ou prédios parecidos do bairro), a partir das vendas reais dos últimos 36 meses corrigidas pelo IPCA. Traz também a comparação com o preço pedido, a margem entre pedido e fechado, a liquidez, a história, o entorno (Censo 2022) a vizinhança do prédio (escolas e comércio por perto) e as ocorrências registradas pela SSP-SP por perto, e um resumo pronto para WhatsApp. Estimativa de mercado, não laudo.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "predio_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "id devolvido por buscar_predio"
+            },
+            "unidade": {
+              "description": "Número do apartamento, ex.: '94' ou 'apto 94' (acha a planta)",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 30
+            },
+            "area_privativa": {
+              "description": "Área privativa do apartamento em m², quando a unidade não é conhecida",
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "preco_pedido": {
+              "description": "Preço pedido no anúncio, em reais, para comparar com o preço provável",
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "predio_id"
+          ]
+        },
+        "annotations": {
+          "title": "Avaliar apartamento",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "buscar_predio",
+        "title": "Buscar prédio",
+        "description": "Acha até 5 prédios dos bairros cobertos pelo endereço (similaridade de texto + número), também pelo endereço com que as vendas foram declaradas quando o prédio tem mais de uma entrada (endereco_vendas).",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "endereco": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 200,
+              "description": "Endereço livre, ex.: 'Rua Caiubi, 324'"
+            }
+          },
+          "required": [
+            "endereco"
+          ]
+        },
+        "annotations": {
+          "title": "Buscar prédio",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "comparaveis",
+        "title": "Vendas comparáveis",
+        "description": "Vendas parecidas no mesmo bairro: área privativa ±20% e década de construção ±1, primeiro na mesma rua, depois as mais recentes.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "predio_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "id devolvido por buscar_predio"
+            },
+            "area_privativa": {
+              "description": "Área privativa de referência em m²; sem ela, a planta mais comum do prédio",
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "meses": {
+              "default": 24,
+              "description": "Janela em meses (padrão 24)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 120
+            },
+            "limite": {
+              "default": 10,
+              "description": "Máximo de vendas devolvidas (padrão 10)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30
+            }
+          },
+          "required": [
+            "predio_id"
+          ]
+        },
+        "annotations": {
+          "title": "Vendas comparáveis",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "ficha_predio",
+        "title": "Ficha do prédio",
+        "description": "Ficha do prédio: plantas com área IPTU, área privativa, fator e selo de confiança, se as vagas têm cadastro próprio, a história do prédio, o entorno pelo Censo 2022 (moradores, apartamentos e idades num raio de 500 m, com a cidade para comparar) e a vizinhança: escolas a até 1000 m (públicas e particulares, as mais próximas com nome) e mercados, padarias, farmácias, restaurantes e academias com empresa ativa na Receita a até 300 m (os mais próximos com o nome fantasia), além das ocorrências registradas pela SSP-SP a até 500 m (roubos, furtos, veículos e celulares nos últimos 12 meses publicados, com a mediana do bairro para comparar).",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "predio_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "id devolvido por buscar_predio"
+            }
+          },
+          "required": [
+            "predio_id"
+          ]
+        },
+        "annotations": {
+          "title": "Ficha do prédio",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "m2_bairro",
+        "title": "m² do bairro",
+        "description": "Mediana, p25 e p75 do m² privativo das vendas do bairro, com o número de vendas, a distribuição por selo e a cobertura.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "bairro": {
+              "type": "string",
+              "enum": [
+                "perdizes",
+                "pompeia",
+                "pinheiros",
+                "vila-madalena",
+                "alto-de-pinheiros",
+                "alto-da-lapa",
+                "higienopolis",
+                "jardins",
+                "cerqueira-cesar",
+                "itaim-bibi",
+                "moema",
+                "vila-nova-conceicao",
+                "brooklin",
+                "campo-belo",
+                "republica",
+                "santa-cecilia"
+              ],
+              "description": "Bairro coberto, em slug (ex.: pinheiros, vila-madalena)"
+            },
+            "meses": {
+              "default": 24,
+              "description": "Janela em meses (padrão 24)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60
+            },
+            "quartos": {
+              "description": "Só plantas com este número de quartos (quando conhecido)",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "bairro"
+          ]
+        },
+        "annotations": {
+          "title": "m² do bairro",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "sobre",
+        "title": "Sobre o Fechou por Quanto",
+        "description": "O que é o Fechou por Quanto: frequência de atualização (ITBI mensal) e a venda mais recente da base, bairros cobertos, fontes de dados, como o m² é calculado, o que significam os selos e a cobertura atual de cada bairro. Serve para perguntas sobre o próprio serviço.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {}
+        },
+        "annotations": {
+          "title": "Sobre o Fechou por Quanto",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "vendas_predio",
+        "title": "Vendas do prédio",
+        "description": "Vendas reais (ITBI) do prédio na janela, com m² privativo e selo de cada uma, e a mediana do m² (regra 11.17).",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "predio_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "id devolvido por buscar_predio"
+            },
+            "meses": {
+              "default": 36,
+              "description": "Janela em meses (padrão 36)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 120
+            }
+          },
+          "required": [
+            "predio_id"
+          ]
+        },
+        "annotations": {
+          "title": "Vendas do prédio",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      }
+    ],
+    "recursos": [
+      "ui://fechouporquanto/formulario-c0a18af1e258.html"
+    ]
+  }
+}
