@@ -6,7 +6,7 @@
  */
 import { createHmac, randomBytes } from "node:crypto";
 import type { M2Client } from "@m2-real/db";
-import { MCP_VENDAS_MESES_PADRAO, RELATORIO_CODIGO_TAMANHO, RELATORIO_LISTADOS, RELATORIO_POR_MES_BASICO, RELATORIO_POR_MES_PRO, RELATORIO_VENDAS_LISTADAS, RELATORIO_VENDAS_TOLERANCIA_AREA } from "@m2-real/ingestao/regras";
+import { MCP_VENDAS_MESES_PADRAO, PREMIUM_PRECO_MENSAL, RELATORIO_CODIGO_TAMANHO, RELATORIO_LISTADOS, RELATORIO_POR_MES_BASICO, RELATORIO_POR_MES_PRO, RELATORIO_VENDAS_LISTADAS, RELATORIO_VENDAS_TOLERANCIA_AREA } from "@m2-real/ingestao/regras";
 import { z } from "zod";
 import type { Campo, ErroDeCampo, Formulario, RespostaSalvar } from "@/lib/formularios";
 import { ROTULO_SELO, type Selo } from "@/lib/selos";
@@ -29,7 +29,7 @@ export const MENSAGENS_RELATORIO = {
   semConta: "O relatório precisa de uma conta do Fechou por Quanto. Conecte o assistente com o login da sua conta.",
   predioNaoEncontrado: "Prédio não encontrado. Use buscar_predio para achar o predio_id.",
   semAvaliacao: "Ainda não há vendas suficientes para estimar o preço deste apartamento, então o relatório não foi gerado e não contou na cota.",
-  cotaEsgotada: (limite: number) => `Você já gerou os ${limite} relatórios deste mês. A cota volta no dia 1º. O Premium para corretores, em breve, terá ${RELATORIO_POR_MES_PRO} por mês.`,
+  cotaEsgotada: (limite: number) => `Você já gerou os ${limite} relatórios deste mês. A cota volta no dia 1º. Com o Premium (R$ ${PREMIUM_PRECO_MENSAL} por mês no cartão) são ${RELATORIO_POR_MES_PRO} por mês: peça para assinar o Premium (ferramenta assinar_premium) ou assine em ${siteOrigin()}/premium.`,
   pronto: (endereco: string, usados: number, limite: number | null) =>
     `Relatório de ${endereco} pronto${limite === null ? "" : ` (${usados} de ${limite} deste mês)`}.`,
   naoEncontrado: "Relatório não encontrado nesta conta.",

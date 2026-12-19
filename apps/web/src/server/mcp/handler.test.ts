@@ -94,8 +94,11 @@ describe("mcpHandler (6.3; 11.22)", () => {
     const comUi = await nomes();
     expect(comUi.map((f) => f.name)).toEqual(expect.arrayContaining(["abrir_formulario_relatorio", "salvar_relatorio", "meus_relatorios", "apagar_relatorio"]));
     expect(comUi.map((f) => f.name)).not.toContain("registrar_relatorio");
+    // 8.27: o Premium também só aparece com conta; cancelar é destrutivo.
+    expect(comUi.map((f) => f.name)).toEqual(expect.arrayContaining(["assinar_premium", "minha_assinatura", "cancelar_assinatura"]));
+    expect(comUi.find((f) => f.name === "cancelar_assinatura")!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
     expect(comUi.find((f) => f.name === "salvar_relatorio")!._meta?.ui?.visibility).toEqual(["app"]);
-    for (const f of comUi) expect(f.annotations, f.name).toMatchObject({ title: f.title, readOnlyHint: expect.any(Boolean), destructiveHint: expect.any(Boolean), openWorldHint: false });
+    for (const f of comUi) expect(f.annotations, f.name).toMatchObject({ title: f.title, readOnlyHint: expect.any(Boolean), destructiveHint: expect.any(Boolean), openWorldHint: ["assinar_premium", "cancelar_assinatura"].includes(f.name) });
     expect(comUi.find((f) => f.name === "apagar_relatorio")!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
     const recursos = await lerJson(await mcpHandler(pedido("fpq_mcp_valido", { jsonrpc: "2.0", id: 4, method: "resources/list", params: {} })));
     expect(recursos.result.resources[0].uri).toMatch(/^ui:\/\/fechouporquanto\/formulario-[0-9a-f]{12}\.html$/);
@@ -107,6 +110,7 @@ describe("mcpHandler (6.3; 11.22)", () => {
 
     token = { id: "t", m2_clientes: { bloqueado_em: null }, cliente_id: null, ui_cliente: "sim" };
     expect((await nomes()).map((f) => f.name)).not.toContain("meus_relatorios");
+    expect((await nomes()).map((f) => f.name)).not.toContain("assinar_premium");
   });
   it("8.26: o HTML do formulário é lido por resources/read mesmo quando o request não traz o modo de formulário", async () => {
     const lerJson = async (r: Response) => { const t = await r.text(); return JSON.parse(t.trim().startsWith("{") ? t : t.split("\n").find((l) => l.startsWith("data: "))!.slice(6)); };

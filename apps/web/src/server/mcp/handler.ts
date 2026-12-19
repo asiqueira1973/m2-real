@@ -12,6 +12,7 @@ import { bearerFrom, isToolCall, tooManyRequests, touchKey, unauthorized, verify
 import { modoUi, suporteAUi } from "./capacidades";
 import { contextoMcp, currentContext, type ContextoMcp } from "./contexto";
 import { DESCRICOES, ESQUEMAS, runTool, TITULOS } from "./ferramentas";
+import { registrarFerramentasDoPremium } from "./premium-ferramentas";
 import { registrarFerramentasDoRelatorio } from "./relatorio-ferramentas";
 import { withSealLabels } from "./rotulos";
 import { INSTRUCOES_MCP } from "./sobre";
@@ -31,6 +32,8 @@ const mcp = createMcpHandler(
     }
     // 8.26: o servidor é criado a cada requisição, dentro do contexto; as ferramentas do relatório dependem da conta e do formulário.
     registrarFerramentasDoRelatorio(server, currentContext());
+    // 8.27: assinatura do Premium, também só com conta.
+    registrarFerramentasDoPremium(server, currentContext());
   },
   { serverInfo: { name: "Fechou por Quanto", version: "1.0.0" }, instructions: INSTRUCOES_MCP },
 );
