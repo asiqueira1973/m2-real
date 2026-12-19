@@ -45,7 +45,7 @@ export const RELATORIO_EXEMPLO: LinhaRelatorio = {
       },
     },
     vendas_predio: {
-      meses: 36, total: 20,
+      meses: 36, total: 8, area_de: 115, area_ate: 191, outros_tamanhos: 12,
       lista: [
         venda("2026-09-24", "AP 221", 3696000, 153, "Calibrada", 24156.86, true),
         venda("2026-08-28", "AP 222", 3628400, 153, "Calibrada", 23715.03, true),
@@ -55,8 +55,6 @@ export const RELATORIO_EXEMPLO: LinhaRelatorio = {
         venda("2026-01-28", "AP 122", 3653028, 153, "Calibrada", 23876, true),
         venda("2025-12-23", "AP 22", 3068816.1, 153, "Calibrada", 20057.62, true),
         venda("2025-11-10", "AP 72", 3390250, 153, "Calibrada", 22158.5, true),
-        venda("2026-06-29", "STUDO RES 1304", 500000, 24.53, "Estimada", 20383.2, false),
-        venda("2026-01-07", "STUDO RES 1008", 420000, 24.53, "Estimada", 17121.89, false),
       ],
     },
     aviso: "Estimativa de mercado feita com vendas reais registradas no ITBI, corrigidas pelo IPCA. Não é laudo nem PTAM (NBR 14653).",

@@ -72,7 +72,7 @@ export async function Relatorio({ linha, url, exemplo = false }: { linha: LinhaR
         {p.vendas.linhas.length ? (
           <section className={s.bloco}>
             <h2 className={s.h2}>{p.vendas.titulo}</h2>
-            <p className={s.meta}>Valores declarados na transferência (ITBI da Prefeitura de São Paulo), sem correção. {p.vendas.total > p.vendas.linhas.length ? `As ${p.vendas.linhas.length} primeiras de ${p.vendas.total}.` : ""}</p>
+            <p className={s.meta}>{p.vendas.nota}</p>
             <div className={s.tabelaRolagem}>
               <table className={s.tabela}>
                 <thead><tr><th>Data</th><th>Unidade</th><th className={s.n}>Valor</th><th className={s.n}>Área privativa</th><th className={s.n}>m²</th><th>Selo da área</th></tr></thead>

@@ -27,7 +27,7 @@ export type DadosRelatorio = {
     entorno?: Texto; vizinhanca?: Texto & { escolas?: Texto; comercio?: Texto }; ocorrencias?: Texto;
   };
   /** Nulo quando o corretor tirou o capítulo das vendas (regra 11.29). */
-  vendas_predio: { meses: number; total: number; lista: Venda[] } | null;
+  vendas_predio: { meses: number; total: number; lista: Venda[]; area_de?: number; area_ate?: number; outros_tamanhos?: number } | null;
   aviso: string;
 };
 
@@ -44,6 +44,21 @@ const NIVEL: Record<string, string> = {
 const CONFIANCA: Record<string, string> = { alta: "Confiança alta", media: "Confiança média", baixa: "Confiança baixa" };
 const POSICAO: Record<string, string> = { acima_da_faixa: "acima da faixa", abaixo_da_faixa: "abaixo da faixa", dentro_da_faixa: "dentro da faixa" };
 const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+/**
+ * Nota da tabela de vendas (regra 11.29): de onde vêm os valores, a faixa de tamanho listada (relatórios gerados depois
+ * do filtro por tamanho) e quantas aparecem de quantas. Recebe: vendas_predio gravado. Devolve: a frase.
+ */
+function notaVendas(v: DadosRelatorio["vendas_predio"]): string {
+  const partes = ["Valores declarados na transferência (ITBI da Prefeitura de São Paulo), sem correção."];
+  if (!v) return partes[0]!;
+  if (v.area_de !== undefined && v.area_ate !== undefined) {
+    const outras = v.outros_tamanhos ?? 0;
+    partes.push(`Só as de tamanho parecido, de ${numero(v.area_de)} a ${numero(v.area_ate)} m² privativos${outras ? `; ${outras === 1 ? "outra venda do prédio é" : `outras ${outras} vendas do prédio são`} de outro tamanho` : ""}.`);
+  }
+  if (v.total > v.lista.length) partes.push(`As ${v.lista.length} primeiras de ${v.total}.`);
+  return partes.join(" ");
+}
 
 /** (11) 98765-4321. Recebe: 10 ou 11 dígitos. Devolve: o telefone formatado. */
 export function telefone(t: string): string {
@@ -115,6 +130,7 @@ export function paginaRelatorio(r: LinhaRelatorio) {
     vendas: {
       titulo: `Vendas registradas no prédio (${d.vendas_predio?.meses ?? MCP_VENDAS_MESES_PADRAO} meses)`,
       total: d.vendas_predio?.total ?? 0,
+      nota: notaVendas(d.vendas_predio),
       linhas: (d.vendas_predio?.lista ?? []).map((x) => ({
         data: data(x.data), unidade: x.unidade ?? "—", valor: reais(x.valor_total), area: area(x.area_privativa), m2: reaisPorM2(x.m2_privativo), selo: x.selo_area, mesmaPlanta: !!x.mesma_planta,
       })),

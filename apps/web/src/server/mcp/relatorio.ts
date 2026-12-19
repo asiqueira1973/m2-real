@@ -6,7 +6,7 @@
  */
 import { createHmac, randomBytes } from "node:crypto";
 import type { M2Client } from "@m2-real/db";
-import { MCP_VENDAS_MESES_PADRAO, RELATORIO_CODIGO_TAMANHO, RELATORIO_LISTADOS, RELATORIO_POR_MES_BASICO, RELATORIO_POR_MES_PRO, RELATORIO_VENDAS_LISTADAS } from "@m2-real/ingestao/regras";
+import { MCP_VENDAS_MESES_PADRAO, RELATORIO_CODIGO_TAMANHO, RELATORIO_LISTADOS, RELATORIO_POR_MES_BASICO, RELATORIO_POR_MES_PRO, RELATORIO_VENDAS_LISTADAS, RELATORIO_VENDAS_TOLERANCIA_AREA } from "@m2-real/ingestao/regras";
 import { z } from "zod";
 import type { Campo, ErroDeCampo, Formulario, RespostaSalvar } from "@/lib/formularios";
 import { ROTULO_SELO, type Selo } from "@/lib/selos";
@@ -189,7 +189,7 @@ export async function montarFormularioRelatorio(db: M2Client, clienteId: string,
     formulario_id: formularioId, acao: "relatorio", titulo: "Relatório do imóvel", campos, valores, botao: "Gerar relatório",
     fixos: { predio_id: b.predio.id },
     avisos: [
-      `${b.predio.endereco}${b.predio.bairro ? ` · ${b.predio.bairro}` : ""}`,
+      `${titleCase(b.predio.endereco)}${b.predio.bairro ? ` · ${b.predio.bairro}` : ""}`,
       ...(restantes === null ? [] : [`Você ainda pode gerar ${restantes} ${restantes === 1 ? "relatório" : "relatórios"} este mês.`]),
     ],
   };
@@ -245,7 +245,12 @@ export async function fotoDosDados(db: M2Client, d: DadosRelatorio, ctx: Context
     runTool(db, "vendas_predio", { predio_id: d.predio_id, meses: MCP_VENDAS_MESES_PADRAO }, ctx),
   ]);
   if (!aval.avaliacao) throw new ErroRelatorio(MENSAGENS_RELATORIO.semAvaliacao);
-  const vendas = ((vendasPredio as ParaRelatorio).vendas ?? []).filter((v) => !v.fora_da_curva);
+  const doPredio = ((vendasPredio as ParaRelatorio).vendas ?? []).filter((v) => !v.fora_da_curva);
+  // Regra 11.29: só vendas de tamanho parecido com o avaliado (área privativa dentro de RELATORIO_VENDAS_TOLERANCIA_AREA);
+  // sem a área da avaliação, todas. As de outro tamanho (e as sem área) só entram na contagem.
+  const areaAvaliada = (aval.avaliacao as { area_privativa?: number }).area_privativa;
+  const faixa = areaAvaliada ? { de: areaAvaliada * (1 - RELATORIO_VENDAS_TOLERANCIA_AREA), ate: areaAvaliada * (1 + RELATORIO_VENDAS_TOLERANCIA_AREA) } : null;
+  const vendas = faixa ? doPredio.filter((v) => v.area_privativa !== null && v.area_privativa >= faixa.de && v.area_privativa <= faixa.ate) : doPredio;
   // A planta da avaliação: a escolhida, senão a de mesma área que a avaliação usou (a da unidade ou a mais comum).
   const areaUsada = (aval.planta as { area_privativa?: number } | undefined)?.area_privativa;
   const plantaUsada = d.planta_id ?? b.plantas.find((pl) => pl.area_privativa !== null && pl.area_privativa === areaUsada)?.id ?? null;
@@ -273,6 +278,7 @@ export async function fotoDosDados(db: M2Client, d: DadosRelatorio, ctx: Context
     avaliacao,
     vendas_predio: !d.incluir_vendas ? null : {
       meses: MCP_VENDAS_MESES_PADRAO, total: vendas.length, mediana: (vendasPredio as { mediana?: unknown }).mediana ?? null,
+      ...(faixa ? { area_de: Math.round(faixa.de), area_ate: Math.round(faixa.ate), outros_tamanhos: doPredio.length - vendas.length } : {}),
       lista: ordenadas.slice(0, RELATORIO_VENDAS_LISTADAS).map(({ planta_id, ...v }) => ({ ...v, mesma_planta: !!plantaUsada && planta_id === plantaUsada })),
     },
     aviso: MENSAGENS_RELATORIO.aviso,

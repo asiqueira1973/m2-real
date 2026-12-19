@@ -65,7 +65,7 @@ describe("montarFormularioRelatorio (8.26)", () => {
     appraisalBuilding.mockResolvedValue({ ...predio, predio: { ...predio.predio, endereco: "ALAMEDA JAUAPERI, 185" } });
     const { db } = fakeDb({ m2_cota_relatorio: [{ usados: 0, limite: null }] });
     const f = await montarFormularioRelatorio(db, "c1", { predio_id: PREDIO }, "f1");
-    expect(f.avisos[0]).toBe("Alameda Jauaperi, 185 · Moema");
+    expect(f.avisos?.[0]).toBe("Alameda Jauaperi, 185 · Moema");
   });
   it("cota esgotada: nem abre o formulário", async () => {
     const { db } = fakeDb({ m2_cota_relatorio: [{ usados: 3, limite: 3 }] });
