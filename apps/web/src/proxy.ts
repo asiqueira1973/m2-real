@@ -42,5 +42,5 @@ export const config = {
   // fluxo OAuth do cliente MCP (8.10) e o site público (8.11: a raiz, /conectar, privacidade, termos,
   // imagens em /site, robots, sitemap e a imagem de compartilhamento) e o relatório do imóvel (8.26: /r/<código>),
   // que não usam a sessão do painel.
-  matcher: ["/((?!$|_next/static|_next/image|favicon.ico|icon$|icon\\.svg$|site/|api/mcp|mcp$|\\.well-known/|oauth/|api/auth/google|conectar$|r/[A-Za-z0-9_-]{22}$|relatorio-exemplo$|privacidade$|termos$|robots\\.txt$|sitemap\\.xml$|opengraph-image(?:-[^/]*)?$).*)"],
+  matcher: ["/((?!$|_next/static|_next/image|favicon.ico|icon$|icon\\.svg$|site/|api/mcp|mcp$|\\.well-known/|oauth/|api/auth/google|conectar$|r/[A-Za-z0-9_-]{22}(?:/pdf)?$|relatorio-exemplo(?:/pdf)?$|privacidade$|termos$|robots\\.txt$|sitemap\\.xml$|opengraph-image(?:-[^/]*)?$).*)"],
 };

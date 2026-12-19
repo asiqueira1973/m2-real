@@ -73,7 +73,7 @@ export function registrarFerramentasDoRelatorio(server: McpServer, ctx: Contexto
     registrarRecursoDoFormulario(server);
     registerAppTool(server, "abrir_formulario_relatorio", {
       title: "Relatório do imóvel para o cliente",
-      description: "Abre um formulário para gerar o relatório do imóvel que o corretor envia ao cliente (link com preço provável, faixa, vendas registradas, história do prédio e o que há em volta). Use depois de buscar_predio. Preencha o que a pessoa já disse; ela confere e clica em Gerar relatório. Não grava nada sozinho.",
+      description: "Abre um formulário para gerar o relatório do imóvel que o corretor envia ao cliente (link com preço provável, faixa, vendas registradas, história do prédio e o que há em volta). Use depois de buscar_predio. Preencha o que a pessoa já disse; ela confere, desmarca os capítulos que não quer (todos vêm marcados) e clica em Gerar relatório. Não grava nada sozinho.",
       inputSchema: ENTRADA_FORMULARIO,
       annotations: { title: "Relatório do imóvel para o cliente", readOnlyHint: true, destructiveHint: false, openWorldHint: false },
       _meta: { ui: { resourceUri: FORMULARIO_URI, visibility: ["model"] } },
@@ -102,7 +102,7 @@ export function registrarFerramentasDoRelatorio(server: McpServer, ctx: Contexto
     });
     server.registerTool("registrar_relatorio", {
       title: "Relatório do imóvel para o cliente",
-      description: "Gera o relatório do imóvel que o corretor envia ao cliente (link com preço provável, faixa, vendas registradas, história do prédio e o que há em volta). Duas chamadas: a primeira, sem confirmar, devolve a prévia e um token_previa (nada é gravado); mostre a prévia e, se a pessoa concordar, chame de novo com os mesmos dados, confirmar=true e o token. Pergunte à pessoa o nome, o CRECI e o telefone dela; não invente.",
+      description: "Gera o relatório do imóvel que o corretor envia ao cliente (link com preço provável, faixa, vendas registradas, história do prédio e o que há em volta). Duas chamadas: a primeira, sem confirmar, devolve a prévia e um token_previa (nada é gravado); mostre a prévia e, se a pessoa concordar, chame de novo com os mesmos dados, confirmar=true e o token. Pergunte à pessoa o nome, o CRECI e o telefone dela; não invente. Todos os capítulos vão por padrão (vendas do prédio, o prédio, quem mora perto, escolas e comércio, ocorrências da SSP-SP); antes de confirmar, pergunte se ela quer tirar algum, em especial as ocorrências.",
       inputSchema: entrada,
       annotations: escrita("Relatório do imóvel para o cliente"),
     }, async (args: z.output<typeof entrada>) => {

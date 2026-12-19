@@ -53,6 +53,11 @@ const MENSAGEM_CAMPO: Record<string, string> = {
   creci_uf: "Escolha o estado do CRECI.",
   telefone: "Telefone com DDD, ex.: 11 98765-4321.",
   quer_premium: "Marque ou desmarque.",
+  incluir_vendas: "Marque ou desmarque.",
+  incluir_predio: "Marque ou desmarque.",
+  incluir_moradores: "Marque ou desmarque.",
+  incluir_escolas_comercio: "Marque ou desmarque.",
+  incluir_ocorrencias: "Marque ou desmarque.",
 };
 
 const UFS = ["AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO", "MA", "MG", "MS", "MT", "PA", "PB", "PE", "PI", "PR", "RJ", "RN", "RO", "RR", "RS", "SC", "SE", "SP", "TO"] as const;
@@ -67,6 +72,20 @@ function dinheiro(v: unknown): unknown {
   return /^\d+(\.\d+)?$/.test(limpo) ? Number(limpo) : t;
 }
 
+/**
+ * Capítulos que o corretor pode tirar do relatório (regra 11.29; decisão do usuário, 19/12/2026): todos vão por
+ * padrão; desmarcado, o capítulo nem é gravado na foto. "Quanto vale" é o centro do relatório e sempre vai.
+ */
+export const CAPITULOS_RELATORIO = {
+  incluir_vendas: "Vendas registradas no prédio",
+  incluir_predio: "O prédio (história e quanto vende)",
+  incluir_moradores: "Quem mora perto (Censo)",
+  incluir_escolas_comercio: "Escolas e comércio",
+  incluir_ocorrencias: "Ocorrências registradas (SSP-SP)",
+} as const;
+export type Capitulo = keyof typeof CAPITULOS_RELATORIO;
+const capitulo = (rotulo: string) => z.boolean().default(true).describe(`Incluir o capítulo "${rotulo}" (padrão: sim)`);
+
 /** Entrada do relatório (formulário e prévia). Normaliza antes de validar: o token da prévia assina o dado normalizado. */
 export const ESQUEMA_RELATORIO = z.object({
   predio_id: z.uuid().describe("id devolvido por buscar_predio"),
@@ -80,6 +99,11 @@ export const ESQUEMA_RELATORIO = z.object({
   creci_uf: z.preprocess((v) => (typeof v === "string" ? v.trim().toUpperCase() : v), z.enum(UFS)).describe("Estado do CRECI, ex.: SP"),
   telefone: z.preprocess((v) => (typeof v === "string" ? v.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "") : v), z.string().regex(/^[0-9]{10,11}$/)).describe("Telefone com DDD"),
   quer_premium: z.boolean().default(false).describe("Quer ser avisado quando o Premium para corretores abrir"),
+  incluir_vendas: capitulo(CAPITULOS_RELATORIO.incluir_vendas),
+  incluir_predio: capitulo(CAPITULOS_RELATORIO.incluir_predio),
+  incluir_moradores: capitulo(CAPITULOS_RELATORIO.incluir_moradores),
+  incluir_escolas_comercio: capitulo(CAPITULOS_RELATORIO.incluir_escolas_comercio),
+  incluir_ocorrencias: capitulo(CAPITULOS_RELATORIO.incluir_ocorrencias),
 });
 export type DadosRelatorio = z.output<typeof ESQUEMA_RELATORIO>;
 
@@ -145,6 +169,8 @@ export async function montarFormularioRelatorio(db: M2Client, clienteId: string,
     ] },
     { tipo: "numero", nome: "preco_pedido", rotulo: "Preço pedido (R$, opcional)", dica: "Compara com o preço provável.", min: 1 },
     { tipo: "texto", nome: "preparado_para", rotulo: "Preparado para (opcional)", dica: "Só o primeiro nome do cliente.", max: 40 },
+    { tipo: "secao", nome: "s_capitulos", rotulo: "O que vai no relatório" },
+    ...(Object.entries(CAPITULOS_RELATORIO).map(([nome, rotulo]) => ({ tipo: "marcar" as const, nome, rotulo }))),
     { tipo: "secao", nome: "s_corretor", rotulo: "Seus dados (aparecem no relatório)" },
     { tipo: "texto", nome: "nome", rotulo: "Seu nome", obrigatorio: true, max: 80 },
     { tipo: "texto", nome: "creci", rotulo: "CRECI", obrigatorio: true, dica: "Só o número, ex.: 123456 ou 12345-J.", max: 9 },
@@ -156,6 +182,7 @@ export async function montarFormularioRelatorio(db: M2Client, clienteId: string,
     unidade: args.unidade, publico: args.publico ?? "comprador", preco_pedido: args.preco_pedido === undefined ? undefined : String(Math.round(args.preco_pedido)),
     preparado_para: args.preparado_para, nome: p?.nome ?? undefined, creci: p?.creci ?? undefined, creci_uf: p?.creci_uf ?? "SP",
     telefone: p?.telefone ?? undefined, quer_premium: !!p?.quer_premium_em,
+    ...Object.fromEntries(Object.keys(CAPITULOS_RELATORIO).map((c) => [c, true])),
   }).filter(([, v]) => v !== undefined)) as Formulario["valores"];
   const restantes = cota.limite === null ? null : cota.limite - cota.usados;
   return {
@@ -176,6 +203,8 @@ export function previaRelatorio(d: DadosRelatorio) {
     preco_pedido: d.preco_pedido ?? null, preparado_para: d.preparado_para ?? null,
     corretor: { nome: d.nome, creci: `CRECI ${d.creci}/${d.creci_uf}`, telefone: d.telefone },
     quer_premium: d.quer_premium,
+    capitulos: ["Quanto vale", ...(Object.keys(CAPITULOS_RELATORIO) as Capitulo[]).filter((c) => d[c]).map((c) => CAPITULOS_RELATORIO[c])],
+    fora: (Object.keys(CAPITULOS_RELATORIO) as Capitulo[]).filter((c) => !d[c]).map((c) => CAPITULOS_RELATORIO[c]),
   };
 }
 
@@ -222,12 +251,27 @@ export async function fotoDosDados(db: M2Client, d: DadosRelatorio, ctx: Context
   const plantaUsada = d.planta_id ?? b.plantas.find((pl) => pl.area_privativa !== null && pl.area_privativa === areaUsada)?.id ?? null;
   // Regra 11.29: da mesma planta primeiro (quando conhecida), depois as outras do prédio; cada grupo da mais recente.
   const ordenadas = [...vendas].sort((x, y) => Number(y.planta_id === plantaUsada && !!plantaUsada) - Number(x.planta_id === plantaUsada && !!plantaUsada) || y.data.localeCompare(x.data));
-  const { resumo_whatsapp: _w, calibracao: _c, vendas_base: _v, ...avaliacao } = aval;
+  const { resumo_whatsapp: _w, calibracao: _c, vendas_base: _v, historia, liquidez, entorno, vizinhanca, ocorrencias, ...nucleo } = aval as Record<string, unknown> & {
+    historia?: { texto?: string } & Record<string, unknown>; entorno?: { texto?: string }; vizinhanca?: { texto?: string }; ocorrencias?: { texto?: string };
+  };
+  // A história do MCP termina com os parágrafos do entorno, da vizinhança e das ocorrências; no relatório eles são
+  // capítulos próprios, então saem da história aqui (e um capítulo desmarcado não sobra escondido nela).
+  let textoHistoria = historia?.texto ?? "";
+  for (const trecho of [entorno?.texto, vizinhanca?.texto, ocorrencias?.texto]) if (trecho) textoHistoria = textoHistoria.replace(trecho, "");
+  // Capítulos desmarcados não entram na foto (regra 11.29).
+  const avaliacao = {
+    ...nucleo,
+    ...(d.incluir_predio && historia ? { historia: { ...historia, texto: textoHistoria.replace(/\s+/g, " ").trim() } } : {}),
+    ...(d.incluir_predio && liquidez ? { liquidez } : {}),
+    ...(d.incluir_moradores && entorno ? { entorno } : {}),
+    ...(d.incluir_escolas_comercio && vizinhanca ? { vizinhanca } : {}),
+    ...(d.incluir_ocorrencias && ocorrencias ? { ocorrencias } : {}),
+  };
   return withSealLabels({
     gerado_em: agora.toISOString(),
     imovel: { predio_id: b.predio.id, endereco: titleCase(b.predio.endereco), bairro: b.predio.bairro, nome: aval.nome ?? null, ano_construcao: b.predio.ano_construcao, pavimentos: b.predio.qtd_pavimentos, unidades: b.predio.total_unidades },
     avaliacao,
-    vendas_predio: {
+    vendas_predio: !d.incluir_vendas ? null : {
       meses: MCP_VENDAS_MESES_PADRAO, total: vendas.length, mediana: (vendasPredio as { mediana?: unknown }).mediana ?? null,
       lista: ordenadas.slice(0, RELATORIO_VENDAS_LISTADAS).map(({ planta_id, ...v }) => ({ ...v, mesma_planta: !!plantaUsada && planta_id === plantaUsada })),
     },
