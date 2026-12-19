@@ -6,12 +6,16 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "npm run build:ui && tsc --noEmit -p tsconfig.json",
+    "build:ui": "tsx scripts/build-ui.mts",
+    "predev": "npm run build:ui",
+    "prebuild": "npm run build:ui"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@m2-real/db": "*",
     "@m2-real/ingestao": "*",
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
     "@modelcontextprotocol/server": "^2.4.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
@@ -21,6 +25,7 @@
     "lucide-react": "^1.77.0",
     "mcp-handler": "^2.4.0",
     "next": "^16.4.6",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "shadcn": "^4.23.0",
@@ -31,9 +36,13 @@
     "@modelcontextprotocol/client": "^2.4.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^22.20.5",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "tailwindcss": "^4.3.5",
-    "typescript": "~6.0.3"
+    "tsx": "^4.23.16",
+    "typescript": "~6.0.3",
+    "vite": "^8.3.8",
+    "vite-plugin-singlefile": "^2.3.4"
   }
 }

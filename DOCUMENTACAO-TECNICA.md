@@ -284,7 +284,26 @@ As cinco ficam fora do alcance do `anon` e do `authenticated` (RLS ligado, sem p
 | `email` | text | E-mail verificado do Google, em minúsculas; atualizado a cada entrada se mudou |
 | `bloqueado_em` | timestamptz, nulo | Preenchido quando o admin bloqueia: a conta não entra, não autoriza e os tokens dela param na hora |
 
-Não guarda nome nem foto (princípio 4). Fica fora do Supabase Auth: o painel continua só para admin.
+Não guarda foto (princípio 4). Fica fora do Supabase Auth: o painel continua só para admin.
+
+Desde o 8.26 (regra 11.29), os dados do corretor para o relatório, gravados só quando ele gera um: `nome` (3 a 80), `creci` (`^[0-9]{1,7}(-[FJ])?$`), `creci_uf` (duas letras), `telefone` (10 ou 11 dígitos) e `quer_premium_em` (quando marcou "quero saber do Premium"; nulo se desmarcou). O CRECI não é conferido.
+
+#### `m2_relatorios` — relatório do imóvel para o cliente (épico 8.26; regra 11.29)
+| Coluna | Tipo | Significado |
+|---|---|---|
+| `codigo` | text, unique | 22 caracteres base64url (16 bytes aleatórios); o link é `/r/<codigo>` |
+| `cliente_id` | uuid, fk | Conta do corretor que gerou |
+| `predio_id`, `planta_id` | uuid, fk | Prédio e, se escolhida, a planta |
+| `unidade` | text, nulo | Apartamento informado (1 a 20) |
+| `publico` | `m2_publico_relatorio` | `comprador` ou `proprietario` |
+| `preco_pedido` | numeric(14,2), nulo | Preço pedido informado |
+| `preparado_para` | text, nulo | Primeiro nome do cliente (1 a 40) |
+| `corretor` | jsonb | Nome, CRECI, UF e telefone como informados no dia |
+| `dados` | jsonb | A foto dos números do dia (`imovel`, `avaliacao`, `vendas_predio`, `aviso`); a página só formata |
+| `versao` | smallint | Formato de `dados` (1) |
+| `criado_em`, `apagado_em` | timestamptz | Apagado sai do link, mas continua contando na cota do mês |
+
+RLS ligado, sem política, `revoke all` de anon e authenticated: só o servidor, pelas funções da seção 3. Índices em `(cliente_id, criado_em desc)`, `predio_id` e `planta_id`.
 
 #### `m2_oauth_clientes` — app que se registrou sozinho (RFC 7591)
 | Coluna | Tipo | Significado |
@@ -315,6 +334,7 @@ Não guarda nome nem foto (princípio 4). Fica fora do Supabase Auth: o painel c
 | `hash_token` | text, unique | SHA-256 do token; o token em si nunca é guardado |
 | `revogado_em` | timestamptz, nulo | Preenchido no reuso de código. Não há tela que revogue token um a um: o admin bloqueia a conta |
 | `ultimo_uso_em` | timestamptz, nulo | Última chamada aceita |
+| `ui_cliente` | text, nulo | 8.26: `sim` se o assistente anunciou formulários (MCP Apps) no `initialize`, `nao` se anunciou sem; nulo enquanto não disse. Decide entre `abrir_formulario_relatorio` e `registrar_relatorio` |
 
 O token não expira e não há refresh token (6.5, passo 5).
 
@@ -489,6 +509,11 @@ Todas com `search_path = ''` e nomes qualificados. "Quem executa": `authenticate
 | `m2_ativar_carga_vizinhanca(fonte, carga, referencia, registros)` | só service_role | `m2_cargas_vizinhanca`, lê `m2_escolas`, `m2_comercios` ou `m2_ocorrencias_predio` (8.24) | Conta as linhas da carga; com zero, lança exceção (carga vazia nunca vira a ativa). Senão grava a carga ativa e a referência e devolve as linhas |
 | `m2_apagar_cargas_inativas(fonte, limite)` | só service_role | `m2_escolas`, `m2_comercios` ou `m2_ocorrencias_predio` (8.24) | Apaga até `limite` linhas que não são da carga ativa e devolve quantas; sem carga ativa, não apaga nada. A rotina chama em laço, de 5.000 em 5.000 |
 | `m2_vizinhanca_predio(predio_id, raio_escolas_m, raio_comercio_m, escolas_listadas, comercios_listados = 0)` | só service_role | `m2_predios`, `m2_cargas_vizinhanca`, `m2_escolas`, `m2_comercios` | jsonb com `escolas_referencia`, `escolas_total`, `escolas_publicas`, `escolas_particulares`, `escolas` (as `escolas_listadas` mais próximas, com nome, rede, etapas e `distancia_m`), `comercio_referencia`, `comercio` (grupo → quantidade) e `comercio_proximos` (8.25: grupo → os `comercios_listados` mais próximos com nome, com `distancia_m`). Só a carga ativa; caixa de latitude e longitude pelo índice, depois haversine. Prédio sem coordenadas: nulo |
+| `m2_salva_corretor(cliente_id, nome, creci, creci_uf, telefone, quer_premium)` (8.26) | só service_role | `m2_clientes` | nada. `quer_premium_em` guarda a primeira vez que marcou; desmarcar zera |
+| `m2_cota_relatorio(cliente_id, limite_basico, limite_pro)` (8.26; regra 11.29) | só service_role | `m2_clientes`, `m2_relatorios` | `usados` no mês de São Paulo (com os apagados) e `limite` pela categoria; Admin: nulo |
+| `m2_cria_relatorio(cliente_id, codigo, predio_id, planta_id, unidade, publico, preco_pedido, preparado_para, corretor, dados, limite_basico, limite_pro)` (8.26) | só service_role | `m2_clientes` (`for update`), `m2_relatorios` | `permitido`, `usados`, `limite`; grava só dentro da cota. Conta inexistente: erro `conta_inexistente` |
+| `m2_relatorio_por_codigo(codigo)` (8.26) | só service_role | `m2_relatorios` | o relatório não apagado (código, público, unidade, preço pedido, preparado para, corretor, dados, versão, criado em) |
+| `m2_relatorios_do_cliente(cliente_id, limite)` / `m2_apaga_relatorio(cliente_id, codigo)` (8.26) | só service_role | `m2_relatorios` | a lista da conta (com o endereço de `dados`) / verdadeiro se apagou um relatório da própria conta |
 | `m2_ocorrencias_predio(predio_id)` (8.24; regra 11.28) | só service_role | `m2_cargas_vizinhanca`, `m2_ocorrencias_predio`, `m2_predios`, `m2_bairros` | jsonb com `referencia`, `boletins` (o `registros` da carga: ocorrências da janela), as seis contagens do prédio, `bairro`, `predios_bairro` e `mediana_bairro` (mediana de cada grupo entre os prédios do mesmo bairro na carga). Só a carga ativa; sem carga ou com o prédio fora dela: nulo. Medido: 7 ms |
 
 **OAuth do MCP e contas de cliente (épico 8.10; SECURITY DEFINER; limites passados pelo servidor a partir de `regras.ts`)**
@@ -582,6 +607,7 @@ O MCP usa a **service role** (só em `src/server/`). Toda chamada lê também a 
 | `vendas_predio` | `m2_vendas_consolidadas` + `m2_unidades` |
 | `m2_bairro` | `m2_mediana_bairro()` (`m2_vendas_consolidadas`, `m2_predios`, `m2_bairros`, `m2_plantas`), `m2_bairros`, `m2_cobertura_bairros` |
 | `comparaveis` | `m2_predios`, `m2_plantas`, `m2_vendas_consolidadas` + `m2_predios` + `m2_unidades` |
+| `abrir_formulario_relatorio`, `salvar_relatorio`, `registrar_relatorio`, `meus_relatorios`, `apagar_relatorio` (8.26) | `m2_tokens_mcp` (`cliente_id`, `ui_cliente`), `m2_clientes`, `m2_plantas`; a foto usa as leituras de `avaliar_apartamento` e `vendas_predio`; grava por `m2_salva_corretor` e `m2_cria_relatorio`; lê e apaga por `m2_relatorios_do_cliente` e `m2_apaga_relatorio` |
 
 ### 4.4 Rotina → tabelas
 
@@ -819,6 +845,17 @@ Medido com os 8.115 prédios e as planilhas de 2025 e 2026 (18/12/2026, banco lo
 
 No MCP, `ficha_predio` e `avaliar_apartamento` chamam `m2_ocorrencias_predio`. O campo `ocorrencias` traz as seis contagens, a mediana do bairro (com 2+ prédios), a fonte e o aviso "São ocorrências registradas em boletim, não todas as que aconteceram"; a frase entra no fim de `historia.texto`, depois da vizinhança, só com números, período e fonte (nenhum adjetivo). Sem carga, com o prédio fora dela ou com a leitura fora do ar, o campo não vem. O `sobre` lista a fonte e o quadro de fontes do site mostra as ocorrências da carga ativa (`registros`).
 
+### 5.21 Relatório do imóvel (épico 8.26; regra 11.29)
+**Formulário no chat (MCP Apps), portado do Reuna.** `apps/web/ui/formulario` é um HTML único (vite + `vite-plugin-singlefile`, montado por `npm run build:ui`, que roda antes de `dev`, `build`, `typecheck` e `test`) embutido em `src/server/mcp/ui/generated.ts` (fora do git; teto `FORMULARIO_HTML_MAX_BYTES`). O recurso é `ui://fechouporquanto/formulario-<hash>.html`, com o hash do conteúdo. O contrato está em `src/lib/formularios.ts`: o servidor descreve campos, valores e `fixos` (o prédio, enviado sempre); o formulário desenha, valida o obrigatório, chama `salvar_<acao>` e trava depois do sucesso (sem segundo relatório no segundo clique). Segue o tema do assistente.
+
+**Modo por token.** O `mcpHandler` lê `cliente_id` e `ui_cliente` do token OAuth (`tokenAccount`) e põe no contexto. `suporteAUi` lê a capacidade no `initialize` de 2025 (`params.capabilities`) ou em qualquer request da revisão 2026-07-28 (`params._meta`); quando muda, grava em `ui_cliente` antes de responder. Sem informação, o modo é "sem formulário". Como o `mcp-handler` cria o servidor a cada request dentro do contexto, `registrarFerramentasDoRelatorio` registra só o que vale para a conta e o modo; sem conta (chave do painel), nada.
+
+**Prévia sem formulário.** `registrar_relatorio` sem `confirmar` devolve a prévia e um token `<exp>.<hmac>` (`PREVIA_SEGUNDOS` = 600) sobre o id do token OAuth, a ação e os dados já normalizados pelo zod (JSON canônico). Com `confirmar` e o token, confere em tempo constante e gera. O segredo é `MCP_PREVIEW_SECRET` (32+ caracteres) ou, sem ele, um HMAC da chave de serviço do Supabase.
+
+**Gerar.** `validarRelatorio` normaliza (nome sem espaços repetidos, CRECI em maiúsculas, UF, telefone só com dígitos e sem o 55, preço em reais de "R$ 1.500.000,00") e devolve erro por campo sem repetir o valor. `gerarRelatorio`: `m2_salva_corretor`; `fotoDosDados` chama `runTool` de `avaliar_apartamento` (com a área da planta escolhida, se não há unidade) e de `vendas_predio` (36 meses), tira `resumo_whatsapp`, `calibracao` e `vendas_base`, lista até `RELATORIO_VENDAS_LISTADAS` vendas sem as fora da curva (a planta avaliada primeiro) e põe os rótulos dos selos; sem `avaliacao`, erro e nada gravado. Depois, `novoCodigo` e `m2_cria_relatorio` com os limites de `regras.ts`. Devolve o link e o texto para WhatsApp.
+
+**Página.** `/r/[codigo]` lê por `lerRelatorio` (`src/server/relatorios.ts`, só código de 22 caracteres válidos), formata com `paginaRelatorio` (`src/features/relatorio/modelo.ts`, puro; a história perde os parágrafos que têm seção própria) e desenha com `Relatorio` (QR em SVG pela lib `qrcode`, "Baixar PDF" pela impressão do navegador, CSS de A4). `noindex`; apagado ou inexistente: 404. Fica fora do proxy da sessão do painel, como `/relatorio-exemplo`, que mostra o exemplo real da Alameda Jauaperi, 185 (`exemplo.ts`) e é o destino da seção "Para corretores · Premium em breve" do site.
+
 ---
 
 ## 6. Divergências em relação ao spec, decisões e interpretações
@@ -1010,6 +1047,15 @@ Junta tudo o que os planos registraram como decisão do usuário, divergência o
 | Enum na mesma migration | As funções comparam `fonte::text` | O valor novo do enum não pode ser usado na transação que o cria |
 | Contagem pré-calculada | Uma linha por prédio, não uma tabela de boletins | 7 ms por consulta e nenhum boletim guardado; a mediana do bairro sai das mesmas linhas |
 | Celular à parte | Frase separada no texto | A planilha de celulares é outra; o mesmo boletim pode estar nos roubos e furtos |
+
+### 8.26 Relatório do imóvel
+| Ponto | O que foi feito | Por quê |
+|---|---|---|
+| CRECI | Mostrado como informado ("CRECI informado pelo corretor"), sem conferência | A busca do CRECI-SP tem reCAPTCHA e não há API pública; decisão do usuário (19/12/2026): "vamos acreditar". Validação em lote fica no backlog (28.5), por caminho permitido |
+| Visual do formulário | Tema do assistente, não o do site (o plano dizia off-white, Geist e Inter) | O formulário mora dentro da conversa; a identidade vai no relatório |
+| Segredo da prévia | `MCP_PREVIEW_SECRET` opcional, derivado da chave de serviço sem ele | Não exigir variável nova na Vercel |
+| Cota | Apagar não devolve; conta o mês de São Paulo | Senão apagar e gerar de novo furaria a cota |
+| Preço do plano | Não aparece no site | Fica para o 8.27, com a assinatura pelo Asaas |
 
 ### Divergências conhecidas e pendências
 Pontos em que o código não segue o spec, ou em que o spec, os planos ou o código ficaram desatualizados, e que **não** estão resolvidos. Cada item diz o comportamento real.

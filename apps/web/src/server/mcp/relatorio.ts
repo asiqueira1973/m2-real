@@ -1,0 +1,274 @@
+/**
+ * Relatório do imóvel para o cliente (regra 11.29; épico 8.26). SÓ SERVIDOR (credencial de serviço).
+ * O corretor pede o relatório na conversa; o formulário (ou a prévia, no assistente sem formulário) confere os
+ * dados; o servidor tira uma foto dos números de hoje (avaliar_apartamento + vendas do prédio), grava em
+ * m2_relatorios com um código aleatório e devolve o link público /r/<código>. Os números do link não mudam depois.
+ */
+import { randomBytes } from "node:crypto";
+import type { M2Client } from "@m2-real/db";
+import { MCP_VENDAS_MESES_PADRAO, RELATORIO_CODIGO_TAMANHO, RELATORIO_LISTADOS, RELATORIO_POR_MES_BASICO, RELATORIO_POR_MES_PRO, RELATORIO_VENDAS_LISTADAS } from "@m2-real/ingestao/regras";
+import { z } from "zod";
+import type { Campo, ErroDeCampo, Formulario, RespostaSalvar } from "@/lib/formularios";
+import { ROTULO_SELO, type Selo } from "@/lib/selos";
+import { siteOrigin } from "@/server/oauth/server";
+import type { ContextoMcp } from "./contexto";
+import { titleCase } from "./avaliacao";
+import { appraisalBuilding } from "./dados";
+import { runTool } from "./ferramentas";
+import { withSealLabels } from "./rotulos";
+
+/** Erro que vira mensagem para a pessoa (sem detalhe interno). `campo` marca o campo no formulário. */
+export class ErroRelatorio extends Error {
+  constructor(mensagem: string, readonly campo: string | null = null) {
+    super(mensagem);
+  }
+}
+
+/** Seção 15: textos do relatório no MCP. */
+export const MENSAGENS_RELATORIO = {
+  semConta: "O relatório precisa de uma conta do Fechou por Quanto. Conecte o assistente com o login da sua conta.",
+  predioNaoEncontrado: "Prédio não encontrado. Use buscar_predio para achar o predio_id.",
+  semAvaliacao: "Ainda não há vendas suficientes para estimar o preço deste apartamento, então o relatório não foi gerado e não contou na cota.",
+  cotaEsgotada: (limite: number) => `Você já gerou os ${limite} relatórios deste mês. A cota volta no dia 1º. O Premium para corretores, em breve, terá ${RELATORIO_POR_MES_PRO} por mês.`,
+  pronto: (endereco: string, usados: number, limite: number | null) =>
+    `Relatório de ${endereco} pronto${limite === null ? "" : ` (${usados} de ${limite} deste mês)`}.`,
+  naoEncontrado: "Relatório não encontrado nesta conta.",
+  apagado: "Relatório apagado. O link deixou de funcionar.",
+  formularioAberto: "Formulário do relatório aberto: a pessoa confere os dados e clica em Gerar relatório. Não diga que o relatório foi gerado antes de ela confirmar.",
+  previaPronta: "Prévia pronta. Nada foi gravado. Mostre os dados à pessoa e, se ela concordar, chame registrar_relatorio de novo com os mesmos dados, confirmar=true e o token_previa.",
+  previaInvalida: "A prévia venceu ou não confere com estes dados. Peça uma prévia nova (sem confirmar).",
+  aviso: "Estimativa de mercado feita com vendas reais registradas no ITBI, corrigidas pelo IPCA. Não é laudo nem PTAM (NBR 14653).",
+} as const;
+
+/** Mensagem por campo (nunca repete o valor digitado). */
+const MENSAGEM_CAMPO: Record<string, string> = {
+  predio_id: MENSAGENS_RELATORIO.predioNaoEncontrado,
+  planta_id: "Escolha uma planta da lista.",
+  unidade: "Apartamento com até 20 caracteres, ex.: 94.",
+  publico: "Escolha para quem é o relatório.",
+  preco_pedido: "Preço em reais, só números, ex.: 1500000.",
+  preparado_para: "Só o primeiro nome, até 40 caracteres.",
+  nome: "Escreva seu nome (3 a 80 caracteres).",
+  creci: "CRECI só com números, com -F ou -J no fim se tiver, ex.: 123456 ou 12345-J.",
+  creci_uf: "Escolha o estado do CRECI.",
+  telefone: "Telefone com DDD, ex.: 11 98765-4321.",
+  quer_premium: "Marque ou desmarque.",
+};
+
+const UFS = ["AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO", "MA", "MG", "MS", "MT", "PA", "PB", "PE", "PI", "PR", "RJ", "RN", "RO", "RR", "RS", "SC", "SE", "SP", "TO"] as const;
+
+const texto = (v: unknown) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ") : v);
+const opcional = (v: unknown) => (v === null || v === undefined || (typeof v === "string" && v.trim() === "") ? undefined : texto(v));
+/** "R$ 1.500.000,00" → 1500000. Recebe: texto ou número. Devolve: número, o valor original (para o zod recusar) ou undefined. */
+function dinheiro(v: unknown): unknown {
+  const t = opcional(v);
+  if (typeof t !== "string") return t;
+  const limpo = t.replace(/r\$/i, "").replace(/\s/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".");
+  return /^\d+(\.\d+)?$/.test(limpo) ? Number(limpo) : t;
+}
+
+/** Entrada do relatório (formulário e prévia). Normaliza antes de validar: o token da prévia assina o dado normalizado. */
+export const ESQUEMA_RELATORIO = z.object({
+  predio_id: z.uuid().describe("id devolvido por buscar_predio"),
+  planta_id: z.preprocess(opcional, z.uuid().optional()).describe("Planta do apartamento (da ficha_predio), quando o número do apartamento não é conhecido"),
+  unidade: z.preprocess(opcional, z.string().min(1).max(20).optional()).describe("Número do apartamento, ex.: '94' (acha a planta)"),
+  publico: z.enum(["comprador", "proprietario"]).describe("comprador: para quem vai comprar; proprietario: para quem vai vender"),
+  preco_pedido: z.preprocess(dinheiro, z.number().positive().max(1e10).optional()).describe("Preço pedido no anúncio, em reais"),
+  preparado_para: z.preprocess(opcional, z.string().min(1).max(40).optional()).describe("Primeiro nome do cliente (opcional)"),
+  nome: z.preprocess(texto, z.string().min(3).max(80)).describe("Nome do corretor, como aparece no relatório"),
+  creci: z.preprocess((v) => (typeof v === "string" ? v.replace(/\s/g, "").toUpperCase() : v), z.string().regex(/^[0-9]{1,7}(-[FJ])?$/)).describe("Número do CRECI, ex.: 123456 ou 12345-J"),
+  creci_uf: z.preprocess((v) => (typeof v === "string" ? v.trim().toUpperCase() : v), z.enum(UFS)).describe("Estado do CRECI, ex.: SP"),
+  telefone: z.preprocess((v) => (typeof v === "string" ? v.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "") : v), z.string().regex(/^[0-9]{10,11}$/)).describe("Telefone com DDD"),
+  quer_premium: z.boolean().default(false).describe("Quer ser avisado quando o Premium para corretores abrir"),
+});
+export type DadosRelatorio = z.output<typeof ESQUEMA_RELATORIO>;
+
+/** Entrada de abrir_formulario_relatorio: o que o assistente já sabe; o resto a pessoa preenche. */
+export const ENTRADA_FORMULARIO = z.object({
+  predio_id: z.uuid().describe("id devolvido por buscar_predio"),
+  unidade: z.string().max(20).optional().describe("Número do apartamento, se a pessoa disse"),
+  preco_pedido: z.number().positive().optional().describe("Preço pedido no anúncio, em reais, se a pessoa disse"),
+  publico: z.enum(["comprador", "proprietario"]).optional().describe("Para quem é o relatório, se a pessoa disse"),
+  preparado_para: z.string().max(40).optional().describe("Primeiro nome do cliente, se a pessoa disse"),
+});
+
+/**
+ * Valida a entrada. Recebe: os argumentos crus. Devolve: os dados normalizados ou a lista de erros por campo.
+ */
+export function validarRelatorio(args: unknown): { ok: true; dados: DadosRelatorio } | { ok: false; erros: ErroDeCampo[] } {
+  const p = ESQUEMA_RELATORIO.safeParse(args);
+  if (p.success) return { ok: true, dados: p.data };
+  const campos = new Map<string, string>();
+  for (const i of p.error.issues) {
+    const campo = String(i.path[0] ?? "");
+    if (!campos.has(campo)) campos.set(campo, MENSAGEM_CAMPO[campo] ?? "Confira este campo.");
+  }
+  return { ok: false, erros: [...campos].map(([campo, mensagem]) => ({ campo: campo || null, mensagem })) };
+}
+
+/** Cota do mês. Recebe: cliente e conta. Devolve: usados e limite (nulo na conta Admin, sem cota). */
+export async function cotaDoMes(db: M2Client, clienteId: string): Promise<{ usados: number; limite: number | null }> {
+  const { data, error } = await db.rpc("m2_cota_relatorio", { p_cliente_id: clienteId, p_limite_basico: RELATORIO_POR_MES_BASICO, p_limite_pro: RELATORIO_POR_MES_PRO });
+  if (error) throw new Error(`Falha ao ler a cota: ${error.message}`);
+  const linha = data?.[0];
+  return { usados: linha?.usados ?? 0, limite: linha?.limite ?? null };
+}
+
+const formatarArea = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} m²`;
+
+/**
+ * Monta o formulário (sem gravar nada). Recebe: cliente, conta e o que o assistente já sabe. Devolve: o formulário
+ * com as plantas do prédio e os dados do corretor já guardados. Lança ErroRelatorio sem prédio ou sem cota.
+ */
+export async function montarFormularioRelatorio(db: M2Client, clienteId: string, args: z.output<typeof ENTRADA_FORMULARIO>, formularioId: string): Promise<Formulario> {
+  const [b, perfil, cota] = await Promise.all([
+    appraisalBuilding(db, args.predio_id),
+    db.from("m2_clientes").select("nome, creci, creci_uf, telefone, quer_premium_em").eq("id", clienteId).maybeSingle(),
+    cotaDoMes(db, clienteId),
+  ]);
+  if (!b) throw new ErroRelatorio(MENSAGENS_RELATORIO.predioNaoEncontrado);
+  if (perfil.error) throw new Error(`Falha ao ler o perfil: ${perfil.error.message}`);
+  if (cota.limite !== null && cota.usados >= cota.limite) throw new ErroRelatorio(MENSAGENS_RELATORIO.cotaEsgotada(cota.limite));
+  const p = perfil.data;
+  const plantas = b.plantas.filter((pl) => pl.area_privativa !== null && !pl.especial);
+  const campos: Campo[] = [
+    { tipo: "secao", nome: "s_imovel", rotulo: "O imóvel" },
+    { tipo: "texto", nome: "unidade", rotulo: "Apartamento (opcional)", dica: "O número acha a planta certa, ex.: 94.", max: 20 },
+    ...(plantas.length ? [{
+      tipo: "select" as const, nome: "planta_id", rotulo: "Planta", vazio: "A mais comum do prédio",
+      dica: "Usada quando o apartamento não é informado.",
+      opcoes: plantas.map((pl) => ({ valor: pl.id, rotulo: `${formatarArea(pl.area_privativa!)}${pl.quartos ? ` · ${pl.quartos} quartos` : ""}`, dica: ROTULO_SELO[pl.selo as Selo] ?? pl.selo })),
+    }] : []),
+    { tipo: "radio", nome: "publico", rotulo: "Para quem é o relatório", obrigatorio: true, opcoes: [
+      { valor: "comprador", rotulo: "Para quem vai comprar", dica: "preço provável e faixa" },
+      { valor: "proprietario", rotulo: "Para quem vai vender", dica: "preço provável e preço de anúncio" },
+    ] },
+    { tipo: "numero", nome: "preco_pedido", rotulo: "Preço pedido (R$, opcional)", dica: "Compara com o preço provável.", min: 1 },
+    { tipo: "texto", nome: "preparado_para", rotulo: "Preparado para (opcional)", dica: "Só o primeiro nome do cliente.", max: 40 },
+    { tipo: "secao", nome: "s_corretor", rotulo: "Seus dados (aparecem no relatório)" },
+    { tipo: "texto", nome: "nome", rotulo: "Seu nome", obrigatorio: true, max: 80 },
+    { tipo: "texto", nome: "creci", rotulo: "CRECI", obrigatorio: true, dica: "Só o número, ex.: 123456 ou 12345-J.", max: 9 },
+    { tipo: "select", nome: "creci_uf", rotulo: "Estado do CRECI", obrigatorio: true, opcoes: UFS.map((u) => ({ valor: u, rotulo: u })) },
+    { tipo: "telefone", nome: "telefone", rotulo: "Telefone com DDD", obrigatorio: true, max: 20 },
+    { tipo: "marcar", nome: "quer_premium", rotulo: "Quero saber quando o Premium para corretores abrir" },
+  ];
+  const valores = Object.fromEntries(Object.entries({
+    unidade: args.unidade, publico: args.publico ?? "comprador", preco_pedido: args.preco_pedido === undefined ? undefined : String(Math.round(args.preco_pedido)),
+    preparado_para: args.preparado_para, nome: p?.nome ?? undefined, creci: p?.creci ?? undefined, creci_uf: p?.creci_uf ?? "SP",
+    telefone: p?.telefone ?? undefined, quer_premium: !!p?.quer_premium_em,
+  }).filter(([, v]) => v !== undefined)) as Formulario["valores"];
+  const restantes = cota.limite === null ? null : cota.limite - cota.usados;
+  return {
+    formulario_id: formularioId, acao: "relatorio", titulo: "Relatório do imóvel", campos, valores, botao: "Gerar relatório",
+    fixos: { predio_id: b.predio.id },
+    avisos: [
+      `${b.predio.endereco}${b.predio.bairro ? ` · ${b.predio.bairro}` : ""}`,
+      ...(restantes === null ? [] : [`Você ainda pode gerar ${restantes} ${restantes === 1 ? "relatório" : "relatórios"} este mês.`]),
+    ],
+  };
+}
+
+/** Prévia legível para o assistente sem formulário. Recebe: os dados normalizados. Devolve: o que o relatório vai levar. */
+export function previaRelatorio(d: DadosRelatorio) {
+  return {
+    predio_id: d.predio_id, unidade: d.unidade ?? null, planta_id: d.planta_id ?? null,
+    publico: d.publico === "comprador" ? "para quem vai comprar" : "para quem vai vender",
+    preco_pedido: d.preco_pedido ?? null, preparado_para: d.preparado_para ?? null,
+    corretor: { nome: d.nome, creci: `CRECI ${d.creci}/${d.creci_uf}`, telefone: d.telefone },
+    quer_premium: d.quer_premium,
+  };
+}
+
+/** Link público do relatório. */
+export const linkRelatorio = (codigo: string) => `${siteOrigin()}/r/${codigo}`;
+
+/** Código do link (regra 11.29): base64url de 16 bytes aleatórios. */
+export function novoCodigo(): string {
+  const codigo = randomBytes(16).toString("base64url");
+  if (codigo.length !== RELATORIO_CODIGO_TAMANHO) throw new Error("Código do relatório com tamanho inesperado.");
+  return codigo;
+}
+
+type ParaRelatorio = { vendas?: { data: string; unidade: string | null; valor_total: number; valor_corrigido?: number | null; area_privativa: number | null; selo_area: string; m2_privativo: number | null; m2_privativo_corrigido?: number | null; planta_id?: string | null; fora_da_curva?: boolean }[] };
+
+/**
+ * Foto dos dados (regra 11.29): a avaliação de hoje e as vendas do prédio, já com os rótulos dos selos. Recebe: cliente,
+ * dados e contexto. Devolve: o JSON gravado em m2_relatorios.dados. Lança ErroRelatorio quando não dá para estimar.
+ */
+export async function fotoDosDados(db: M2Client, d: DadosRelatorio, ctx: ContextoMcp, agora = new Date()): Promise<Record<string, unknown>> {
+  const b = await appraisalBuilding(db, d.predio_id);
+  if (!b) throw new ErroRelatorio(MENSAGENS_RELATORIO.predioNaoEncontrado, "predio_id");
+  const planta = d.planta_id ? b.plantas.find((pl) => pl.id === d.planta_id) : undefined;
+  if (d.planta_id && !planta) throw new ErroRelatorio(MENSAGEM_CAMPO.planta_id!, "planta_id");
+  const [aval, vendasPredio] = await Promise.all([
+    runTool(db, "avaliar_apartamento", { predio_id: d.predio_id, unidade: d.unidade, area_privativa: d.unidade ? undefined : planta?.area_privativa ?? undefined, preco_pedido: d.preco_pedido }, ctx),
+    runTool(db, "vendas_predio", { predio_id: d.predio_id, meses: MCP_VENDAS_MESES_PADRAO }, ctx),
+  ]);
+  if (!aval.avaliacao) throw new ErroRelatorio(MENSAGENS_RELATORIO.semAvaliacao);
+  const vendas = ((vendasPredio as ParaRelatorio).vendas ?? []).filter((v) => !v.fora_da_curva);
+  // A planta da avaliação: a escolhida, senão a de mesma área que a avaliação usou (a da unidade ou a mais comum).
+  const areaUsada = (aval.planta as { area_privativa?: number } | undefined)?.area_privativa;
+  const plantaUsada = d.planta_id ?? b.plantas.find((pl) => pl.area_privativa !== null && pl.area_privativa === areaUsada)?.id ?? null;
+  // Regra 11.29: da mesma planta primeiro (quando conhecida), depois as outras do prédio; cada grupo da mais recente.
+  const ordenadas = [...vendas].sort((x, y) => Number(y.planta_id === plantaUsada && !!plantaUsada) - Number(x.planta_id === plantaUsada && !!plantaUsada) || y.data.localeCompare(x.data));
+  const { resumo_whatsapp: _w, calibracao: _c, vendas_base: _v, ...avaliacao } = aval;
+  return withSealLabels({
+    gerado_em: agora.toISOString(),
+    imovel: { predio_id: b.predio.id, endereco: titleCase(b.predio.endereco), bairro: b.predio.bairro, nome: aval.nome ?? null, ano_construcao: b.predio.ano_construcao, pavimentos: b.predio.qtd_pavimentos, unidades: b.predio.total_unidades },
+    avaliacao,
+    vendas_predio: {
+      meses: MCP_VENDAS_MESES_PADRAO, total: vendas.length, mediana: (vendasPredio as { mediana?: unknown }).mediana ?? null,
+      lista: ordenadas.slice(0, RELATORIO_VENDAS_LISTADAS).map(({ planta_id, ...v }) => ({ ...v, mesma_planta: !!plantaUsada && planta_id === plantaUsada })),
+    },
+    aviso: MENSAGENS_RELATORIO.aviso,
+  }) as Record<string, unknown>;
+}
+
+/**
+ * Gera o relatório: guarda os dados do corretor, tira a foto dos dados e grava com o código (cota no banco, regra 11.29).
+ * Recebe: cliente, conta, dados validados e contexto. Devolve: a resposta do salvar (com o link) e o texto para WhatsApp.
+ */
+export async function gerarRelatorio(db: M2Client, clienteId: string, d: DadosRelatorio, ctx: ContextoMcp): Promise<RespostaSalvar & { ok: true; codigo: string; texto_whatsapp: string }> {
+  const salvo = await db.rpc("m2_salva_corretor", { p_cliente_id: clienteId, p_nome: d.nome, p_creci: d.creci, p_creci_uf: d.creci_uf, p_telefone: d.telefone, p_quer_premium: d.quer_premium });
+  if (salvo.error) throw new Error(`Falha ao guardar os dados do corretor: ${salvo.error.message}`);
+  const dados = await fotoDosDados(db, d, ctx);
+  const codigo = novoCodigo();
+  const { data, error } = await db.rpc("m2_cria_relatorio", {
+    p_cliente_id: clienteId, p_codigo: codigo, p_predio_id: d.predio_id, p_planta_id: d.planta_id ?? (null as unknown as string), p_unidade: d.unidade ?? (null as unknown as string),
+    p_publico: d.publico, p_preco_pedido: d.preco_pedido ?? (null as unknown as number), p_preparado_para: d.preparado_para ?? (null as unknown as string),
+    p_corretor: { nome: d.nome, creci: d.creci, creci_uf: d.creci_uf, telefone: d.telefone }, p_dados: dados as never,
+    p_limite_basico: RELATORIO_POR_MES_BASICO, p_limite_pro: RELATORIO_POR_MES_PRO,
+  });
+  if (error) throw new Error(`Falha ao gravar o relatório: ${error.message}`);
+  const r = data?.[0];
+  if (!r?.permitido) throw new ErroRelatorio(MENSAGENS_RELATORIO.cotaEsgotada(r?.limite ?? RELATORIO_POR_MES_BASICO));
+  const endereco = (dados.imovel as { endereco: string }).endereco;
+  const url = linkRelatorio(codigo);
+  const ola = d.preparado_para ? `Oi, ${d.preparado_para}! ` : "";
+  return {
+    ok: true, codigo, resumo: MENSAGENS_RELATORIO.pronto(endereco, r.usados, r.limite), link: { rotulo: "Abrir relatório", url },
+    texto_whatsapp: `${ola}Preparei um relatório do apartamento em ${endereco}, com as vendas registradas na Prefeitura e o preço provável: ${url}`,
+  };
+}
+
+/** meus_relatorios. Recebe: cliente e conta. Devolve: os últimos relatórios (com link) e a cota do mês. */
+export async function meusRelatorios(db: M2Client, clienteId: string) {
+  const [lista, cota] = await Promise.all([
+    db.rpc("m2_relatorios_do_cliente", { p_cliente_id: clienteId, p_limite: RELATORIO_LISTADOS }),
+    cotaDoMes(db, clienteId),
+  ]);
+  if (lista.error) throw new Error(`Falha ao ler os relatórios: ${lista.error.message}`);
+  return {
+    relatorios: (lista.data ?? []).map((r) => ({ ...r, url: linkRelatorio(r.codigo) })),
+    cota_do_mes: cota,
+  };
+}
+
+/** apagar_relatorio. Recebe: cliente, conta e o código (ou o link). Devolve: a mensagem; lança ErroRelatorio se não é da conta. */
+export async function apagarRelatorio(db: M2Client, clienteId: string, codigoOuLink: string): Promise<string> {
+  const codigo = codigoOuLink.trim().split("/").pop()!.split("?")[0]!;
+  const { data, error } = await db.rpc("m2_apaga_relatorio", { p_cliente_id: clienteId, p_codigo: codigo });
+  if (error) throw new Error(`Falha ao apagar o relatório: ${error.message}`);
+  if (!data) throw new ErroRelatorio(MENSAGENS_RELATORIO.naoEncontrado);
+  return MENSAGENS_RELATORIO.apagado;
+}

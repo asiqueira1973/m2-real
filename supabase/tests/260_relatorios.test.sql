@@ -1,7 +1,7 @@
--- Épico 8.26 (regra 11.28): relatório do imóvel. Perfil do corretor, cota do mês por categoria, foto gravada,
+-- Épico 8.26 (regra 11.29): relatório do imóvel. Perfil do corretor, cota do mês por categoria, foto gravada,
 -- leitura pelo código, apagar e nenhum acesso pela API.
 begin;
-select plan(18);
+select plan(19);
 
 insert into public.m2_clientes (id, google_sub, email, categoria) values
   ('00000000-0000-0000-0000-0000000026c1', 'sub-260-1', 'basico@exemplo.com', 'basico'),
@@ -47,6 +47,7 @@ select is((select dados #>> '{imovel,endereco}' from public.m2_relatorio_por_cod
 select is(public.m2_apaga_relatorio('00000000-0000-0000-0000-0000000026c2', 'aaaaaaaaaaaaaaaaaaaaa1'), false, 'outra conta não apaga');
 select is(public.m2_apaga_relatorio('00000000-0000-0000-0000-0000000026c1', 'aaaaaaaaaaaaaaaaaaaaa1'), true, 'a dona apaga');
 select is((select count(*)::int from public.m2_relatorio_por_codigo('aaaaaaaaaaaaaaaaaaaaa1')), 0, 'apagado não abre mais');
+select is((select usados from public.m2_cota_relatorio('00000000-0000-0000-0000-0000000026c1', 3, 30)), 2, 'apagar não devolve a cota do mês');
 
 -- Nenhum acesso pela API
 set local role anon;

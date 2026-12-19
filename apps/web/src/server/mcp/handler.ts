@@ -9,8 +9,10 @@ import { createMcpHandler } from "mcp-handler";
 import { after } from "next/server";
 import { toolCalls, track } from "@/server/eventos/visao";
 import { bearerFrom, isToolCall, tooManyRequests, touchKey, unauthorized, verifyCredential, type Credencial } from "./auth";
-import { contextoMcp, currentContext } from "./contexto";
+import { modoUi, suporteAUi } from "./capacidades";
+import { contextoMcp, currentContext, type ContextoMcp } from "./contexto";
 import { DESCRICOES, ESQUEMAS, runTool, TITULOS } from "./ferramentas";
+import { registrarFerramentasDoRelatorio } from "./relatorio-ferramentas";
 import { withSealLabels } from "./rotulos";
 import { INSTRUCOES_MCP } from "./sobre";
 
@@ -27,6 +29,8 @@ const mcp = createMcpHandler(
         return { content: [{ type: "text" as const, text: JSON.stringify(resposta, null, 2) }] };
       });
     }
+    // 8.26: o servidor é criado a cada requisição, dentro do contexto; as ferramentas do relatório dependem da conta e do formulário.
+    registrarFerramentasDoRelatorio(server, currentContext());
   },
   { serverInfo: { name: "Fechou por Quanto", version: "1.0.0" }, instructions: INSTRUCOES_MCP },
 );
@@ -55,7 +59,30 @@ export async function mcpHandler(request: Request): Promise<Response> {
     });
   }
   // 11.24: o token de quem consultou chega às ferramentas (fila de calibração); a chave do painel não enfileira.
-  return contextoMcp.run({ tokenId: credencial.tipo === "token" ? credencial.id : null }, () => mcp(request));
+  // 8.26: com token, a conta e o modo de formulário.
+  const ctx: ContextoMcp = credencial.tipo === "token" ? { tokenId: credencial.id, ...(await tokenAccount(db, credencial.id, corpo)) } : { tokenId: null, clienteId: null, ui: "nao" };
+  return contextoMcp.run(ctx, () => mcp(request));
+}
+
+/**
+ * Conta do token e modo de formulário (épico 8.26). O initialize de 2025 diz uma vez se o assistente mostra
+ * formulários; a resposta fica em m2_tokens_mcp.ui_cliente para os requests seguintes (o servidor é stateless).
+ * Recebe: cliente, token e corpo do request. Devolve: clienteId e ui. Falha de leitura: sem conta (só as ferramentas de consulta).
+ */
+async function tokenAccount(db: ReturnType<typeof createServiceClient>, tokenId: string, corpo: unknown): Promise<Pick<ContextoMcp, "clienteId" | "ui">> {
+  const dito = suporteAUi(corpo);
+  const { data, error } = await db.from("m2_tokens_mcp").select("cliente_id, ui_cliente").eq("id", tokenId).maybeSingle();
+  if (error) {
+    console.error(`Conta do token indisponível: ${error.message}`);
+    return { clienteId: null, ui: modoUi(dito, null) };
+  }
+  const linha = data as { cliente_id: string | null; ui_cliente: string | null } | null;
+  if (dito !== "desconhecido" && dito !== linha?.ui_cliente) {
+    // Só quando muda (quase sempre no initialize): uma escrita curta, antes da resposta, para o tools/list seguinte já ler.
+    const r = await db.from("m2_tokens_mcp").update({ ui_cliente: dito }).eq("id", tokenId);
+    if (r.error) console.error(`Falha ao guardar o modo de formulário: ${r.error.message}`);
+  }
+  return { clienteId: linha?.cliente_id ?? null, ui: modoUi(dito, linha?.ui_cliente ?? null) };
 }
 
 /**

@@ -1,0 +1,128 @@
+/**
+ * Relatório do imóvel (regra 11.29; épico 8.26): o corpo da página, usado em /r/<código> e no exemplo do site
+ * (/relatorio-exemplo). Servidor: desenha o QR do link em SVG. Recebe: a linha gravada, o link e se é o exemplo.
+ * Devolve: a página, pronta para imprimir em A4.
+ */
+import { Geist } from "next/font/google";
+import QRCode from "qrcode";
+import { siteOrigin } from "@/server/oauth/server";
+import { Imprimir } from "./imprimir";
+import { paginaRelatorio, type LinhaRelatorio } from "./modelo";
+import s from "./relatorio.module.css";
+
+const geist = Geist({ subsets: ["latin"], variable: "--font-display" });
+
+export async function Relatorio({ linha, url, exemplo = false }: { linha: LinhaRelatorio; url: string; exemplo?: boolean }) {
+  const p = paginaRelatorio(linha);
+  const qr = await QRCode.toString(url, { type: "svg", margin: 0, errorCorrectionLevel: "M" });
+
+  return (
+    <div className={`${s.pagina} ${geist.variable}`}>
+      <div className={s.barra}>
+        <a href={siteOrigin()} className={s.marca}>Fechou por Quanto</a>
+        <Imprimir className={s.botao} />
+      </div>
+
+      <main className={s.folha}>
+        {exemplo ? <p className={s.exemplo}>Exemplo com números reais. O corretor gera o dele pelo assistente, com o nome, o CRECI e o telefone dele. <strong>Premium para corretores em breve.</strong></p> : null}
+        <header className={s.topo}>
+          <p className={s.kicker}>Relatório do imóvel · {p.publico}</p>
+          <h1 className={s.titulo}>{p.titulo}</h1>
+          <p className={s.endereco}>{p.endereco}</p>
+          <p className={s.meta}>{p.preparadoPara ? <>Preparado para <strong>{p.preparadoPara}</strong> · </> : null}{p.data}</p>
+        </header>
+
+        <section className={s.corretor} aria-label="Corretor">
+          <div>
+            <p className={s.rotulo}>Corretor</p>
+            <p className={s.corretorNome}>{p.corretor.nome}</p>
+            <p className={s.meta}>{p.corretor.creci} · <a href={p.corretor.whatsapp}>{p.corretor.telefone}</a></p>
+          </div>
+          <p className={s.nota}>CRECI informado pelo corretor.</p>
+        </section>
+
+        <section className={s.bloco}>
+          <h2 className={s.h2}>O apartamento</h2>
+          <p>{p.apto.join(" · ")} <span className={s.selo}>Área {p.seloArea}</span></p>
+          {p.fichas.length ? <p className={s.meta}>{p.fichas.join(" · ")}</p> : null}
+        </section>
+
+        <section className={`${s.bloco} ${s.preco}`}>
+          <h2 className={s.h2}>Quanto vale</h2>
+          <p className={s.valor}>{p.preco.provavel}</p>
+          <p className={s.faixa}>Faixa provável {p.preco.faixa} · {p.preco.m2}</p>
+          <p className={s.meta}>{p.preco.base}</p>
+          <p className={s.meta}><strong>{p.preco.confianca}.</strong> {p.preco.motivo}</p>
+          {p.pedido ? (
+            <div className={s.compara}>
+              <p className={s.rotulo}>Preço pedido</p>
+              <p className={s.valorMenor}>{p.pedido.valor}</p>
+              <p className={s.meta}>{p.pedido.texto}</p>
+            </div>
+          ) : null}
+          {p.anuncio ? (
+            <div className={s.compara}>
+              <p className={s.rotulo}>Preço de anúncio sugerido</p>
+              <p className={s.valorMenor}>{p.anuncio.valor}</p>
+              <p className={s.meta}>{p.anuncio.texto}</p>
+            </div>
+          ) : null}
+        </section>
+
+        {p.vendas.linhas.length ? (
+          <section className={s.bloco}>
+            <h2 className={s.h2}>{p.vendas.titulo}</h2>
+            <p className={s.meta}>Valores declarados na transferência (ITBI da Prefeitura de São Paulo), sem correção. {p.vendas.total > p.vendas.linhas.length ? `As ${p.vendas.linhas.length} primeiras de ${p.vendas.total}.` : ""}</p>
+            <div className={s.tabelaRolagem}>
+              <table className={s.tabela}>
+                <thead><tr><th>Data</th><th>Unidade</th><th className={s.n}>Valor</th><th className={s.n}>Área privativa</th><th className={s.n}>m²</th><th>Selo da área</th></tr></thead>
+                <tbody>
+                  {p.vendas.linhas.map((v, i) => (
+                    <tr key={i} className={v.mesmaPlanta ? s.destaque : undefined}>
+                      <td>{v.data}</td><td>{v.unidade}</td><td className={s.n}>{v.valor}</td><td className={s.n}>{v.area}</td><td className={s.n}>{v.m2}</td><td>{v.selo}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ) : null}
+
+        {p.historia || p.liquidez.length ? (
+          <section className={s.bloco}>
+            <h2 className={s.h2}>O prédio</h2>
+            {p.historia ? <p>{p.historia}</p> : null}
+            {p.liquidez.map((t) => <p key={t} className={s.meta}>{t}</p>)}
+          </section>
+        ) : null}
+
+        {p.emVolta.length ? (
+          <section className={s.bloco}>
+            <h2 className={s.h2}>Em volta</h2>
+            {p.emVolta.map((e) => (
+              <div key={e.titulo} className={s.emVolta}>
+                <h3 className={s.h3}>{e.titulo}</h3>
+                <p>{e.texto}</p>
+                {e.fonte ? <p className={s.fonte}>Fonte: {e.fonte}.</p> : null}
+              </div>
+            ))}
+          </section>
+        ) : null}
+
+        <footer className={s.fontes}>
+          <div>
+            <h2 className={s.h2}>Fontes e método</h2>
+            <p className={s.meta}>Vendas do ITBI da Prefeitura de São Paulo; área do IPTU (GeoSampa) com a área privativa calibrada por anúncios e editais; correção pelo IPCA (IBGE). O selo diz quanto a área privativa é confiável: Confirmada, Calibrada, Indicativa, Estimada ou Sem dado.</p>
+            <p className={s.aviso}>{p.aviso}</p>
+          </div>
+          <div className={s.qr}>
+            <div className={s.qrImg} aria-label="QR code do link deste relatório" dangerouslySetInnerHTML={{ __html: qr }} />
+            <p className={s.fonte}>{url.replace(/^https?:\/\//, "")}</p>
+          </div>
+        </footer>
+
+        <p className={s.rodape}>Gerado com o <a href={siteOrigin()}>Fechou por Quanto</a>, a base de vendas reais de apartamentos de São Paulo dentro do seu assistente de inteligência artificial. <strong>Premium para corretores em breve.</strong></p>
+      </main>
+    </div>
+  );
+}

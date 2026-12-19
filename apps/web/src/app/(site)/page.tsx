@@ -1,14 +1,17 @@
 /**
  * [Público] Site do Fechou por Quanto (épico 8.11; seção 10): explica o produto em linguagem de
  * negócio, mostra uma conversa de exemplo com vendas reais do ITBI, o que o diferencia dos sites de preço (o primeiro
- * com MCP; 19/12/2026), os selos (11.9), perguntas de
+ * com MCP; 19/12/2026), o relatório para corretores (teaser do Premium; 8.26), os selos (11.9), perguntas de
  * exemplo, o quadro de fontes com os registros e o ritmo de cada uma, os bairros cobertos com as vendas de 24 meses, o "Teste aqui" (8.13) e o resumo de como conectar. Relido uma vez por dia.
  */
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { RELATORIO_POR_MES_BASICO } from "@m2-real/ingestao/regras";
+import { RELATORIO_EXEMPLO } from "@/features/relatorio/exemplo";
+import { paginaRelatorio } from "@/features/relatorio/modelo";
 import {
-  ATUALIZACAO, BAIRROS, COMO_FUNCIONA, CONECTAR, CONVERSA, DIFERENCIAL, ENDERECO_MCP, FAQ, FONTES, HERO, PAGINA_CONECTAR, PERGUNTAS, PROBLEMA, SELOS, TESTE,
+  ATUALIZACAO, BAIRROS, COMO_FUNCIONA, CONECTAR, CONVERSA, CORRETORES, DIFERENCIAL, ENDERECO_MCP, FAQ, FONTES, HERO, PAGINA_CONECTAR, PERGUNTAS, PROBLEMA, SELOS, TESTE,
 } from "@/features/site/conteudo";
 import { Copiar } from "@/features/site/copiar";
 import { TesteEndereco } from "@/features/site/teste";
@@ -26,6 +29,8 @@ export const metadata: Metadata = {
 
 const numero = new Intl.NumberFormat("pt-BR");
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+/** Épico 8.26: o cartão do relatório de exemplo no teaser para corretores (números reais da Alameda Jauaperi, 185). */
+const exemplo = paginaRelatorio(RELATORIO_EXEMPLO);
 
 /** "2026-10-06" → "6 de outubro de 2026". */
 function dataPorExtenso(iso: string): string {
@@ -98,6 +103,32 @@ export default async function SitePage() {
             </tbody>
           </table>
           <div className={s.acoes}><Link href="/conectar" className={s.botao}>{DIFERENCIAL.acao}</Link></div>
+        </div>
+      </section>
+
+      <section id="corretores" className={s.secao}>
+        <div className={`${s.wrap} ${s.duas}`}>
+          <div>
+            <p className={s.rotulo}>{CORRETORES.rotulo}</p>
+            <h2 className={`${s.display} ${s.titulo}`}>{CORRETORES.titulo[0]} <span className={s.tituloCinza}>{CORRETORES.titulo[1]}</span></h2>
+            <p className={s.lead} style={{ marginBottom: 24 }}>{CORRETORES.texto(RELATORIO_POR_MES_BASICO)}</p>
+            <ul className={s.listaCorretor}>{CORRETORES.itens.map((i) => <li key={i}>{i}</li>)}</ul>
+            <div className={s.acoes}><Link href="/relatorio-exemplo" className={s.botao}>{CORRETORES.acao}</Link></div>
+          </div>
+          <div className={s.relatorioCard} aria-label="Exemplo de relatório">
+            <p className={s.relatorioPedido}>{CORRETORES.pedido}</p>
+            <div className={s.relatorioFolha}>
+              <p className={s.relatorioKicker}>Relatório do imóvel · Para quem vai comprar</p>
+              <p className={`${s.display} ${s.relatorioTitulo}`}>{exemplo.titulo}</p>
+              <p className={s.relatorioMeta}>{exemplo.endereco} · {exemplo.apto.join(" · ")}</p>
+              <p className={s.relatorioRotulo}>Preço provável</p>
+              <p className={`${s.display} ${s.relatorioValor}`}>{exemplo.preco.provavel}</p>
+              <p className={s.relatorioMeta}>Faixa {exemplo.preco.faixa} · {exemplo.preco.m2}</p>
+              <p className={s.relatorioMeta}>{exemplo.preco.base}</p>
+              <p className={s.relatorioCorretor}>Seu nome · CRECI · telefone</p>
+            </div>
+            <p className={s.legenda}>{CORRETORES.aviso}</p>
+          </div>
         </div>
       </section>
 

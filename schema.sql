@@ -2226,7 +2226,7 @@ CREATE TABLE IF NOT EXISTS "public"."m2_relatorios" (
 ALTER TABLE "public"."m2_relatorios" OWNER TO "postgres";
 
 
-COMMENT ON TABLE "public"."m2_relatorios" IS 'Relatórios do imóvel gerados pelo corretor (8.26; regra 11.28): a foto dos números na geração, aberta por /r/<codigo>. Só o servidor lê e grava.';
+COMMENT ON TABLE "public"."m2_relatorios" IS 'Relatórios do imóvel gerados pelo corretor (8.26; regra 11.29): a foto dos números na geração, aberta por /r/<codigo>. Só o servidor lê e grava.';
 
 
 

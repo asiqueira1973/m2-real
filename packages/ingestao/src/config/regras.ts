@@ -675,3 +675,28 @@ export const OCORRENCIAS_RUBRICAS_CELULAR = {
  * ou faltou arquivo, e a carga para em vez de gravar nomes sem saber se a firma é de uma pessoa só.
  */
 export const RECEITA_EMPRESAS_ACHADAS_MIN = 0.95;
+
+// ---------------------------------------------------------------------------
+// Épico 8.26 — Relatório do imóvel para o cliente (regra 11.29).
+// ---------------------------------------------------------------------------
+
+/** Regra 11.29: relatórios por mês (horário de São Paulo) numa conta Básico, durante o teaser do Premium (decisão do usuário, 19/12/2026). */
+export const RELATORIO_POR_MES_BASICO = 3;
+
+/** Regra 11.29: relatórios por mês numa conta Pro, o futuro Premium (decisão do usuário, 19/12/2026). A conta Admin não tem cota. */
+export const RELATORIO_POR_MES_PRO = 30;
+
+/** Regra 11.29: vendas registradas listadas no relatório (da mesma planta primeiro, depois do prédio). */
+export const RELATORIO_VENDAS_LISTADAS = 10;
+
+/** Regra 11.29: tamanho do código do link /r/<código> (base64url de 16 bytes aleatórios, 128 bits). */
+export const RELATORIO_CODIGO_TAMANHO = 22;
+
+/** Épico 8.26: relatórios devolvidos por meus_relatorios. */
+export const RELATORIO_LISTADOS = 20;
+
+/** Épico 8.26: validade, em segundos, da prévia do assistente sem formulário (token HMAC, padrão do Reuna). */
+export const PREVIA_SEGUNDOS = 600;
+
+/** Épico 8.26: tamanho máximo do HTML do formulário do chat embutido no servidor (300 KB, padrão do Reuna). */
+export const FORMULARIO_HTML_MAX_BYTES = 300 * 1024;

@@ -39,6 +39,27 @@ export const DIFERENCIAL = {
   acao: "Conectar em três minutos",
 } as const;
 
+/**
+ * Para corretores (épico 8.26): o relatório do imóvel como teaser do Premium (decisão do usuário, 19/12/2026:
+ * "usar como um teaser para o lançamento do plano, como um em breve"). Números do cartão: o exemplo real da
+ * Alameda Jauaperi, 185 (features/relatorio/exemplo.ts). A cota vem de regras.ts (regra 11.29).
+ */
+export const CORRETORES = {
+  rotulo: "Para corretores · Premium em breve",
+  titulo: ["Peça o relatório na conversa.", "Mande o link para o cliente."],
+  texto: (porMes: number) =>
+    `Diga ao assistente o prédio e o apartamento. Um formulário confirma seus dados e, em segundos, sai um relatório com o seu nome, o seu CRECI e o seu telefone: preço provável, faixa, as vendas registradas na Prefeitura, a história do prédio e o que há em volta. Abre no celular do cliente e vira PDF. Hoje são ${porMes} relatórios por mês em toda conta; o Premium para corretores vem em breve, com mais perguntas e mais relatórios.`,
+  itens: [
+    "Preço provável e faixa, com as vendas que sustentam o número",
+    "Para quem compra ou para quem vende, com o preço pedido comparado",
+    "Escolas, comércio, ocorrências e quem mora em volta",
+    "Link que não expira, QR code e PDF em A4",
+  ],
+  pedido: "Faz um relatório do apartamento de 153 m² da Alameda Jauaperi, 185 para o meu cliente.",
+  acao: "Ver um relatório de exemplo",
+  aviso: "Estimativa de mercado com vendas reais do ITBI. Não é laudo nem PTAM.",
+} as const;
+
 /** Mock da conversa do hero: dados reais do ITBI, sem o número da unidade. */
 export const CONVERSA = {
   pergunta: "Por quanto foram vendidos os últimos apartamentos da Rua João Ramalho, 586?",

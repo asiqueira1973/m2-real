@@ -87,6 +87,45 @@ describe("mcpHandler (6.3; 11.22)", () => {
       expect(JSON.stringify(f.inputSchema), f.name).not.toMatch(/"(anyOf|oneOf|nullable)"/);
     }
   });
+  it("8.26: conta com formulário vê abrir_formulario e salvar (só do formulário) e o recurso ui://; sem formulário, registrar_relatorio", async () => {
+    const lerJson = async (r: Response) => { const t = await r.text(); return JSON.parse(t.trim().startsWith("{") ? t : t.split("\n").find((l) => l.startsWith("data: "))!.slice(6)); };
+    const nomes = async () => ((await lerJson(await mcpHandler(pedido("fpq_mcp_valido", TOOLS_LIST)))).result.tools as { name: string; annotations: Record<string, unknown>; title: string; _meta?: { ui?: { visibility?: string[] } } }[]);
+    token = { id: "t", m2_clientes: { bloqueado_em: null }, cliente_id: "c1", ui_cliente: "sim" };
+    const comUi = await nomes();
+    expect(comUi.map((f) => f.name)).toEqual(expect.arrayContaining(["abrir_formulario_relatorio", "salvar_relatorio", "meus_relatorios", "apagar_relatorio"]));
+    expect(comUi.map((f) => f.name)).not.toContain("registrar_relatorio");
+    expect(comUi.find((f) => f.name === "salvar_relatorio")!._meta?.ui?.visibility).toEqual(["app"]);
+    for (const f of comUi) expect(f.annotations, f.name).toMatchObject({ title: f.title, readOnlyHint: expect.any(Boolean), destructiveHint: expect.any(Boolean), openWorldHint: false });
+    expect(comUi.find((f) => f.name === "apagar_relatorio")!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
+    const recursos = await lerJson(await mcpHandler(pedido("fpq_mcp_valido", { jsonrpc: "2.0", id: 4, method: "resources/list", params: {} })));
+    expect(recursos.result.resources[0].uri).toMatch(/^ui:\/\/fechouporquanto\/formulario-[0-9a-f]{12}\.html$/);
+
+    token = { id: "t", m2_clientes: { bloqueado_em: null }, cliente_id: "c1", ui_cliente: null };
+    const semUi = (await nomes()).map((f) => f.name);
+    expect(semUi).toEqual(expect.arrayContaining(["registrar_relatorio", "meus_relatorios", "apagar_relatorio"]));
+    expect(semUi).not.toContain("abrir_formulario_relatorio");
+
+    token = { id: "t", m2_clientes: { bloqueado_em: null }, cliente_id: null, ui_cliente: "sim" };
+    expect((await nomes()).map((f) => f.name)).not.toContain("meus_relatorios");
+  });
+  it("8.26: registrar_relatorio sem confirmar devolve a prévia e o token, sem gravar; com token errado, recusa", async () => {
+    process.env.SUPABASE_SERVICE_ROLE_KEY ??= "chave-de-teste";
+    token = { id: "t", m2_clientes: { bloqueado_em: null }, cliente_id: "c1", ui_cliente: "nao" };
+    rpcLinhas = [{ token_id: "t", permitido: true, espera_s: 0 }];
+    const args = { predio_id: "11111111-1111-4111-8111-111111111111", publico: "comprador", nome: "Ana Souza", creci: "12345", creci_uf: "SP", telefone: "11987654321" };
+    const chamar = async (a: Record<string, unknown>) => {
+      const r = await mcpHandler(pedido("fpq_mcp_valido", { jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "registrar_relatorio", arguments: a } }));
+      const t = await r.text();
+      return JSON.parse(t.trim().startsWith("{") ? t : t.split("\n").find((l) => l.startsWith("data: "))!.slice(6)).result;
+    };
+    const previa = await chamar(args);
+    expect(previa.structuredContent).toMatchObject({ ok: true, previa: { corretor: { creci: "CRECI 12345/SP" } }, token_previa: expect.stringMatching(/^\d+\.[0-9a-f]{64}$/) });
+    expect(rpc.mock.calls.map((c) => c[0])).toEqual(["m2_usa_token_mcp"]);
+    const recusa = await chamar({ ...args, nome: "Outra Pessoa", confirmar: true, token_previa: previa.structuredContent.token_previa });
+    expect(recusa.isError).toBe(true);
+    expect(recusa.content[0].text).toMatch(/prévia/);
+    expect(rpc.mock.calls.map((c) => c[0])).toEqual(["m2_usa_token_mcp", "m2_usa_token_mcp"]);
+  });
   it("chave do painel ativa passa e grava o último uso depois da resposta", async () => {
     chave = { id: "k", ativa: true };
     expect((await mcpHandler(pedido("chave-do-painel"))).status).toBe(200);
