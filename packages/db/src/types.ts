@@ -121,14 +121,14 @@ isOneToOne: false
                   ]
                 },"m2_clientes": {
                   Row: {
-                    "atualizado_em": string,"bloqueado_em": string | null,"categoria": Database["public"]['Enums']["m2_categoria_cliente"],"criado_em": string,"email": string,"google_sub": string,"id": string
+                    "atualizado_em": string,"bloqueado_em": string | null,"categoria": Database["public"]['Enums']["m2_categoria_cliente"],"creci": string | null,"creci_uf": string | null,"criado_em": string,"email": string,"google_sub": string,"id": string,"nome": string | null,"quer_premium_em": string | null,"telefone": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "atualizado_em"?: string,"bloqueado_em"?: string | null,"categoria"?: Database["public"]['Enums']["m2_categoria_cliente"],"criado_em"?: string,"email": string,"google_sub": string,"id"?: string
+                    "atualizado_em"?: string,"bloqueado_em"?: string | null,"categoria"?: Database["public"]['Enums']["m2_categoria_cliente"],"creci"?: string | null,"creci_uf"?: string | null,"criado_em"?: string,"email": string,"google_sub": string,"id"?: string,"nome"?: string | null,"quer_premium_em"?: string | null,"telefone"?: string | null
                   }
                   Update: {
-                    "atualizado_em"?: string,"bloqueado_em"?: string | null,"categoria"?: Database["public"]['Enums']["m2_categoria_cliente"],"criado_em"?: string,"email"?: string,"google_sub"?: string,"id"?: string
+                    "atualizado_em"?: string,"bloqueado_em"?: string | null,"categoria"?: Database["public"]['Enums']["m2_categoria_cliente"],"creci"?: string | null,"creci_uf"?: string | null,"criado_em"?: string,"email"?: string,"google_sub"?: string,"id"?: string,"nome"?: string | null,"quer_premium_em"?: string | null,"telefone"?: string | null
                   }
                   Relationships: [
                     
@@ -419,6 +419,38 @@ isOneToOne: false
       referencedColumns: ["cd_setor"]
     }
                   ]
+                },"m2_relatorios": {
+                  Row: {
+                    "apagado_em": string | null,"cliente_id": string,"codigo": string,"corretor": NonNullable<Json>,"criado_em": string,"dados": NonNullable<Json>,"id": string,"planta_id": string | null,"preco_pedido": number | null,"predio_id": string,"preparado_para": string | null,"publico": Database["public"]['Enums']["m2_publico_relatorio"],"unidade": string | null,"versao": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "apagado_em"?: string | null,"cliente_id": string,"codigo": string,"corretor": NonNullable<Json>,"criado_em"?: string,"dados": NonNullable<Json>,"id"?: string,"planta_id"?: string | null,"preco_pedido"?: number | null,"predio_id": string,"preparado_para"?: string | null,"publico": Database["public"]['Enums']["m2_publico_relatorio"],"unidade"?: string | null,"versao"?: number
+                  }
+                  Update: {
+                    "apagado_em"?: string | null,"cliente_id"?: string,"codigo"?: string,"corretor"?: NonNullable<Json>,"criado_em"?: string,"dados"?: NonNullable<Json>,"id"?: string,"planta_id"?: string | null,"preco_pedido"?: number | null,"predio_id"?: string,"preparado_para"?: string | null,"publico"?: Database["public"]['Enums']["m2_publico_relatorio"],"unidade"?: string | null,"versao"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "m2_relatorios_cliente_id_fkey"
+      columns: ["cliente_id"]
+isOneToOne: false
+      referencedRelation: "m2_clientes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "m2_relatorios_planta_id_fkey"
+      columns: ["planta_id"]
+isOneToOne: false
+      referencedRelation: "m2_plantas"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "m2_relatorios_predio_id_fkey"
+      columns: ["predio_id"]
+isOneToOne: false
+      referencedRelation: "m2_predios"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"m2_testes_site": {
                   Row: {
                     "criado_em": string,"ip_hash": string,"predio_id": string
@@ -441,14 +473,14 @@ isOneToOne: false
                   ]
                 },"m2_tokens_mcp": {
                   Row: {
-                    "cliente_id": string,"criado_em": string,"hash_token": string,"id": string,"oauth_cliente_id": string | null,"prefixo": string,"revogado_em": string | null,"ultimo_uso_em": string | null
+                    "cliente_id": string,"criado_em": string,"hash_token": string,"id": string,"oauth_cliente_id": string | null,"prefixo": string,"revogado_em": string | null,"ui_cliente": string | null,"ultimo_uso_em": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "cliente_id": string,"criado_em"?: string,"hash_token": string,"id"?: string,"oauth_cliente_id"?: string | null,"prefixo": string,"revogado_em"?: string | null,"ultimo_uso_em"?: string | null
+                    "cliente_id": string,"criado_em"?: string,"hash_token": string,"id"?: string,"oauth_cliente_id"?: string | null,"prefixo": string,"revogado_em"?: string | null,"ui_cliente"?: string | null,"ultimo_uso_em"?: string | null
                   }
                   Update: {
-                    "cliente_id"?: string,"criado_em"?: string,"hash_token"?: string,"id"?: string,"oauth_cliente_id"?: string | null,"prefixo"?: string,"revogado_em"?: string | null,"ultimo_uso_em"?: string | null
+                    "cliente_id"?: string,"criado_em"?: string,"hash_token"?: string,"id"?: string,"oauth_cliente_id"?: string | null,"prefixo"?: string,"revogado_em"?: string | null,"ui_cliente"?: string | null,"ultimo_uso_em"?: string | null
                   }
                   Relationships: [
                     {
@@ -593,7 +625,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "m2_apagar_cargas_inativas":
+            "m2_apaga_relatorio":
+{ Args: { "p_cliente_id": string,"p_codigo": string }; Returns: boolean
+                           },
+"m2_apagar_cargas_inativas":
 { Args: { "p_fonte": Database["public"]['Enums']["m2_fonte_vizinhanca"],"p_limite": number }; Returns: number
                            },
 "m2_aplicar_calibracao_plantas":
@@ -719,8 +754,18 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"m2_cota_relatorio":
+{ Args: { "p_cliente_id": string,"p_limite_basico": number,"p_limite_pro": number }; Returns: {
+              "limite": number,"usados": number
+            }[]
+                           },
 "m2_cria_codigo_oauth":
 { Args: { "p_cliente_id": string,"p_code_challenge": string,"p_codigo_hash": string,"p_oauth_cliente_id": string,"p_redirect_uri": string,"p_validade_s": number }; Returns: undefined
+                           },
+"m2_cria_relatorio":
+{ Args: { "p_cliente_id": string,"p_codigo": string,"p_corretor": Json,"p_dados": Json,"p_limite_basico": number,"p_limite_pro": number,"p_planta_id": string,"p_preco_pedido": number,"p_predio_id": string,"p_preparado_para": string,"p_publico": Database["public"]['Enums']["m2_publico_relatorio"],"p_unidade": string }; Returns: {
+              "limite": number,"permitido": boolean,"usados": number
+            }[]
                            },
 "m2_define_categoria_cliente":
 { Args: { "p_categoria": Database["public"]['Enums']["m2_categoria_cliente"],"p_cliente_id": string }; Returns: undefined
@@ -834,6 +879,19 @@ isOneToOne: false
 "m2_registra_teste_site":
 { Args: { "p_ip_hash": string,"p_janela_dias": number,"p_predio_id": string }; Returns: boolean
                            },
+"m2_relatorio_por_codigo":
+{ Args: { "p_codigo": string }; Returns: {
+              "codigo": string,"corretor": Json,"criado_em": string,"dados": Json,"preco_pedido": number,"preparado_para": string,"publico": Database["public"]['Enums']["m2_publico_relatorio"],"unidade": string,"versao": number
+            }[]
+                           },
+"m2_relatorios_do_cliente":
+{ Args: { "p_cliente_id": string,"p_limite": number }; Returns: {
+              "codigo": string,"criado_em": string,"endereco": string,"preparado_para": string,"publico": Database["public"]['Enums']["m2_publico_relatorio"]
+            }[]
+                           },
+"m2_salva_corretor":
+{ Args: { "p_cliente_id": string,"p_creci": string,"p_creci_uf": string,"p_nome": string,"p_quer_premium": boolean,"p_telefone": string }; Returns: undefined
+                           },
 "m2_substituir_fatores_referencia":
 { Args: { "linhas": Json }; Returns: number
                            },
@@ -863,7 +921,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "m2_categoria_cliente": "basico"|"pro"|"admin","m2_censo_metodo": "endereco"|"numero_vizinho"|"logradouro"|"cep","m2_finalidade_anuncio": "venda"|"aluguel","m2_fonte_dado": "itbi"|"iptu"|"anuncio"|"pagina_condominio"|"edital_leilao"|"revisao_manual"|"fator_referencia"|"calibracao","m2_fonte_vizinhanca": "escolas"|"comercios"|"ocorrencias","m2_grupo_comercio": "mercado"|"padaria"|"farmacia"|"restaurante_bar"|"academia","m2_motivo_revisao": "fator_incoerente"|"anuncios_divergentes"|"anuncio_ambiguo"|"planta_especial"|"venda_fora_da_curva"|"edital_divergente","m2_origem_bairro": "campo"|"cep"|"quadra"|"iptu","m2_papel_usuario": "admin","m2_rede_escola": "federal"|"estadual"|"municipal"|"particular","m2_selo_area": "confirmada"|"calibrada"|"indicativa"|"estimada"|"sem_dado","m2_status_casamento": "casado_planta"|"casado_predio"|"ambiguo"|"sem_predio"|"descartado","m2_status_casamento_edital": "casado_unidade"|"casado_predio"|"sem_predio"|"descartado","m2_status_execucao": "em_andamento"|"concluida"|"falhou"|"substituida","m2_tipo_unidade": "apartamento"|"vaga"|"outro"
+            "m2_categoria_cliente": "basico"|"pro"|"admin","m2_censo_metodo": "endereco"|"numero_vizinho"|"logradouro"|"cep","m2_finalidade_anuncio": "venda"|"aluguel","m2_fonte_dado": "itbi"|"iptu"|"anuncio"|"pagina_condominio"|"edital_leilao"|"revisao_manual"|"fator_referencia"|"calibracao","m2_fonte_vizinhanca": "escolas"|"comercios"|"ocorrencias","m2_grupo_comercio": "mercado"|"padaria"|"farmacia"|"restaurante_bar"|"academia","m2_motivo_revisao": "fator_incoerente"|"anuncios_divergentes"|"anuncio_ambiguo"|"planta_especial"|"venda_fora_da_curva"|"edital_divergente","m2_origem_bairro": "campo"|"cep"|"quadra"|"iptu","m2_papel_usuario": "admin","m2_publico_relatorio": "comprador"|"proprietario","m2_rede_escola": "federal"|"estadual"|"municipal"|"particular","m2_selo_area": "confirmada"|"calibrada"|"indicativa"|"estimada"|"sem_dado","m2_status_casamento": "casado_planta"|"casado_predio"|"ambiguo"|"sem_predio"|"descartado","m2_status_casamento_edital": "casado_unidade"|"casado_predio"|"sem_predio"|"descartado","m2_status_execucao": "em_andamento"|"concluida"|"falhou"|"substituida","m2_tipo_unidade": "apartamento"|"vaga"|"outro"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -979,7 +1037,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "m2_categoria_cliente": ["basico", "pro", "admin"],"m2_censo_metodo": ["endereco", "numero_vizinho", "logradouro", "cep"],"m2_finalidade_anuncio": ["venda", "aluguel"],"m2_fonte_dado": ["itbi", "iptu", "anuncio", "pagina_condominio", "edital_leilao", "revisao_manual", "fator_referencia", "calibracao"],"m2_fonte_vizinhanca": ["escolas", "comercios", "ocorrencias"],"m2_grupo_comercio": ["mercado", "padaria", "farmacia", "restaurante_bar", "academia"],"m2_motivo_revisao": ["fator_incoerente", "anuncios_divergentes", "anuncio_ambiguo", "planta_especial", "venda_fora_da_curva", "edital_divergente"],"m2_origem_bairro": ["campo", "cep", "quadra", "iptu"],"m2_papel_usuario": ["admin"],"m2_rede_escola": ["federal", "estadual", "municipal", "particular"],"m2_selo_area": ["confirmada", "calibrada", "indicativa", "estimada", "sem_dado"],"m2_status_casamento": ["casado_planta", "casado_predio", "ambiguo", "sem_predio", "descartado"],"m2_status_casamento_edital": ["casado_unidade", "casado_predio", "sem_predio", "descartado"],"m2_status_execucao": ["em_andamento", "concluida", "falhou", "substituida"],"m2_tipo_unidade": ["apartamento", "vaga", "outro"]
+            "m2_categoria_cliente": ["basico", "pro", "admin"],"m2_censo_metodo": ["endereco", "numero_vizinho", "logradouro", "cep"],"m2_finalidade_anuncio": ["venda", "aluguel"],"m2_fonte_dado": ["itbi", "iptu", "anuncio", "pagina_condominio", "edital_leilao", "revisao_manual", "fator_referencia", "calibracao"],"m2_fonte_vizinhanca": ["escolas", "comercios", "ocorrencias"],"m2_grupo_comercio": ["mercado", "padaria", "farmacia", "restaurante_bar", "academia"],"m2_motivo_revisao": ["fator_incoerente", "anuncios_divergentes", "anuncio_ambiguo", "planta_especial", "venda_fora_da_curva", "edital_divergente"],"m2_origem_bairro": ["campo", "cep", "quadra", "iptu"],"m2_papel_usuario": ["admin"],"m2_publico_relatorio": ["comprador", "proprietario"],"m2_rede_escola": ["federal", "estadual", "municipal", "particular"],"m2_selo_area": ["confirmada", "calibrada", "indicativa", "estimada", "sem_dado"],"m2_status_casamento": ["casado_planta", "casado_predio", "ambiguo", "sem_predio", "descartado"],"m2_status_casamento_edital": ["casado_unidade", "casado_predio", "sem_predio", "descartado"],"m2_status_execucao": ["em_andamento", "concluida", "falhou", "substituida"],"m2_tipo_unidade": ["apartamento", "vaga", "outro"]
           }
         }
 } as const

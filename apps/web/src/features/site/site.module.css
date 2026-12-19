@@ -204,3 +204,17 @@
   .comparativo td.comparativoNos { padding: 10px 12px; }
   .comparativoRotulo { display: block; font-size: 12px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-45); margin-bottom: 2px; }
 }
+
+/* Para corretores (épico 8.26): cartão do relatório de exemplo, teaser do Premium. */
+.listaCorretor { margin: 0 0 32px; padding-left: 18px; list-style: disc; color: var(--ink-70); }
+.listaCorretor li { margin-bottom: 6px; }
+.relatorioCard { display: grid; gap: 12px; }
+.relatorioPedido { justify-self: end; max-width: 30em; margin: 0; padding: 12px 16px; background: var(--ink); color: var(--bg); font-size: 15px; border-radius: 2px; }
+.relatorioFolha { background: #fff; border: 1px solid var(--line-strong); padding: 24px; font-variant-numeric: tabular-nums; }
+.relatorioFolha p { margin: 0 0 6px; }
+.relatorioKicker, .relatorioRotulo { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-45); }
+.relatorioRotulo { margin-top: 18px !important; }
+.relatorioTitulo { font-size: 26px; font-weight: 600; line-height: 1.1; }
+.relatorioValor { font-size: 40px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.05; }
+.relatorioMeta { font-size: 14px; color: var(--ink-70); }
+.relatorioCorretor { margin-top: 18px !important; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-45); }

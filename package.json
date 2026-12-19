@@ -18,7 +18,8 @@
     "ingestao": "npm run cli --workspace @m2-real/ingestao --",
     "db:advisors": "supabase db advisors --local --type all --level warn --fail-on warn",
     "db:schema": "supabase db dump --local -s public -f schema.sql",
-    "db:types": "npm run gen:types --workspace @m2-real/db"
+    "db:types": "npm run gen:types --workspace @m2-real/db",
+    "pretest": "npm run build:ui --workspace @m2-real/web"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

@@ -1,10 +1,10 @@
 /**
  * sitemap.xml (épico 8.11): as páginas públicas do site.
- * Recebe: nada. Devolve: as 4 URLs públicas (raiz, /conectar, /privacidade e /termos).
+ * Recebe: nada. Devolve: as URLs públicas (raiz, /conectar, o relatório de exemplo do 8.26, /privacidade e /termos).
  */
 import type { MetadataRoute } from "next";
 import { siteOrigin } from "@/server/oauth/server";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return ["", "/conectar", "/privacidade", "/termos"].map((p) => ({ url: `${siteOrigin()}${p}` }));
+  return ["", "/conectar", "/relatorio-exemplo", "/privacidade", "/termos"].map((p) => ({ url: `${siteOrigin()}${p}` }));
 }

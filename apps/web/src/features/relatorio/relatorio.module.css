@@ -1,0 +1,60 @@
+/*
+ * Relatório do imóvel (épico 8.26): mesma cara editorial do site (off-white, tinta quase preta, Geist nos títulos,
+ * Inter no texto, números tabulares), pensado para virar PDF em A4 pelo "Baixar PDF" (impressão do navegador).
+ */
+.pagina {
+  --bg: #fdfcfc; --ink: #0a0a0a; --ink-70: rgba(10, 10, 10, 0.7); --ink-50: rgba(10, 10, 10, 0.5);
+  --line: rgba(10, 10, 10, 0.12); --line-strong: rgba(10, 10, 10, 0.28); --link: #0071e3; --fundo-alt: #f4f2ef;
+  background: var(--bg); color: var(--ink); min-height: 100vh;
+  font-family: var(--font-sans), system-ui, sans-serif; font-size: 16px; line-height: 1.55;
+}
+.pagina a { color: var(--link); }
+.barra { position: sticky; top: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.marca { color: inherit !important; text-decoration: none; font-family: var(--font-display), sans-serif; font-weight: 600; letter-spacing: -0.01em; }
+.botao { height: 40px; padding: 0 18px; background: var(--ink); color: var(--bg); border: 0; border-radius: 2px; font: inherit; font-weight: 500; cursor: pointer; }
+.folha { max-width: 820px; margin: 0 auto; padding: 40px 16px 56px; }
+.exemplo { font-size: 14px; padding: 12px 16px; border: 1px solid var(--line-strong); margin: 0 0 24px; }
+.topo { border-bottom: 2px solid var(--ink); padding-bottom: 20px; margin-bottom: 20px; }
+.kicker, .rotulo { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-50); margin: 0 0 8px; }
+.titulo { font-family: var(--font-display), sans-serif; font-weight: 600; letter-spacing: -0.03em; font-size: clamp(30px, 6vw, 44px); line-height: 1.05; margin: 0 0 8px; overflow-wrap: anywhere; }
+.endereco { font-size: 18px; margin: 0 0 6px; }
+.meta { color: var(--ink-70); font-size: 14px; margin: 4px 0 0; }
+.nota, .fonte { color: var(--ink-50); font-size: 12px; margin: 6px 0 0; }
+.corretor { display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap; padding: 16px; background: var(--fundo-alt); margin-bottom: 8px; }
+.corretorNome { font-family: var(--font-display), sans-serif; font-size: 20px; font-weight: 600; margin: 0; }
+.bloco { border-bottom: 1px solid var(--line); padding: 24px 0; break-inside: avoid; }
+.bloco p { margin: 0 0 8px; }
+.h2 { font-family: var(--font-display), sans-serif; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; margin: 0 0 12px; }
+.h3 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+.selo { display: inline-block; margin-left: 8px; padding: 1px 8px; border: 1px solid var(--line-strong); font-size: 12px; color: var(--ink-70); }
+.valor { font-family: var(--font-display), sans-serif; font-weight: 600; font-size: clamp(36px, 8vw, 56px); letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.valorMenor { font-family: var(--font-display), sans-serif; font-weight: 600; font-size: 26px; font-variant-numeric: tabular-nums; margin: 0; }
+.faixa { font-size: 17px; font-variant-numeric: tabular-nums; }
+.compara { margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--line-strong); }
+.tabelaRolagem { overflow-x: auto; margin-top: 12px; }
+.tabela { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.tabela th { text-align: left; font-weight: 500; color: var(--ink-50); font-size: 12px; border-bottom: 1px solid var(--line-strong); padding: 6px 8px 6px 0; white-space: nowrap; }
+.tabela td { border-bottom: 1px solid var(--line); padding: 7px 8px 7px 0; white-space: nowrap; }
+.tabela .n { text-align: right; }
+.destaque td { font-weight: 600; }
+.emVolta { margin-top: 12px; }
+.fontes { display: grid; grid-template-columns: 1fr 132px; gap: 24px; padding: 24px 0; border-bottom: 1px solid var(--line); break-inside: avoid; }
+.aviso { font-size: 13px; font-weight: 500; margin: 12px 0 0; }
+.qr { text-align: center; }
+.qrImg svg { width: 120px; height: 120px; display: block; margin: 0 auto; }
+.qr .fonte { overflow-wrap: anywhere; }
+.rodape { font-size: 13px; color: var(--ink-70); margin: 20px 0 0; }
+@media (max-width: 560px) {
+  .fontes { grid-template-columns: 1fr; }
+  .qr { text-align: left; }
+  .qrImg svg { margin: 0; }
+}
+@media print {
+  @page { size: A4; margin: 14mm 14mm 16mm; }
+  .pagina { background: #fff; font-size: 11pt; }
+  .barra, .exemplo { display: none; }
+  .folha { max-width: none; padding: 0; }
+  .corretor { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .pagina a { color: inherit; text-decoration: none; }
+  .tabelaRolagem { overflow: visible; }
+}

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Fechou por Quanto</title>
+    <link rel="stylesheet" href="../shared/form.css" />
+  </head>
+  <body>
+    <main class="form" aria-busy="true">
+      <p id="titulo"></p>
+      <div id="avisos" class="avisos" hidden></div>
+      <form id="form" novalidate></form>
+      <p id="cancelado" class="cancelado" role="status" hidden></p>
+      <section id="sucesso" class="sucesso" role="status" hidden>
+        <h2 id="sucesso-titulo"></h2>
+        <p id="sucesso-resumo"></p>
+        <div id="sucesso-link" hidden>
+          <button type="button" id="abrir-link" class="primario"></button>
+          <p id="link-texto" class="link"></p>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,43 @@
+// Épico 8.26 (regra 11.29): a página /r/<código> lê a foto gravada e só formata (não recalcula).
+import { describe, expect, it } from "vitest";
+import { RELATORIO_EXEMPLO } from "./exemplo";
+import { paginaRelatorio, telefone } from "./modelo";
+
+describe("paginaRelatorio (11.29)", () => {
+  it("exemplo real (Alameda Jauaperi, 185): preço, faixa, base, corretor e vendas da mesma planta marcadas", () => {
+    const p = paginaRelatorio(RELATORIO_EXEMPLO);
+    expect(p.titulo).toBe("Ibirapuera Park Houses");
+    expect(p.endereco).toBe("Alameda Jauaperi, 185 · Moema");
+    expect(p.preco.provavel).toBe("R$ 3.602.000");
+    expect(p.preco.faixa).toBe("de R$ 3.434.000 a R$ 3.723.000");
+    expect(p.preco.base).toBe("8 vendas da mesma planta, neste prédio, dos últimos 36 meses, corrigidas pelo IPCA até out/2026.");
+    expect(p.corretor).toMatchObject({ creci: "CRECI 000000/SP", telefone: "(11) 90000-0000", whatsapp: "https://wa.me/5511900000000" });
+    expect(p.apto).toEqual(["153 m² privativos", "3 quartos"]);
+    expect(p.vendas.linhas.filter((v) => v.mesmaPlanta)).toHaveLength(8);
+    expect(p.data).toBe("19 de dezembro de 2026");
+    expect(p.pedido).toBeNull();
+    expect(p.emVolta.map((e) => e.titulo)).toEqual(["Quem mora perto", "Escolas e comércio", "Ocorrências registradas"]);
+  });
+  it("a história não repete os parágrafos que têm seção própria", () => {
+    const r = structuredClone(RELATORIO_EXEMPLO);
+    const a = r.dados.avaliacao;
+    a.historia = { texto: `${a.historia!.texto} ${a.entorno!.texto} ${a.vizinhanca!.texto} ${a.ocorrencias!.texto}` };
+    const p = paginaRelatorio(r);
+    expect(p.historia).toBe(RELATORIO_EXEMPLO.dados.avaliacao.historia!.texto);
+  });
+  it("preço pedido e, para quem vende, preço de anúncio quando há margem (11.25)", () => {
+    const r = structuredClone(RELATORIO_EXEMPLO);
+    r.publico = "proprietario";
+    Object.assign(r.dados.avaliacao.avaliacao, { preco_pedido: 3900000, diferenca_pedido_pct: 8.3, posicao_pedido: "acima_da_faixa", margem_negociacao_pct: 7.5, preco_anuncio_sugerido: 3872000 });
+    const p = paginaRelatorio(r);
+    expect(p.pedido).toEqual({ valor: "R$ 3.900.000", texto: "8,3% acima do preço provável, acima da faixa das vendas registradas." });
+    expect(p.anuncio?.valor).toBe("R$ 3.872.000");
+    expect(p.publico).toBe("Para quem vai vender");
+    r.publico = "comprador";
+    expect(paginaRelatorio(r).anuncio).toBeNull();
+  });
+  it("telefone de 10 e 11 dígitos", () => {
+    expect(telefone("1133334444")).toBe("(11) 3333-4444");
+    expect(telefone("11987654321")).toBe("(11) 98765-4321");
+  });
+});

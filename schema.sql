@@ -122,6 +122,15 @@ CREATE TYPE "public"."m2_papel_usuario" AS ENUM (
 ALTER TYPE "public"."m2_papel_usuario" OWNER TO "postgres";
 
 
+CREATE TYPE "public"."m2_publico_relatorio" AS ENUM (
+    'comprador',
+    'proprietario'
+);
+
+
+ALTER TYPE "public"."m2_publico_relatorio" OWNER TO "postgres";
+
+
 CREATE TYPE "public"."m2_rede_escola" AS ENUM (
     'federal',
     'estadual',
@@ -187,6 +196,22 @@ CREATE TYPE "public"."m2_tipo_unidade" AS ENUM (
 
 
 ALTER TYPE "public"."m2_tipo_unidade" OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."m2_apaga_relatorio"("p_cliente_id" "uuid", "p_codigo" "text") RETURNS boolean
+    LANGUAGE "sql"
+    SET "search_path" TO ''
+    AS $$
+  with apagado as (
+    update public.m2_relatorios set apagado_em = now()
+     where codigo = p_codigo and cliente_id = p_cliente_id and apagado_em is null
+    returning 1
+  )
+  select exists (select 1 from apagado);
+$$;
+
+
+ALTER FUNCTION "public"."m2_apaga_relatorio"("p_cliente_id" "uuid", "p_codigo" "text") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."m2_apagar_cargas_inativas"("p_fonte" "public"."m2_fonte_vizinhanca", "p_limite" integer) RETURNS integer
@@ -744,6 +769,22 @@ $$;
 ALTER FUNCTION "public"."m2_confirmar_area_planta"("planta_id" "uuid", "area_privativa" numeric, "vagas_inclusas" smallint, "observacao" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."m2_cota_relatorio"("p_cliente_id" "uuid", "p_limite_basico" integer, "p_limite_pro" integer) RETURNS TABLE("usados" integer, "limite" integer)
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO ''
+    AS $$
+  select (select count(*)::integer from public.m2_relatorios r
+           where r.cliente_id = c.id
+             and r.criado_em >= date_trunc('month', now() at time zone 'America/Sao_Paulo') at time zone 'America/Sao_Paulo'),
+         case c.categoria when 'basico' then p_limite_basico when 'pro' then p_limite_pro else null end
+    from public.m2_clientes c
+   where c.id = p_cliente_id;
+$$;
+
+
+ALTER FUNCTION "public"."m2_cota_relatorio"("p_cliente_id" "uuid", "p_limite_basico" integer, "p_limite_pro" integer) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."m2_cria_codigo_oauth"("p_codigo_hash" "text", "p_oauth_cliente_id" "uuid", "p_cliente_id" "uuid", "p_redirect_uri" "text", "p_code_challenge" "text", "p_validade_s" integer) RETURNS "void"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -769,6 +810,33 @@ $_$;
 
 
 ALTER FUNCTION "public"."m2_cria_codigo_oauth"("p_codigo_hash" "text", "p_oauth_cliente_id" "uuid", "p_cliente_id" "uuid", "p_redirect_uri" "text", "p_code_challenge" "text", "p_validade_s" integer) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."m2_cria_relatorio"("p_cliente_id" "uuid", "p_codigo" "text", "p_predio_id" "uuid", "p_planta_id" "uuid", "p_unidade" "text", "p_publico" "public"."m2_publico_relatorio", "p_preco_pedido" numeric, "p_preparado_para" "text", "p_corretor" "jsonb", "p_dados" "jsonb", "p_limite_basico" integer, "p_limite_pro" integer) RETURNS TABLE("permitido" boolean, "usados" integer, "limite" integer)
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_usados integer;
+  v_limite integer;
+begin
+  perform 1 from public.m2_clientes where id = p_cliente_id for update;
+  if not found then
+    raise exception 'conta_inexistente';
+  end if;
+  select q.usados, q.limite into v_usados, v_limite from public.m2_cota_relatorio(p_cliente_id, p_limite_basico, p_limite_pro) q;
+  if v_limite is not null and v_usados >= v_limite then
+    return query select false, v_usados, v_limite;
+    return;
+  end if;
+  insert into public.m2_relatorios (codigo, cliente_id, predio_id, planta_id, unidade, publico, preco_pedido, preparado_para, corretor, dados)
+  values (p_codigo, p_cliente_id, p_predio_id, p_planta_id, p_unidade, p_publico, p_preco_pedido, p_preparado_para, p_corretor, p_dados);
+  return query select true, v_usados + 1, v_limite;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."m2_cria_relatorio"("p_cliente_id" "uuid", "p_codigo" "text", "p_predio_id" "uuid", "p_planta_id" "uuid", "p_unidade" "text", "p_publico" "public"."m2_publico_relatorio", "p_preco_pedido" numeric, "p_preparado_para" "text", "p_corretor" "jsonb", "p_dados" "jsonb", "p_limite_basico" integer, "p_limite_pro" integer) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."m2_define_categoria_cliente"("p_cliente_id" "uuid", "p_categoria" "public"."m2_categoria_cliente") RETURNS "void"
@@ -1417,6 +1485,49 @@ $$;
 ALTER FUNCTION "public"."m2_registra_teste_site"("p_ip_hash" "text", "p_predio_id" "uuid", "p_janela_dias" integer) OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."m2_relatorio_por_codigo"("p_codigo" "text") RETURNS TABLE("codigo" "text", "publico" "public"."m2_publico_relatorio", "unidade" "text", "preco_pedido" numeric, "preparado_para" "text", "corretor" "jsonb", "dados" "jsonb", "versao" smallint, "criado_em" timestamp with time zone)
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO ''
+    AS $$
+  select r.codigo, r.publico, r.unidade, r.preco_pedido, r.preparado_para, r.corretor, r.dados, r.versao, r.criado_em
+    from public.m2_relatorios r
+   where r.codigo = p_codigo and r.apagado_em is null;
+$$;
+
+
+ALTER FUNCTION "public"."m2_relatorio_por_codigo"("p_codigo" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."m2_relatorios_do_cliente"("p_cliente_id" "uuid", "p_limite" integer) RETURNS TABLE("codigo" "text", "endereco" "text", "publico" "public"."m2_publico_relatorio", "preparado_para" "text", "criado_em" timestamp with time zone)
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO ''
+    AS $$
+  select r.codigo, r.dados #>> '{imovel,endereco}', r.publico, r.preparado_para, r.criado_em
+    from public.m2_relatorios r
+   where r.cliente_id = p_cliente_id and r.apagado_em is null
+   order by r.criado_em desc
+   limit p_limite;
+$$;
+
+
+ALTER FUNCTION "public"."m2_relatorios_do_cliente"("p_cliente_id" "uuid", "p_limite" integer) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."m2_salva_corretor"("p_cliente_id" "uuid", "p_nome" "text", "p_creci" "text", "p_creci_uf" "text", "p_telefone" "text", "p_quer_premium" boolean) RETURNS "void"
+    LANGUAGE "sql"
+    SET "search_path" TO ''
+    AS $$
+  update public.m2_clientes
+     set nome = p_nome, creci = p_creci, creci_uf = p_creci_uf, telefone = p_telefone,
+         quer_premium_em = case when p_quer_premium then coalesce(quer_premium_em, now()) else null end,
+         atualizado_em = now()
+   where id = p_cliente_id;
+$$;
+
+
+ALTER FUNCTION "public"."m2_salva_corretor"("p_cliente_id" "uuid", "p_nome" "text", "p_creci" "text", "p_creci_uf" "text", "p_telefone" "text", "p_quer_premium" boolean) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."m2_substituir_fatores_referencia"("linhas" "jsonb") RETURNS integer
     LANGUAGE "plpgsql"
     SET "search_path" TO ''
@@ -1786,11 +1897,40 @@ CREATE TABLE IF NOT EXISTS "public"."m2_clientes" (
     "bloqueado_em" timestamp with time zone,
     "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
     "atualizado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "categoria" "public"."m2_categoria_cliente" DEFAULT 'basico'::"public"."m2_categoria_cliente" NOT NULL
+    "categoria" "public"."m2_categoria_cliente" DEFAULT 'basico'::"public"."m2_categoria_cliente" NOT NULL,
+    "nome" "text",
+    "creci" "text",
+    "creci_uf" "text",
+    "telefone" "text",
+    "quer_premium_em" timestamp with time zone,
+    CONSTRAINT "m2_clientes_creci_check" CHECK ((("creci" IS NULL) OR ("creci" ~ '^[0-9]{1,7}(-[FJ])?$'::"text"))),
+    CONSTRAINT "m2_clientes_creci_uf_check" CHECK ((("creci_uf" IS NULL) OR ("creci_uf" ~ '^[A-Z]{2}$'::"text"))),
+    CONSTRAINT "m2_clientes_nome_check" CHECK ((("nome" IS NULL) OR (("char_length"("btrim"("nome")) >= 3) AND ("char_length"("btrim"("nome")) <= 80)))),
+    CONSTRAINT "m2_clientes_telefone_check" CHECK ((("telefone" IS NULL) OR ("telefone" ~ '^[0-9]{10,11}$'::"text")))
 );
 
 
 ALTER TABLE "public"."m2_clientes" OWNER TO "postgres";
+
+
+COMMENT ON COLUMN "public"."m2_clientes"."nome" IS 'Nome do corretor, como aparece no relatório (8.26).';
+
+
+
+COMMENT ON COLUMN "public"."m2_clientes"."creci" IS 'Número do CRECI informado pelo corretor, sem conferência (8.26); ex.: 123456-F.';
+
+
+
+COMMENT ON COLUMN "public"."m2_clientes"."creci_uf" IS 'UF do CRECI (8.26).';
+
+
+
+COMMENT ON COLUMN "public"."m2_clientes"."telefone" IS 'Telefone do corretor só com dígitos, DDD incluído (8.26).';
+
+
+
+COMMENT ON COLUMN "public"."m2_clientes"."quer_premium_em" IS 'Quando entrou na lista de espera do Premium (8.26); nulo se não quer aviso.';
+
 
 
 CREATE TABLE IF NOT EXISTS "public"."m2_cobertura_bairros" (
@@ -2061,6 +2201,35 @@ COMMENT ON COLUMN "public"."m2_predios"."censo_metodo" IS 'Épico 8.22 / regra 1
 
 
 
+CREATE TABLE IF NOT EXISTS "public"."m2_relatorios" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "codigo" "text" NOT NULL,
+    "cliente_id" "uuid" NOT NULL,
+    "predio_id" "uuid" NOT NULL,
+    "planta_id" "uuid",
+    "unidade" "text",
+    "publico" "public"."m2_publico_relatorio" NOT NULL,
+    "preco_pedido" numeric(14,2),
+    "preparado_para" "text",
+    "corretor" "jsonb" NOT NULL,
+    "dados" "jsonb" NOT NULL,
+    "versao" smallint DEFAULT 1 NOT NULL,
+    "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "apagado_em" timestamp with time zone,
+    CONSTRAINT "m2_relatorios_codigo_check" CHECK (("codigo" ~ '^[A-Za-z0-9_-]{22}$'::"text")),
+    CONSTRAINT "m2_relatorios_preco_pedido_check" CHECK ((("preco_pedido" IS NULL) OR ("preco_pedido" > (0)::numeric))),
+    CONSTRAINT "m2_relatorios_preparado_para_check" CHECK ((("preparado_para" IS NULL) OR (("char_length"("btrim"("preparado_para")) >= 1) AND ("char_length"("btrim"("preparado_para")) <= 40)))),
+    CONSTRAINT "m2_relatorios_unidade_check" CHECK ((("unidade" IS NULL) OR (("char_length"("btrim"("unidade")) >= 1) AND ("char_length"("btrim"("unidade")) <= 20))))
+);
+
+
+ALTER TABLE "public"."m2_relatorios" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."m2_relatorios" IS 'Relatórios do imóvel gerados pelo corretor (8.26; regra 11.29): a foto dos números na geração, aberta por /r/<codigo>. Só o servidor lê e grava.';
+
+
+
 CREATE TABLE IF NOT EXISTS "public"."m2_testes_site" (
     "ip_hash" "text" NOT NULL,
     "predio_id" "uuid" NOT NULL,
@@ -2079,11 +2248,17 @@ CREATE TABLE IF NOT EXISTS "public"."m2_tokens_mcp" (
     "hash_token" "text" NOT NULL,
     "revogado_em" timestamp with time zone,
     "ultimo_uso_em" timestamp with time zone,
-    "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL
+    "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "ui_cliente" "text",
+    CONSTRAINT "m2_tokens_mcp_ui_cliente_check" CHECK ((("ui_cliente" IS NULL) OR ("ui_cliente" = ANY (ARRAY['sim'::"text", 'nao'::"text"]))))
 );
 
 
 ALTER TABLE "public"."m2_tokens_mcp" OWNER TO "postgres";
+
+
+COMMENT ON COLUMN "public"."m2_tokens_mcp"."ui_cliente" IS 'Se o assistente deste token mostra formulário (MCP Apps): sim, nao ou nulo (8.26).';
+
 
 
 CREATE TABLE IF NOT EXISTS "public"."m2_transacoes" (
@@ -2303,6 +2478,16 @@ ALTER TABLE ONLY "public"."m2_predios"
 
 
 
+ALTER TABLE ONLY "public"."m2_relatorios"
+    ADD CONSTRAINT "m2_relatorios_codigo_key" UNIQUE ("codigo");
+
+
+
+ALTER TABLE ONLY "public"."m2_relatorios"
+    ADD CONSTRAINT "m2_relatorios_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."m2_testes_site"
     ADD CONSTRAINT "m2_testes_site_pkey" PRIMARY KEY ("ip_hash");
 
@@ -2466,6 +2651,18 @@ CREATE INDEX "m2_predios_logradouro_numero_idx" ON "public"."m2_predios" USING "
 
 
 CREATE INDEX "m2_predios_logradouro_trgm_idx" ON "public"."m2_predios" USING "gin" ("logradouro" "extensions"."gin_trgm_ops");
+
+
+
+CREATE INDEX "m2_relatorios_cliente_criado_idx" ON "public"."m2_relatorios" USING "btree" ("cliente_id", "criado_em" DESC);
+
+
+
+CREATE INDEX "m2_relatorios_planta_idx" ON "public"."m2_relatorios" USING "btree" ("planta_id");
+
+
+
+CREATE INDEX "m2_relatorios_predio_idx" ON "public"."m2_relatorios" USING "btree" ("predio_id");
 
 
 
@@ -2718,6 +2915,21 @@ ALTER TABLE ONLY "public"."m2_predios"
 
 
 
+ALTER TABLE ONLY "public"."m2_relatorios"
+    ADD CONSTRAINT "m2_relatorios_cliente_id_fkey" FOREIGN KEY ("cliente_id") REFERENCES "public"."m2_clientes"("id");
+
+
+
+ALTER TABLE ONLY "public"."m2_relatorios"
+    ADD CONSTRAINT "m2_relatorios_planta_id_fkey" FOREIGN KEY ("planta_id") REFERENCES "public"."m2_plantas"("id");
+
+
+
+ALTER TABLE ONLY "public"."m2_relatorios"
+    ADD CONSTRAINT "m2_relatorios_predio_id_fkey" FOREIGN KEY ("predio_id") REFERENCES "public"."m2_predios"("id");
+
+
+
 ALTER TABLE ONLY "public"."m2_testes_site"
     ADD CONSTRAINT "m2_testes_site_predio_id_fkey" FOREIGN KEY ("predio_id") REFERENCES "public"."m2_predios"("id") ON DELETE CASCADE;
 
@@ -2931,6 +3143,9 @@ CREATE POLICY "m2_predios_leitura_admin" ON "public"."m2_predios" FOR SELECT TO 
 
 
 
+ALTER TABLE "public"."m2_relatorios" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."m2_testes_site" ENABLE ROW LEVEL SECURITY;
 
 
@@ -2965,6 +3180,11 @@ GRANT USAGE ON SCHEMA "public" TO "postgres";
 GRANT USAGE ON SCHEMA "public" TO "anon";
 GRANT USAGE ON SCHEMA "public" TO "authenticated";
 GRANT USAGE ON SCHEMA "public" TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."m2_apaga_relatorio"("p_cliente_id" "uuid", "p_codigo" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_apaga_relatorio"("p_cliente_id" "uuid", "p_codigo" "text") TO "service_role";
 
 
 
@@ -3058,8 +3278,18 @@ GRANT ALL ON FUNCTION "public"."m2_confirmar_area_planta"("planta_id" "uuid", "a
 
 
 
+REVOKE ALL ON FUNCTION "public"."m2_cota_relatorio"("p_cliente_id" "uuid", "p_limite_basico" integer, "p_limite_pro" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_cota_relatorio"("p_cliente_id" "uuid", "p_limite_basico" integer, "p_limite_pro" integer) TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."m2_cria_codigo_oauth"("p_codigo_hash" "text", "p_oauth_cliente_id" "uuid", "p_cliente_id" "uuid", "p_redirect_uri" "text", "p_code_challenge" "text", "p_validade_s" integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."m2_cria_codigo_oauth"("p_codigo_hash" "text", "p_oauth_cliente_id" "uuid", "p_cliente_id" "uuid", "p_redirect_uri" "text", "p_code_challenge" "text", "p_validade_s" integer) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."m2_cria_relatorio"("p_cliente_id" "uuid", "p_codigo" "text", "p_predio_id" "uuid", "p_planta_id" "uuid", "p_unidade" "text", "p_publico" "public"."m2_publico_relatorio", "p_preco_pedido" numeric, "p_preparado_para" "text", "p_corretor" "jsonb", "p_dados" "jsonb", "p_limite_basico" integer, "p_limite_pro" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_cria_relatorio"("p_cliente_id" "uuid", "p_codigo" "text", "p_predio_id" "uuid", "p_planta_id" "uuid", "p_unidade" "text", "p_publico" "public"."m2_publico_relatorio", "p_preco_pedido" numeric, "p_preparado_para" "text", "p_corretor" "jsonb", "p_dados" "jsonb", "p_limite_basico" integer, "p_limite_pro" integer) TO "service_role";
 
 
 
@@ -3163,6 +3393,21 @@ GRANT ALL ON FUNCTION "public"."m2_registra_cliente_oauth"("p_nome" "text", "p_r
 
 REVOKE ALL ON FUNCTION "public"."m2_registra_teste_site"("p_ip_hash" "text", "p_predio_id" "uuid", "p_janela_dias" integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."m2_registra_teste_site"("p_ip_hash" "text", "p_predio_id" "uuid", "p_janela_dias" integer) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."m2_relatorio_por_codigo"("p_codigo" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_relatorio_por_codigo"("p_codigo" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."m2_relatorios_do_cliente"("p_cliente_id" "uuid", "p_limite" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_relatorios_do_cliente"("p_cliente_id" "uuid", "p_limite" integer) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."m2_salva_corretor"("p_cliente_id" "uuid", "p_nome" "text", "p_creci" "text", "p_creci_uf" "text", "p_telefone" "text", "p_quer_premium" boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_salva_corretor"("p_cliente_id" "uuid", "p_nome" "text", "p_creci" "text", "p_creci_uf" "text", "p_telefone" "text", "p_quer_premium" boolean) TO "service_role";
 
 
 
@@ -3320,6 +3565,10 @@ GRANT SELECT ON TABLE "public"."m2_perfis" TO "authenticated";
 GRANT ALL ON TABLE "public"."m2_predios" TO "service_role";
 GRANT SELECT ON TABLE "public"."m2_predios" TO "anon";
 GRANT SELECT ON TABLE "public"."m2_predios" TO "authenticated";
+
+
+
+GRANT ALL ON TABLE "public"."m2_relatorios" TO "service_role";
 
 
 

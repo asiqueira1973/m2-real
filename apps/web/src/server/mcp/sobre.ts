@@ -5,7 +5,7 @@
  * para que ele responda sem inventar. SÓ SERVIDOR.
  */
 import { NOMES_BAIRROS } from "@m2-real/ingestao/bairros";
-import { CENSO_RAIO_ENTORNO_M, MCP_CHAMADAS_POR_DIA, MCP_CHAMADAS_POR_MINUTO, OCORRENCIAS_JANELA_MESES, OCORRENCIAS_RAIO_M, VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_ESCOLAS_M } from "@m2-real/ingestao/regras";
+import { CENSO_RAIO_ENTORNO_M, MCP_CHAMADAS_POR_DIA, MCP_CHAMADAS_POR_MINUTO, OCORRENCIAS_JANELA_MESES, RELATORIO_POR_MES_BASICO, OCORRENCIAS_RAIO_M, VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_ESCOLAS_M } from "@m2-real/ingestao/regras";
 
 /** Os bairros da tabela 11.2, com o nome de exibição (fonte única em @m2-real/ingestao/bairros). */
 export const BAIRROS_COBERTOS = NOMES_BAIRROS;
@@ -21,6 +21,7 @@ export const INSTRUCOES_MCP = [
   "A ferramenta `sobre` explica o próprio serviço (o que é, bairros, fontes, método, selos, cobertura).",
   "A ferramenta `buscar_predio` acha o prédio pelo endereço e devolve o predio_id que as outras ferramentas recebem.",
   "A ferramenta `avaliar_apartamento` estima o preço provável de um apartamento, com faixa e confiança, e conta a história do prédio.",
+  "Com a conta conectada, o corretor também gera um relatório do imóvel para o cliente (link com preço provável, vendas registradas e o que há em volta), confirmado por ele num formulário ou numa prévia.",
   "O selo diz quanto a área privativa é confiável; os valores são os declarados no ITBI, e a estimativa de preço não é laudo.",
 ].join(" ");
 
@@ -88,6 +89,7 @@ export function aboutPayload(cobertura: readonly CoberturaBairro[], vendaMaisRec
       comparaveis: "Vendas parecidas no bairro (área ±20%, década ±1).",
       avaliar_apartamento: "Preço provável de um apartamento, com faixa, confiança, comparação com o preço pedido, liquidez, a história, o entorno, a vizinhança e as ocorrências por perto do prédio e um resumo para WhatsApp.",
       sobre: "Este resumo.",
+      relatorio: `Relatório do imóvel para o cliente (8.26), só com a conta conectada: abrir_formulario_relatorio (assistente com formulário) ou registrar_relatorio (prévia e confirmação), meus_relatorios e apagar_relatorio. Gera um link com preço provável, faixa, vendas registradas, a história do prédio e o que há em volta, com o nome, o CRECI e o telefone do corretor. ${RELATORIO_POR_MES_BASICO} por mês na conta Básico; o Premium para corretores vem em breve.`,
     },
     limites: `Cada pessoa pode fazer até ${MCP_CHAMADAS_POR_MINUTO} consultas por minuto e ${MCP_CHAMADAS_POR_DIA} por dia, somando todos os assistentes conectados.`,
     avisos: [
