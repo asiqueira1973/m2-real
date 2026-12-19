@@ -154,6 +154,17 @@ CREATE TYPE "public"."m2_selo_area" AS ENUM (
 ALTER TYPE "public"."m2_selo_area" OWNER TO "postgres";
 
 
+CREATE TYPE "public"."m2_situacao_assinatura" AS ENUM (
+    'aguardando',
+    'ativa',
+    'atrasada',
+    'cancelada'
+);
+
+
+ALTER TYPE "public"."m2_situacao_assinatura" OWNER TO "postgres";
+
+
 CREATE TYPE "public"."m2_status_casamento" AS ENUM (
     'casado_planta',
     'casado_predio',
@@ -244,6 +255,81 @@ $$;
 ALTER FUNCTION "public"."m2_apagar_cargas_inativas"("p_fonte" "public"."m2_fonte_vizinhanca", "p_limite" integer) OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."m2_aplica_evento_asaas"("p_evento_id" "text", "p_tipo" "text", "p_checkout_id" "text", "p_assinatura_asaas_id" "text", "p_cliente_asaas_id" "text", "p_referencia" "text", "p_vencimento" "date", "p_carencia_dias" integer) RETURNS "text"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_a public.m2_assinaturas%rowtype;
+  v_pago date;
+  v_resultado text := 'aplicado';
+begin
+  insert into public.m2_eventos_asaas (id, tipo, checkout_id, assinatura_asaas_id, cliente_asaas_id, referencia, vencimento)
+  values (p_evento_id, p_tipo, p_checkout_id, p_assinatura_asaas_id, p_cliente_asaas_id, p_referencia, p_vencimento)
+  on conflict (id) do nothing;
+  if not found then
+    return 'repetido';
+  end if;
+
+  if p_assinatura_asaas_id is not null then
+    select * into v_a from public.m2_assinaturas where asaas_assinatura_id = p_assinatura_asaas_id for update;
+  end if;
+  if v_a.id is null and p_checkout_id is not null then
+    select * into v_a from public.m2_assinaturas where asaas_checkout_id = p_checkout_id for update;
+  end if;
+  if v_a.id is null and p_referencia ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    select * into v_a from public.m2_assinaturas where id = p_referencia::uuid for update;
+  end if;
+  if v_a.id is null and p_cliente_asaas_id is not null then
+    select * into v_a from public.m2_assinaturas where asaas_cliente_id = p_cliente_asaas_id
+     order by criado_em desc limit 1 for update;
+  end if;
+  if v_a.id is null then
+    update public.m2_eventos_asaas set resultado = 'sem_assinatura' where id = p_evento_id;
+    return 'sem_assinatura';
+  end if;
+
+  update public.m2_assinaturas
+     set asaas_assinatura_id = coalesce(asaas_assinatura_id, p_assinatura_asaas_id),
+         asaas_checkout_id = coalesce(asaas_checkout_id, p_checkout_id),
+         asaas_cliente_id = coalesce(asaas_cliente_id, p_cliente_asaas_id),
+         atualizado_em = now()
+   where id = v_a.id;
+
+  if p_tipo in ('CHECKOUT_PAID', 'PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED') then
+    -- 11.30: o pagamento cobre um mês a partir do vencimento pago.
+    v_pago := greatest(coalesce(v_a.pago_ate, '-infinity'::date),
+                       (coalesce(p_vencimento, (now() at time zone 'America/Sao_Paulo')::date) + interval '1 month')::date);
+    update public.m2_assinaturas
+       set situacao = case when situacao = 'cancelada' then situacao else 'ativa' end,
+           pago_ate = v_pago,
+           pro_ate = ((v_pago + case when situacao = 'cancelada' then 0 else p_carencia_dias end + 1)::timestamp
+                      at time zone 'America/Sao_Paulo')
+     where id = v_a.id;
+  elsif p_tipo = 'PAYMENT_OVERDUE' then
+    update public.m2_assinaturas set situacao = 'atrasada' where id = v_a.id and situacao = 'ativa';
+  elsif p_tipo in ('PAYMENT_REFUNDED', 'PAYMENT_CHARGEBACK_REQUESTED') then
+    update public.m2_assinaturas set pro_ate = least(coalesce(pro_ate, now()), now()) where id = v_a.id;
+  elsif p_tipo in ('SUBSCRIPTION_DELETED', 'SUBSCRIPTION_INACTIVATED') then
+    -- 11.30: cancelada continua Pro até o fim do mês já pago, sem carência.
+    update public.m2_assinaturas
+       set situacao = 'cancelada', cancelada_em = coalesce(cancelada_em, now()),
+           pro_ate = case when pago_ate is null then least(coalesce(pro_ate, now()), now())
+                          else least(coalesce(pro_ate, 'infinity'), ((pago_ate + 1)::timestamp at time zone 'America/Sao_Paulo')) end
+     where id = v_a.id;
+  else
+    v_resultado := 'ignorado';
+  end if;
+
+  update public.m2_eventos_asaas set resultado = v_resultado, assinatura_id = v_a.id where id = p_evento_id;
+  return v_resultado;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."m2_aplica_evento_asaas"("p_evento_id" "text", "p_tipo" "text", "p_checkout_id" "text", "p_assinatura_asaas_id" "text", "p_cliente_asaas_id" "text", "p_referencia" "text", "p_vencimento" "date", "p_carencia_dias" integer) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."m2_aplicar_calibracao_plantas"("plantas" "jsonb", "historico" "jsonb") RETURNS integer
     LANGUAGE "plpgsql"
     SET "search_path" TO ''
@@ -293,6 +379,26 @@ $$;
 
 
 ALTER FUNCTION "public"."m2_aplicar_calibracao_plantas"("plantas" "jsonb", "historico" "jsonb") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."m2_assinatura_do_cliente"("p_cliente_id" "uuid") RETURNS TABLE("categoria" "public"."m2_categoria_cliente", "assinatura_id" "uuid", "situacao" "public"."m2_situacao_assinatura", "valor" numeric, "pago_ate" "date", "pro_ate" timestamp with time zone, "asaas_assinatura_id" "text", "criado_em" timestamp with time zone, "cancelada_em" timestamp with time zone)
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO ''
+    AS $$
+  select public.m2_categoria_efetiva(c.id), a.id, a.situacao, a.valor, a.pago_ate, a.pro_ate, a.asaas_assinatura_id,
+         a.criado_em, a.cancelada_em
+    from public.m2_clientes c
+    left join lateral (
+      select * from public.m2_assinaturas x
+       where x.cliente_id = c.id
+       order by (x.situacao = 'aguardando'), x.criado_em desc
+       limit 1
+    ) a on true
+   where c.id = p_cliente_id;
+$$;
+
+
+ALTER FUNCTION "public"."m2_assinatura_do_cliente"("p_cliente_id" "uuid") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."m2_ativar_carga_vizinhanca"("p_fonte" "public"."m2_fonte_vizinhanca", "p_carga" "uuid", "p_referencia" "text", "p_registros" integer DEFAULT NULL::integer) RETURNS integer
@@ -651,6 +757,24 @@ $$;
 ALTER FUNCTION "public"."m2_casar_edital"("edital_id" "uuid", "predio_id" "uuid", "unidade_id" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."m2_categoria_efetiva"("p_cliente_id" "uuid") RETURNS "public"."m2_categoria_cliente"
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO ''
+    AS $$
+  select case
+           when c.categoria <> 'basico' then c.categoria
+           when exists (select 1 from public.m2_assinaturas a where a.cliente_id = c.id and a.pro_ate > now())
+             then 'pro'::public.m2_categoria_cliente
+           else c.categoria
+         end
+    from public.m2_clientes c
+   where c.id = p_cliente_id;
+$$;
+
+
+ALTER FUNCTION "public"."m2_categoria_efetiva"("p_cliente_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."m2_clientes_mcp"("limite" integer, "deslocamento" integer) RETURNS TABLE("id" "uuid", "email" "text", "criado_em" timestamp with time zone, "bloqueado_em" timestamp with time zone, "ultimo_uso_em" timestamp with time zone, "chamadas_24h" integer, "tokens_ativos" integer, "total" integer, "categoria" "public"."m2_categoria_cliente")
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO ''
@@ -776,13 +900,43 @@ CREATE OR REPLACE FUNCTION "public"."m2_cota_relatorio"("p_cliente_id" "uuid", "
   select (select count(*)::integer from public.m2_relatorios r
            where r.cliente_id = c.id
              and r.criado_em >= date_trunc('month', now() at time zone 'America/Sao_Paulo') at time zone 'America/Sao_Paulo'),
-         case c.categoria when 'basico' then p_limite_basico when 'pro' then p_limite_pro else null end
+         case public.m2_categoria_efetiva(c.id) when 'basico' then p_limite_basico when 'pro' then p_limite_pro else null end
     from public.m2_clientes c
    where c.id = p_cliente_id;
 $$;
 
 
 ALTER FUNCTION "public"."m2_cota_relatorio"("p_cliente_id" "uuid", "p_limite_basico" integer, "p_limite_pro" integer) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."m2_cria_assinatura"("p_cliente_id" "uuid", "p_valor" numeric) RETURNS "uuid"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_categoria public.m2_categoria_cliente;
+  v_id uuid;
+begin
+  select categoria into v_categoria from public.m2_clientes where id = p_cliente_id and bloqueado_em is null for update;
+  if not found then
+    raise exception 'conta_inexistente';
+  end if;
+  if v_categoria = 'admin' then
+    raise exception 'conta_admin';
+  end if;
+  if v_categoria = 'pro' then
+    raise exception 'ja_pro';
+  end if;
+  if exists (select 1 from public.m2_assinaturas where cliente_id = p_cliente_id and situacao in ('ativa', 'atrasada')) then
+    raise exception 'ja_assinante';
+  end if;
+  insert into public.m2_assinaturas (cliente_id, valor) values (p_cliente_id, p_valor) returning id into v_id;
+  return v_id;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."m2_cria_assinatura"("p_cliente_id" "uuid", "p_valor" numeric) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."m2_cria_codigo_oauth"("p_codigo_hash" "text", "p_oauth_cliente_id" "uuid", "p_cliente_id" "uuid", "p_redirect_uri" "text", "p_code_challenge" "text", "p_validade_s" integer) RETURNS "void"
@@ -1439,6 +1593,18 @@ $$;
 ALTER FUNCTION "public"."m2_ocorrencias_predio"("p_predio_id" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."m2_registra_checkout"("p_assinatura_id" "uuid", "p_checkout_id" "text") RETURNS "void"
+    LANGUAGE "sql"
+    SET "search_path" TO ''
+    AS $$
+  update public.m2_assinaturas set asaas_checkout_id = p_checkout_id, atualizado_em = now()
+   where id = p_assinatura_id and situacao = 'aguardando';
+$$;
+
+
+ALTER FUNCTION "public"."m2_registra_checkout"("p_assinatura_id" "uuid", "p_checkout_id" "text") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."m2_registra_cliente_oauth"("p_nome" "text", "p_redirect_uris" "text"[], "p_limite_hora" integer, "p_dias_sem_uso" integer) RETURNS "uuid"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -1631,13 +1797,15 @@ declare
   v_no_dia integer;
   v_mais_antiga timestamptz;
 begin
-  select t.id, t.cliente_id, c.categoria into v_token, v_cliente, v_categoria
+  select t.id, t.cliente_id into v_token, v_cliente
     from public.m2_tokens_mcp t join public.m2_clientes c on c.id = t.cliente_id
    where t.hash_token = p_hash and t.revogado_em is null and c.bloqueado_em is null;
   if v_token is null then
     return;
   end if;
   perform pg_advisory_xact_lock(hashtext(v_cliente::text));
+  -- 8.27: a assinatura em dia vale como Pro.
+  v_categoria := public.m2_categoria_efetiva(v_cliente);
   -- 8.18: Admin não passa pelo limite; Básico e Pro usam o teto da categoria.
   if v_categoria <> 'admin' then
     v_por_minuto := case v_categoria when 'pro' then p_por_minuto_pro else p_por_minuto_basico end;
@@ -1650,7 +1818,6 @@ begin
       from public.m2_uso_mcp u join public.m2_tokens_mcp t on t.id = u.token_id
      where t.cliente_id = v_cliente and u.janela > now() - interval '24 hours';
     if v_no_dia >= v_por_dia then
-      -- Libera quando a janela mais antiga das últimas 24 h sair da conta.
       return query select v_token, false, greatest(1, ceil(extract(epoch from (v_mais_antiga + interval '24 hours' + interval '1 minute' - now())))::integer);
       return;
     end if;
@@ -1765,6 +1932,30 @@ $$;
 
 
 ALTER FUNCTION "public"."m2_vizinhanca_predio"("p_predio_id" "uuid", "p_raio_escolas_m" integer, "p_raio_comercio_m" integer, "p_escolas_listadas" integer, "p_comercios_listados" integer) OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."m2_assinaturas" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "cliente_id" "uuid" NOT NULL,
+    "situacao" "public"."m2_situacao_assinatura" DEFAULT 'aguardando'::"public"."m2_situacao_assinatura" NOT NULL,
+    "valor" numeric(10,2) NOT NULL,
+    "asaas_checkout_id" "text",
+    "asaas_assinatura_id" "text",
+    "asaas_cliente_id" "text",
+    "pago_ate" "date",
+    "pro_ate" timestamp with time zone,
+    "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "atualizado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "cancelada_em" timestamp with time zone,
+    CONSTRAINT "m2_assinaturas_valor_check" CHECK (("valor" > (0)::numeric))
+);
+
+
+ALTER TABLE "public"."m2_assinaturas" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."m2_assinaturas" IS 'Assinaturas do Pro pelo Asaas (8.27; regra 11.30). pro_ate: até quando a conta é Pro por esta assinatura (pago_ate + carência; sem carência depois de cancelada). Sem dados do cartão nem do pagador.';
+
 
 
 CREATE TABLE IF NOT EXISTS "public"."m2_bairros" (
@@ -1999,6 +2190,27 @@ ALTER TABLE "public"."m2_escolas" OWNER TO "postgres";
 
 
 COMMENT ON TABLE "public"."m2_escolas" IS 'Escolas de educação básica do Censo Escolar (INEP), localizadas pelo CNEFE 2022 (regra 11.27; épico 8.23).';
+
+
+
+CREATE TABLE IF NOT EXISTS "public"."m2_eventos_asaas" (
+    "id" "text" NOT NULL,
+    "tipo" "text" NOT NULL,
+    "checkout_id" "text",
+    "assinatura_asaas_id" "text",
+    "cliente_asaas_id" "text",
+    "referencia" "text",
+    "vencimento" "date",
+    "assinatura_id" "uuid",
+    "resultado" "text",
+    "recebido_em" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."m2_eventos_asaas" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."m2_eventos_asaas" IS 'Eventos recebidos do webhook do Asaas (8.27), pelo id, para não aplicar duas vezes. resultado: aplicado, sem_assinatura ou ignorado.';
 
 
 
@@ -2478,6 +2690,26 @@ ALTER TABLE ONLY "public"."m2_predios"
 
 
 
+ALTER TABLE ONLY "public"."m2_assinaturas"
+    ADD CONSTRAINT "m2_assinaturas_asaas_assinatura_id_key" UNIQUE ("asaas_assinatura_id");
+
+
+
+ALTER TABLE ONLY "public"."m2_assinaturas"
+    ADD CONSTRAINT "m2_assinaturas_asaas_checkout_id_key" UNIQUE ("asaas_checkout_id");
+
+
+
+ALTER TABLE ONLY "public"."m2_assinaturas"
+    ADD CONSTRAINT "m2_assinaturas_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."m2_eventos_asaas"
+    ADD CONSTRAINT "m2_eventos_asaas_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."m2_relatorios"
     ADD CONSTRAINT "m2_relatorios_codigo_key" UNIQUE ("codigo");
 
@@ -2651,6 +2883,18 @@ CREATE INDEX "m2_predios_logradouro_numero_idx" ON "public"."m2_predios" USING "
 
 
 CREATE INDEX "m2_predios_logradouro_trgm_idx" ON "public"."m2_predios" USING "gin" ("logradouro" "extensions"."gin_trgm_ops");
+
+
+
+CREATE INDEX "m2_assinaturas_cliente_asaas_idx" ON "public"."m2_assinaturas" USING "btree" ("asaas_cliente_id");
+
+
+
+CREATE INDEX "m2_assinaturas_cliente_idx" ON "public"."m2_assinaturas" USING "btree" ("cliente_id", "criado_em" DESC);
+
+
+
+CREATE INDEX "m2_eventos_asaas_assinatura_idx" ON "public"."m2_eventos_asaas" USING "btree" ("assinatura_id");
 
 
 
@@ -2915,6 +3159,16 @@ ALTER TABLE ONLY "public"."m2_predios"
 
 
 
+ALTER TABLE ONLY "public"."m2_assinaturas"
+    ADD CONSTRAINT "m2_assinaturas_cliente_id_fkey" FOREIGN KEY ("cliente_id") REFERENCES "public"."m2_clientes"("id");
+
+
+
+ALTER TABLE ONLY "public"."m2_eventos_asaas"
+    ADD CONSTRAINT "m2_eventos_asaas_assinatura_id_fkey" FOREIGN KEY ("assinatura_id") REFERENCES "public"."m2_assinaturas"("id");
+
+
+
 ALTER TABLE ONLY "public"."m2_relatorios"
     ADD CONSTRAINT "m2_relatorios_cliente_id_fkey" FOREIGN KEY ("cliente_id") REFERENCES "public"."m2_clientes"("id");
 
@@ -3143,6 +3397,12 @@ CREATE POLICY "m2_predios_leitura_admin" ON "public"."m2_predios" FOR SELECT TO 
 
 
 
+ALTER TABLE "public"."m2_assinaturas" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."m2_eventos_asaas" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."m2_relatorios" ENABLE ROW LEVEL SECURITY;
 
 
@@ -3275,6 +3535,31 @@ GRANT SELECT ON TABLE "public"."m2_plantas" TO "authenticated";
 REVOKE ALL ON FUNCTION "public"."m2_confirmar_area_planta"("planta_id" "uuid", "area_privativa" numeric, "vagas_inclusas" smallint, "observacao" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."m2_confirmar_area_planta"("planta_id" "uuid", "area_privativa" numeric, "vagas_inclusas" smallint, "observacao" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."m2_confirmar_area_planta"("planta_id" "uuid", "area_privativa" numeric, "vagas_inclusas" smallint, "observacao" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."m2_aplica_evento_asaas"("p_evento_id" "text", "p_tipo" "text", "p_checkout_id" "text", "p_assinatura_asaas_id" "text", "p_cliente_asaas_id" "text", "p_referencia" "text", "p_vencimento" "date", "p_carencia_dias" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_aplica_evento_asaas"("p_evento_id" "text", "p_tipo" "text", "p_checkout_id" "text", "p_assinatura_asaas_id" "text", "p_cliente_asaas_id" "text", "p_referencia" "text", "p_vencimento" "date", "p_carencia_dias" integer) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."m2_assinatura_do_cliente"("p_cliente_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_assinatura_do_cliente"("p_cliente_id" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."m2_categoria_efetiva"("p_cliente_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_categoria_efetiva"("p_cliente_id" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."m2_cria_assinatura"("p_cliente_id" "uuid", "p_valor" numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_cria_assinatura"("p_cliente_id" "uuid", "p_valor" numeric) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."m2_registra_checkout"("p_assinatura_id" "uuid", "p_checkout_id" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_registra_checkout"("p_assinatura_id" "uuid", "p_checkout_id" "text") TO "service_role";
 
 
 
@@ -3565,6 +3850,14 @@ GRANT SELECT ON TABLE "public"."m2_perfis" TO "authenticated";
 GRANT ALL ON TABLE "public"."m2_predios" TO "service_role";
 GRANT SELECT ON TABLE "public"."m2_predios" TO "anon";
 GRANT SELECT ON TABLE "public"."m2_predios" TO "authenticated";
+
+
+
+GRANT ALL ON TABLE "public"."m2_assinaturas" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."m2_eventos_asaas" TO "service_role";
 
 
 

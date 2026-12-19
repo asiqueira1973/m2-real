@@ -37,6 +37,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"m2_assinaturas": {
+                  Row: {
+                    "asaas_assinatura_id": string | null,"asaas_checkout_id": string | null,"asaas_cliente_id": string | null,"atualizado_em": string,"cancelada_em": string | null,"cliente_id": string,"criado_em": string,"id": string,"pago_ate": string | null,"pro_ate": string | null,"situacao": Database["public"]['Enums']["m2_situacao_assinatura"],"valor": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "asaas_assinatura_id"?: string | null,"asaas_checkout_id"?: string | null,"asaas_cliente_id"?: string | null,"atualizado_em"?: string,"cancelada_em"?: string | null,"cliente_id": string,"criado_em"?: string,"id"?: string,"pago_ate"?: string | null,"pro_ate"?: string | null,"situacao"?: Database["public"]['Enums']["m2_situacao_assinatura"],"valor": number
+                  }
+                  Update: {
+                    "asaas_assinatura_id"?: string | null,"asaas_checkout_id"?: string | null,"asaas_cliente_id"?: string | null,"atualizado_em"?: string,"cancelada_em"?: string | null,"cliente_id"?: string,"criado_em"?: string,"id"?: string,"pago_ate"?: string | null,"pro_ate"?: string | null,"situacao"?: Database["public"]['Enums']["m2_situacao_assinatura"],"valor"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "m2_assinaturas_cliente_id_fkey"
+      columns: ["cliente_id"]
+isOneToOne: false
+      referencedRelation: "m2_clientes"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"m2_bairros": {
                   Row: {
                     "ativo": boolean,"atualizado_em": string,"criado_em": string,"id": number,"nome": string,"padroes_nome": (string)[],"prefixos_cep": (string)[],"quadras": (string)[],"slug": string
@@ -212,6 +232,26 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"m2_eventos_asaas": {
+                  Row: {
+                    "assinatura_asaas_id": string | null,"assinatura_id": string | null,"checkout_id": string | null,"cliente_asaas_id": string | null,"id": string,"recebido_em": string,"referencia": string | null,"resultado": string | null,"tipo": string,"vencimento": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assinatura_asaas_id"?: string | null,"assinatura_id"?: string | null,"checkout_id"?: string | null,"cliente_asaas_id"?: string | null,"id": string,"recebido_em"?: string,"referencia"?: string | null,"resultado"?: string | null,"tipo": string,"vencimento"?: string | null
+                  }
+                  Update: {
+                    "assinatura_asaas_id"?: string | null,"assinatura_id"?: string | null,"checkout_id"?: string | null,"cliente_asaas_id"?: string | null,"id"?: string,"recebido_em"?: string,"referencia"?: string | null,"resultado"?: string | null,"tipo"?: string,"vencimento"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "m2_eventos_asaas_assinatura_id_fkey"
+      columns: ["assinatura_id"]
+isOneToOne: false
+      referencedRelation: "m2_assinaturas"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"m2_execucoes_ingestao": {
                   Row: {
