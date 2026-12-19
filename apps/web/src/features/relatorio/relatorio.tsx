@@ -7,13 +7,40 @@ import { Geist } from "next/font/google";
 import QRCode from "qrcode";
 import { siteOrigin } from "@/server/oauth/server";
 import { Imprimir } from "./imprimir";
+import { ALTURA, LARGURA, graficoDoRelatorio, type Grafico } from "./grafico";
 import { paginaRelatorio, type LinhaRelatorio } from "./modelo";
 import s from "./relatorio.module.css";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-display" });
 
+/** Gráfico das vendas do prédio contra a faixa provável (geometria em grafico.ts). Recebe: a geometria. Devolve: o SVG. */
+function GraficoVendas({ g }: { g: Grafico }) {
+  const { x0, x1, y1 } = g.area;
+  return (
+    <figure className={s.grafico}>
+      <svg viewBox={`0 0 ${LARGURA} ${ALTURA}`} role="img" aria-label={`Vendas do prédio por m² ao longo do tempo. ${g.provavel.rotulo}${g.pedido ? `; ${g.pedido.rotulo}` : ""}.`}>
+        <rect x={x0} y={g.faixa.yAlto} width={x1 - x0} height={g.faixa.yBaixo - g.faixa.yAlto} className={s.gFaixa} />
+        {g.eixoY.map((e) => <line key={e.rotulo} x1={x0} x2={x1} y1={e.y} y2={e.y} className={s.gGrade} />)}
+        {g.eixoY.map((e) => <text key={`t${e.rotulo}`} x={x0 - 6} y={e.y + 3} textAnchor="end" className={s.gEixo}>{e.rotulo}</text>)}
+        {g.eixoX.map((e) => <line key={`l${e.rotulo}`} x1={e.x} x2={e.x} y1={y1} y2={y1 + 5} className={s.gBase} />)}
+        {g.eixoX.map((e) => <text key={e.rotulo} x={e.x + 2} y={y1 + 15} className={s.gEixo}>{e.rotulo}</text>)}
+        <line x1={x0} x2={x1} y1={y1} y2={y1} className={s.gBase} />
+        <text x={x0 + 4} y={g.faixa.yAlto + 10} className={s.gEixo}>{g.faixa.rotulo}</text>
+        <line x1={x0} x2={x1} y1={g.provavel.y} y2={g.provavel.y} className={s.gProvavel} />
+        {g.pedido ? <line x1={x0} x2={x1} y1={g.pedido.y} y2={g.pedido.y} className={s.gPedido} /> : null}
+        {g.pontos.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={3.6} className={p.cheio ? s.gPonto : s.gPontoVazado} />)}
+        {/* Rótulos por cima dos pontos, com contorno da cor do fundo para continuarem legíveis. */}
+        <text x={x1 - 2} y={g.provavel.y - 4} textAnchor="end" className={s.gRotulo}>{g.provavel.rotulo}</text>
+        {g.pedido ? <text x={x1 - 2} y={g.pedido.abaixo ? g.pedido.y + 11 : g.pedido.y - 4} textAnchor="end" className={s.gRotulo}>{g.pedido.rotulo}</text> : null}
+      </svg>
+      <figcaption className={s.nota}>{g.legenda}</figcaption>
+    </figure>
+  );
+}
+
 export async function Relatorio({ linha, url, exemplo = false }: { linha: LinhaRelatorio; url: string; exemplo?: boolean }) {
   const p = paginaRelatorio(linha);
+  const grafico = graficoDoRelatorio(linha);
   const qr = await QRCode.toString(url, { type: "svg", margin: 0, errorCorrectionLevel: "M" });
 
   return (
@@ -72,13 +99,14 @@ export async function Relatorio({ linha, url, exemplo = false }: { linha: LinhaR
         {p.vendas.linhas.length ? (
           <section className={s.bloco}>
             <h2 className={s.h2}>{p.vendas.titulo}</h2>
+            {grafico ? <GraficoVendas g={grafico} /> : null}
             <p className={s.meta}>{p.vendas.nota}</p>
             <div className={s.tabelaRolagem}>
               <table className={s.tabela}>
                 <thead><tr><th>Data</th><th>Unidade</th><th className={s.n}>Valor</th><th className={s.n}>Área privativa</th><th className={s.n}>m²</th><th>Selo da área</th></tr></thead>
                 <tbody>
                   {p.vendas.linhas.map((v, i) => (
-                    <tr key={i} className={v.mesmaPlanta ? s.destaque : undefined}>
+                    <tr key={i} className={v.destaque ? s.destaque : undefined}>
                       <td>{v.data}</td><td>{v.unidade}</td><td className={s.n}>{v.valor}</td><td className={s.n}>{v.area}</td><td className={s.n}>{v.m2}</td><td>{v.selo}</td>
                     </tr>
                   ))}
