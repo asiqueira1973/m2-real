@@ -108,6 +108,22 @@ describe("mcpHandler (6.3; 11.22)", () => {
     token = { id: "t", m2_clientes: { bloqueado_em: null }, cliente_id: null, ui_cliente: "sim" };
     expect((await nomes()).map((f) => f.name)).not.toContain("meus_relatorios");
   });
+  it("8.26: o HTML do formulário é lido por resources/read mesmo quando o request não traz o modo de formulário", async () => {
+    const lerJson = async (r: Response) => { const t = await r.text(); return JSON.parse(t.trim().startsWith("{") ? t : t.split("\n").find((l) => l.startsWith("data: "))!.slice(6)); };
+    token = { id: "t", m2_clientes: { bloqueado_em: null }, cliente_id: "c1", ui_cliente: "sim" };
+    const lista = await lerJson(await mcpHandler(pedido("fpq_mcp_valido", { jsonrpc: "2.0", id: 4, method: "resources/list", params: {} })));
+    const uri = lista.result.resources[0].uri as string;
+    const ler = (params: Record<string, unknown>) => mcpHandler(pedido("fpq_mcp_valido", { jsonrpc: "2.0", id: 5, method: "resources/read", params: { uri, ...params } }));
+    for (const ui of ["sim", "nao", null]) {
+      token = { id: "t", m2_clientes: { bloqueado_em: null }, cliente_id: "c1", ui_cliente: ui };
+      const r = await lerJson(await ler({}));
+      expect(r.result?.contents?.[0]?.text, `ui_cliente=${ui}`).toMatch(/<html/i);
+    }
+    // O host que desenha o formulário pode anunciar capacidades sem a extensão de UI (revisão 2026-07-28).
+    token = { id: "t", m2_clientes: { bloqueado_em: null }, cliente_id: "c1", ui_cliente: "sim" };
+    const semExtensao = await lerJson(await ler({ _meta: { "io.modelcontextprotocol/clientCapabilities": {} } }));
+    expect(semExtensao.result?.contents?.[0]?.text).toMatch(/<html/i);
+  });
   it("8.26: registrar_relatorio sem confirmar devolve a prévia e o token, sem gravar; com token errado, recusa", async () => {
     process.env.SUPABASE_SERVICE_ROLE_KEY ??= "chave-de-teste";
     token = { id: "t", m2_clientes: { bloqueado_em: null }, cliente_id: "c1", ui_cliente: "nao" };
