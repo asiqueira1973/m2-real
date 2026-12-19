@@ -1553,7 +1553,7 @@ $$;
 ALTER FUNCTION "public"."m2_vendas_remover_obsoletas"("manter" "uuid"[]) OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."m2_vizinhanca_predio"("p_predio_id" "uuid", "p_raio_escolas_m" integer, "p_raio_comercio_m" integer, "p_escolas_listadas" integer) RETURNS "jsonb"
+CREATE OR REPLACE FUNCTION "public"."m2_vizinhanca_predio"("p_predio_id" "uuid", "p_raio_escolas_m" integer, "p_raio_comercio_m" integer, "p_escolas_listadas" integer, "p_comercios_listados" integer DEFAULT 0) RETURNS "jsonb"
     LANGUAGE "sql" STABLE
     SET "search_path" TO ''
     AS $$
@@ -1583,15 +1583,25 @@ CREATE OR REPLACE FUNCTION "public"."m2_vizinhanca_predio"("p_predio_id" "uuid",
     select * from escolas where distancia_m <= p_raio_escolas_m
   ),
   comercios as (
-    select c.grupo
+    select c.grupo, c.nome,
+           round(2 * 6371000 * asin(sqrt(
+             power(sin(radians(c.latitude::float8 - pr.lat) / 2), 2)
+             + cos(radians(pr.lat)) * cos(radians(c.latitude::float8)) * power(sin(radians(c.longitude::float8 - pr.lon) / 2), 2)
+           )))::integer as distancia_m
       from public.m2_comercios c, predio pr, ativa a
      where c.carga = a.comercios
        and c.latitude between pr.lat - p_raio_comercio_m / 111320.0 and pr.lat + p_raio_comercio_m / 111320.0
        and c.longitude between pr.lon - p_raio_comercio_m / (111320.0 * cos(radians(pr.lat))) and pr.lon + p_raio_comercio_m / (111320.0 * cos(radians(pr.lat)))
-       and 2 * 6371000 * asin(sqrt(
-             power(sin(radians(c.latitude::float8 - pr.lat) / 2), 2)
-             + cos(radians(pr.lat)) * cos(radians(c.latitude::float8)) * power(sin(radians(c.longitude::float8 - pr.lon) / 2), 2)
-           )) <= p_raio_comercio_m
+  ),
+  comercios_raio as (
+    select * from comercios where distancia_m <= p_raio_comercio_m
+  ),
+  -- 8.25: os mais próximos com nome, por grupo (empate: o nome, para a ordem ser estável).
+  proximos as (
+    select grupo, nome, distancia_m,
+           row_number() over (partition by grupo order by distancia_m, nome) as ordem
+      from comercios_raio
+     where nome is not null
   )
   select case when not exists (select 1 from predio) then null else jsonb_build_object(
     'escolas_referencia', (select referencia from public.m2_cargas_vizinhanca where fonte = 'escolas'),
@@ -1603,12 +1613,21 @@ CREATE OR REPLACE FUNCTION "public"."m2_vizinhanca_predio"("p_predio_id" "uuid",
         from (select * from escolas_raio order by distancia_m, nome limit p_escolas_listadas) mais_proximas
     ), '[]'::jsonb),
     'comercio_referencia', (select referencia from public.m2_cargas_vizinhanca where fonte = 'comercios'),
-    'comercio', coalesce((select jsonb_object_agg(grupo, n) from (select grupo, count(*) as n from comercios group by grupo) g), '{}'::jsonb)
+    'comercio', coalesce((select jsonb_object_agg(grupo, n) from (select grupo, count(*) as n from comercios_raio group by grupo) g), '{}'::jsonb),
+    'comercio_proximos', coalesce((
+      select jsonb_object_agg(grupo, itens)
+        from (
+          select grupo, jsonb_agg(jsonb_build_object('nome', nome, 'distancia_m', distancia_m) order by ordem) as itens
+            from proximos
+           where ordem <= p_comercios_listados
+           group by grupo
+        ) g
+    ), '{}'::jsonb)
   ) end;
 $$;
 
 
-ALTER FUNCTION "public"."m2_vizinhanca_predio"("p_predio_id" "uuid", "p_raio_escolas_m" integer, "p_raio_comercio_m" integer, "p_escolas_listadas" integer) OWNER TO "postgres";
+ALTER FUNCTION "public"."m2_vizinhanca_predio"("p_predio_id" "uuid", "p_raio_escolas_m" integer, "p_raio_comercio_m" integer, "p_escolas_listadas" integer, "p_comercios_listados" integer) OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."m2_bairros" (
@@ -1774,15 +1793,21 @@ CREATE TABLE IF NOT EXISTS "public"."m2_comercios" (
     "longitude" numeric(9,6) NOT NULL,
     "metodo" "public"."m2_censo_metodo" NOT NULL,
     "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "nome" "text",
     CONSTRAINT "m2_comercios_latitude_check" CHECK ((("latitude" >= ('-90'::integer)::numeric) AND ("latitude" <= (90)::numeric))),
-    CONSTRAINT "m2_comercios_longitude_check" CHECK ((("longitude" >= ('-180'::integer)::numeric) AND ("longitude" <= (180)::numeric)))
+    CONSTRAINT "m2_comercios_longitude_check" CHECK ((("longitude" >= ('-180'::integer)::numeric) AND ("longitude" <= (180)::numeric))),
+    CONSTRAINT "m2_comercios_nome_check" CHECK ((("nome" IS NULL) OR ("btrim"("nome") <> ''::"text")))
 );
 
 
 ALTER TABLE "public"."m2_comercios" OWNER TO "postgres";
 
 
-COMMENT ON TABLE "public"."m2_comercios" IS 'Estabelecimentos ativos do CNPJ (Receita) em cinco grupos, só grupo e posição (regra 11.27; épico 8.23).';
+COMMENT ON TABLE "public"."m2_comercios" IS 'Estabelecimentos ativos do CNPJ (Receita) em cinco grupos: grupo, posição e nome fantasia de empresa que não é de uma pessoa só; sem CNPJ nem razão social (regra 11.27; épicos 8.23 e 8.25).';
+
+
+
+COMMENT ON COLUMN "public"."m2_comercios"."nome" IS 'Nome fantasia da Receita; nulo se vazio ou se a firma é de uma pessoa só (MEI, empresário individual, EIRELI). Regra 11.27, passo 4; épico 8.25.';
 
 
 
@@ -3142,8 +3167,8 @@ GRANT ALL ON FUNCTION "public"."m2_vendas_remover_obsoletas"("manter" "uuid"[]) 
 
 
 
-REVOKE ALL ON FUNCTION "public"."m2_vizinhanca_predio"("p_predio_id" "uuid", "p_raio_escolas_m" integer, "p_raio_comercio_m" integer, "p_escolas_listadas" integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."m2_vizinhanca_predio"("p_predio_id" "uuid", "p_raio_escolas_m" integer, "p_raio_comercio_m" integer, "p_escolas_listadas" integer) TO "service_role";
+REVOKE ALL ON FUNCTION "public"."m2_vizinhanca_predio"("p_predio_id" "uuid", "p_raio_escolas_m" integer, "p_raio_comercio_m" integer, "p_escolas_listadas" integer, "p_comercios_listados" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_vizinhanca_predio"("p_predio_id" "uuid", "p_raio_escolas_m" integer, "p_raio_comercio_m" integer, "p_escolas_listadas" integer, "p_comercios_listados" integer) TO "service_role";
 
 
 

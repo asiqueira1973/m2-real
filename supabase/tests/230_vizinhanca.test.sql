@@ -2,7 +2,7 @@
 -- m2_ativar_carga_vizinhanca só troca para uma carga com linhas; m2_apagar_cargas_inativas apaga em lotes
 -- o que não é da carga ativa; m2_vizinhanca_predio lê só a carga ativa, nos dois raios.
 begin;
-select plan(22);
+select plan(27);
 
 -- Isola o teste de uma carga real já gravada no banco local (desfeito no rollback).
 delete from public.m2_cargas_vizinhanca;
@@ -12,7 +12,8 @@ delete from public.m2_comercios;
 select has_table('public', 'm2_escolas', '8.23: tabela das escolas existe');
 select has_table('public', 'm2_comercios', '8.23: tabela do comércio existe');
 select hasnt_column('public', 'm2_comercios', 'cnpj', '11.27: o comércio não guarda CNPJ (princípio 4)');
-select hasnt_column('public', 'm2_comercios', 'nome', '11.27: o comércio não guarda nome');
+select has_column('public', 'm2_comercios', 'nome', '8.25: o comércio guarda o nome fantasia (decisão do usuário, 18/12/2026)');
+select hasnt_column('public', 'm2_comercios', 'razao_social', '8.25: nem a razão social (princípio 4)');
 
 -- Prédio em (-23.5, -46.7); um segundo prédio sem coordenadas.
 insert into public.m2_censo_setores (cd_setor, latitude, longitude) values ('999999900000101', -23.5, -46.7);
@@ -71,6 +72,22 @@ insert into public.m2_comercios (carga, grupo, latitude, longitude, metodo) valu
 select is(public.m2_ativar_carga_vizinhanca('comercios', '00000000-0000-0000-0000-00000000d001', 'CNPJ 2099-12'), 4, '11.27: ativa o comércio');
 select is(public.m2_vizinhanca_predio('00000000-0000-0000-0000-0000000023a1', 1000, 500, 5) -> 'comercio', '{"padaria": 2, "farmacia": 1}'::jsonb,
   '11.27: conta o comércio por grupo a até 500 m');
+
+-- 8.25: nomes por grupo, os mais próximos primeiro, sem os sem nome e só até N por grupo; raio de 300 m.
+insert into public.m2_comercios (carga, grupo, nome, latitude, longitude, metodo) values
+  ('00000000-0000-0000-0000-00000000d002', 'padaria', 'PADARIA LONGE', -23.497800, -46.700000, 'endereco'),
+  ('00000000-0000-0000-0000-00000000d002', 'padaria', 'PADARIA PERTO', -23.499500, -46.700000, 'endereco'),
+  ('00000000-0000-0000-0000-00000000d002', 'padaria', null, -23.499900, -46.700000, 'endereco'),
+  ('00000000-0000-0000-0000-00000000d002', 'padaria', 'PADARIA MEIO', -23.499000, -46.700000, 'endereco'),
+  ('00000000-0000-0000-0000-00000000d002', 'farmacia', 'FARMACIA A 400 M', -23.496400, -46.700000, 'endereco');
+select is(public.m2_ativar_carga_vizinhanca('comercios', '00000000-0000-0000-0000-00000000d002', 'CNPJ 2100-01'), 5, '8.25: ativa o comércio com nomes');
+select is(public.m2_vizinhanca_predio('00000000-0000-0000-0000-0000000023a1', 1000, 300, 5, 2) -> 'comercio', '{"padaria": 4}'::jsonb,
+  '8.25: a até 300 m conta também os sem nome, e a farmácia a 400 m fica fora');
+select is(public.m2_vizinhanca_predio('00000000-0000-0000-0000-0000000023a1', 1000, 300, 5, 2) -> 'comercio_proximos' -> 'padaria',
+  '[{"nome": "PADARIA PERTO", "distancia_m": 56}, {"nome": "PADARIA MEIO", "distancia_m": 111}]'::jsonb,
+  '8.25: os N mais próximos com nome, por grupo, com a distância');
+select is(public.m2_vizinhanca_predio('00000000-0000-0000-0000-0000000023a1', 1000, 300, 5) -> 'comercio_proximos', '{}'::jsonb,
+  '8.25: a chamada antiga, sem o último argumento, não lista nomes');
 
 -- Usuário comum (não admin) não lê as tabelas nem chama a função.
 set local role authenticated;

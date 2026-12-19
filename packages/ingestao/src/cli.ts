@@ -105,6 +105,7 @@ export async function main(argv: readonly string[]): Promise<number> {
       console.log(`${e.referencia}: ${e.lidas} escolas lidas, ${e.gravadas} gravadas (${metodos(e.por_metodo)}). Por rede: ${JSON.stringify(e.por_rede)}.`);
       console.log(`${c.referencia}: ${c.arquivos} arquivos, ${c.leitura.linhas} linhas, ${c.leitura.ativas_nos_grupos} ativas nos grupos, ${c.leitura.apartamento} fora por apartamento, ${c.leitura.ilegiveis} ilegíveis.`);
       console.log(`Comércio gravado: ${c.gravados} (${metodos(c.por_metodo)}). Por grupo: ${JSON.stringify(c.por_grupo)}.`);
+      console.log(`Empresas (8.25): ${c.empresas.linhas} linhas, ${c.empresas.achadas} do comércio achadas, ${c.empresas.ilegiveis} ilegíveis. Nomes: ${c.nomes.com_nome} com nome fantasia, ${c.nomes.de_pessoa} sem nome por ser firma de uma pessoa, ${c.nomes.sem_empresa} sem nome por não achar a empresa, ${c.nomes.sem_nome} sem nome fantasia.`);
       return 0;
     }
     // 8.24 (11.28): ocorrências registradas perto do prédio, fora da 4.4 (workflow mensal). Uso: ocorrencias <pasta>.

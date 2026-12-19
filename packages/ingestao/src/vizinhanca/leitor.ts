@@ -5,14 +5,17 @@
  *   - Estabelecimentos do CNPJ da Receita (10 arquivos, ~18 GB descompactados, ";", aspas, ISO-8859-1,
  *     SEM cabeçalho): lido pela posição documentada no layout da Receita, com um pré-filtro barato por
  *     município antes de quebrar a linha.
- * Só as colunas da allowlist saem daqui (princípio 4): do CNPJ, só o grupo e o endereço; nunca o CNPJ,
- * o nome ou os contatos.
+ *   - Empresas do CNPJ da Receita (10 arquivos, mesmo formato, sem cabeçalho; épico 8.25): só a natureza
+ *     jurídica, para saber se a firma é de uma pessoa só (MEI, empresário individual, EIRELI).
+ * Só as colunas da allowlist saem daqui (princípio 4): do CNPJ, o grupo, o endereço e o nome fantasia
+ * (8.25); o CNPJ básico só serve, em memória, para cruzar com a natureza jurídica e nunca é gravado.
+ * Razão social e contatos nunca saem da linha.
  */
 import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
 import yauzl from "yauzl";
 import {
-  CENSO_MUNICIPIO_SP, RECEITA_MUNICIPIO_SP, RECEITA_SITUACAO_ATIVA, VIZINHANCA_CNAES, VIZINHANCA_COMPLEMENTO_APARTAMENTO,
+  CENSO_MUNICIPIO_SP, RECEITA_MUNICIPIO_SP, RECEITA_NATUREZAS_SEM_NOME, RECEITA_SITUACAO_ATIVA, VIZINHANCA_CNAES, VIZINHANCA_COMPLEMENTO_APARTAMENTO,
 } from "../config/regras.js";
 import { csv } from "../censo/leitor.js";
 import { normalizeAddress } from "../shared/endereco.js";
@@ -40,9 +43,14 @@ export interface EscolaInep extends EnderecoFonte {
   medio: boolean;
 }
 
-/** Estabelecimento da Receita reduzido ao grupo e ao endereço. */
+/**
+ * Estabelecimento da Receita reduzido ao grupo, ao endereço e ao nome fantasia (8.25). O CNPJ básico fica
+ * só em memória, para cruzar com a natureza jurídica (readCompanies), e nunca é gravado.
+ */
 export interface ComercioReceita extends EnderecoFonte {
   grupo: GrupoComercio;
+  cnpj_basico: string;
+  nome_fantasia: string | null;
 }
 
 /** Colunas do Censo Escolar usadas (dicionário dos microdados, 2024). */
@@ -102,9 +110,11 @@ export async function readSchools(input: Readable, porEscola: (e: EscolaInep) =>
 
 /**
  * Posições usadas no arquivo de Estabelecimentos (layout dos dados abertos do CNPJ, 30 colunas, base 0).
- * Só estas são lidas; as demais (identificação, nome e contatos) nunca saem da linha.
+ * Só estas são lidas; as demais (razão social, que fica no arquivo de Empresas, e contatos) nunca saem da linha.
  */
 export const POSICOES_RECEITA = {
+  cnpj_basico: 0,
+  nome_fantasia: 4,
   situacao: 5,
   cnae_principal: 11,
   tipo_logradouro: 13,
@@ -143,6 +153,20 @@ export function splitReceitaLine(linha: string): string[] | null {
 }
 
 /**
+ * Nome fantasia como a Receita publica, só com os espaços arrumados (regra 11.27, passo 4; épico 8.25).
+ * Recebe: o campo. Devolve: o nome, ou nulo se vier vazio, sem letra ou com uma sequência de 11 dígitos ou
+ * mais, ignorando pontos, traços, barras e espaços (CPF ou CNPJ colado no nome: dado de pessoa, princípio 4).
+ */
+/** 11 dígitos seguidos: tamanho do CPF (o CNPJ tem 14). É tamanho de documento, não limiar de regra. */
+const DIGITOS_DE_DOCUMENTO = /\d{11,}/;
+
+export function tradeName(v: string | undefined): string | null {
+  const t = (v ?? "").replace(/\s+/g, " ").trim();
+  if (!/\p{L}/u.test(t) || DIGITOS_DE_DOCUMENTO.test(t.replace(/[.\-/ ]/g, ""))) return null;
+  return t;
+}
+
+/**
  * Classifica uma linha dos Estabelecimentos (regra 11.27, passo 3). Recebe: os campos. Devolve: o
  * comércio, "apartamento" (fora pela regra), ou nulo (outro município, inativa ou fora dos grupos).
  */
@@ -154,6 +178,8 @@ export function classifyEstablishment(c: readonly string[]): ComercioReceita | "
   if (VIZINHANCA_COMPLEMENTO_APARTAMENTO.test(normalizeAddress(c[POSICOES_RECEITA.complemento]))) return "apartamento";
   return {
     grupo,
+    cnpj_basico: c[POSICOES_RECEITA.cnpj_basico] ?? "",
+    nome_fantasia: tradeName(c[POSICOES_RECEITA.nome_fantasia]),
     cep: cep8(c[POSICOES_RECEITA.cep]),
     numero: addressNumber(c[POSICOES_RECEITA.numero]),
     logradouro: normalizeAddress(`${c[POSICOES_RECEITA.tipo_logradouro] ?? ""} ${c[POSICOES_RECEITA.logradouro] ?? ""}`),
@@ -184,6 +210,51 @@ export async function readEstablishments(input: Readable, porComercio: (c: Comer
     }
   }
 }
+
+/** Contagens da leitura das Empresas (8.25), para o resumo da carga. */
+export interface LeituraEmpresas {
+  linhas: number;
+  achadas: number;
+  ilegiveis: number;
+}
+
+/**
+ * Lê um arquivo de Empresas da Receita (layout dos dados abertos: cnpj_basico, razão social, natureza
+ * jurídica, qualificação, capital, porte, ente federativo) e marca quais dos CNPJs procurados são de firma
+ * de uma pessoa só (regra 11.27, passo 4; épico 8.25). A razão social nunca sai da linha: a natureza é lida
+ * contando do fim, porque só a razão social pode trazer aspas e ";".
+ * Recebe: o fluxo (ISO-8859-1), os CNPJs básicos procurados (os do comércio), o conjunto onde marcar os de
+ * pessoa e o conjunto dos achados, e as contagens a somar.
+ */
+export async function readCompanies(input: Readable, procurados: ReadonlySet<string>, dePessoa: Set<string>, achados: Set<string>, conta: LeituraEmpresas): Promise<void> {
+  input.setEncoding("latin1");
+  for await (const linha of createInterface({ input, crlfDelay: Infinity })) {
+    conta.linhas++;
+    // Pré-filtro: o CNPJ básico são os 8 dígitos depois da primeira aspa.
+    const cnpj = linha.slice(1, 9);
+    if (!procurados.has(cnpj)) continue;
+    const t = linha.endsWith("\r") ? linha.slice(0, -1) : linha;
+    const campos = t.startsWith('"') && t.endsWith('"') ? t.slice(1, -1).split('";"') : [];
+    if (campos.length < COLUNAS_EMPRESAS || campos[0] !== cnpj) {
+      conta.ilegiveis++;
+      continue;
+    }
+    // A natureza tem 4 dígitos; outra coisa nesta posição quer dizer layout novo: fica ilegível (sem nome),
+    // nunca "não é de pessoa".
+    const natureza = campos[campos.length - (COLUNAS_EMPRESAS - POSICAO_NATUREZA)]!;
+    if (!/^\d{4}$/.test(natureza)) {
+      conta.ilegiveis++;
+      continue;
+    }
+    conta.achadas++;
+    achados.add(cnpj);
+    if (RECEITA_NATUREZAS_SEM_NOME.includes(natureza)) dePessoa.add(cnpj);
+  }
+}
+
+/** Colunas por linha no arquivo de Empresas e a posição da natureza jurídica (base 0). */
+const COLUNAS_EMPRESAS = 7;
+const POSICAO_NATUREZA = 2;
 
 /**
  * Abre como fluxo a primeira entrada de um .zip que satisfaz o filtro (os zips da Receita têm uma entrada

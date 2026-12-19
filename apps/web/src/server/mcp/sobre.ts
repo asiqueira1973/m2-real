@@ -65,7 +65,7 @@ export function aboutPayload(cobertura: readonly CoberturaBairro[], vendaMaisRec
       { fonte: "Censo 2022 (IBGE)", uso: `Entorno do prédio: moradores, domicílios, parte de apartamentos e faixas de idade dos setores censitários num raio de ${CENSO_RAIO_ENTORNO_M} m, com a cidade para comparar.` },
       // 8.23 (11.27): escolas e comércio, localizados pelo CNEFE 2022.
       { fonte: "Censo Escolar (INEP)", uso: `Escolas de educação básica em atividade a até ${VIZINHANCA_RAIO_ESCOLAS_M} m do prédio: quantas públicas e particulares e as mais próximas, com nome, rede, etapas e distância. Atualizado a cada ano.` },
-      { fonte: "CNPJ da Receita Federal", uso: `Mercados, padarias, farmácias, restaurantes e bares e academias com empresa ativa a até ${VIZINHANCA_RAIO_COMERCIO_M} m do prédio, pelo CNAE principal. Atualizado todo mês. Empresa ativa não quer dizer loja aberta hoje.` },
+      { fonte: "CNPJ da Receita Federal", uso: `Mercados, padarias, farmácias, restaurantes e bares e academias com empresa ativa a até ${VIZINHANCA_RAIO_COMERCIO_M} m do prédio, pelo CNAE principal, com o nome fantasia dos mais próximos (MEI e firma de uma pessoa só entram só na contagem). Atualizado todo mês. Empresa ativa não quer dizer loja aberta hoje.` },
       // 8.24 (11.28): só contagens, período e fonte, com a mediana do bairro para comparar.
       { fonte: "Boletins de ocorrência da SSP-SP", uso: `Roubos, furtos, roubos e furtos de veículo e de celular registrados a até ${OCORRENCIAS_RAIO_M} m do prédio nos últimos ${OCORRENCIAS_JANELA_MESES} meses publicados, com a mediana dos prédios do mesmo bairro para comparar. Atualizado todo mês. São ocorrências registradas, não todas as que aconteceram.` },
     ],

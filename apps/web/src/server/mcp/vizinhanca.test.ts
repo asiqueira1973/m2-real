@@ -1,7 +1,8 @@
 // Épico 8.23 (regra 11.27): escolas e comércio perto do prédio (campo, nome da escola, texto e fontes).
+// Épico 8.25: raio do comércio de 300 m (era 500) e os estabelecimentos mais próximos com nome fantasia.
 import { describe, expect, it } from "vitest";
 import { runTool } from "./ferramentas";
-import { neighborhood, schoolName, type VizinhancaRpc } from "./vizinhanca";
+import { neighborhood, schoolName, tradeNameForReading, type VizinhancaRpc } from "./vizinhanca";
 
 // Resposta real de m2_vizinhanca_predio para o Edifício Jardim América (Rua da Consolação, 3064), carga
 // local de 18/12/2026 (Censo Escolar 2024; comércio de 1 dos 10 arquivos da Receita, por isso pouco).
@@ -19,6 +20,11 @@ const JARDIM_AMERICA: VizinhancaRpc = {
   ],
   comercio_referencia: "CNPJ da Receita Federal, dez/2026",
   comercio: { mercado: 4, padaria: 1, restaurante_bar: 17 },
+  // 8.25: nomes de exemplo no formato da RPC (nome fantasia como a Receita publica).
+  comercio_proximos: {
+    mercado: [{ nome: "OXXO", distancia_m: 64 }, { nome: "PAO DE ACUCAR", distancia_m: 212 }],
+    restaurante_bar: [{ nome: "BAR DO JOAO & CIA", distancia_m: 18 }],
+  },
 };
 
 describe("11.27: nome da escola", () => {
@@ -31,6 +37,27 @@ describe("11.27: nome da escola", () => {
   });
 });
 
+describe("8.25: nome do comércio", () => {
+  it("iniciais maiúsculas; sigla curta sem vogal, número e símbolo como estão", () => {
+    expect(tradeNameForReading("PAO DE ACUCAR")).toBe("Pao de Acucar");
+    expect(tradeNameForReading("DROGARIA SAO PAULO")).toBe("Drogaria Sao Paulo");
+    expect(tradeNameForReading("BK BURGER KING")).toBe("BK Burger King");
+    expect(tradeNameForReading("PADARIA 24H & CIA")).toBe("Padaria 24H & Cia");
+    expect(tradeNameForReading("smart fit")).toBe("Smart Fit");
+  });
+
+  it("sem nome no grupo, o texto não cita nomes; a RPC antiga, sem o campo, também", () => {
+    const v = neighborhood({ ...JARDIM_AMERICA, comercio_proximos: undefined })!;
+    expect(v.comercio!.mais_proximos).toEqual({});
+    expect(v.texto).not.toMatch(/Os mais próximos/);
+  });
+
+  it("com um nome só no grupo e um grupo só, a frase fica no singular", () => {
+    const v = neighborhood({ ...JARDIM_AMERICA, comercio_proximos: { farmacia: [{ nome: "DROGASIL", distancia_m: 95 }] } })!;
+    expect(v.texto).toMatch(/O mais próximo com nome: farmácia Drogasil, a 100 m\.$/);
+  });
+});
+
 describe("11.27: vizinhança do prédio", () => {
   it("escolas com rede e etapas, comércio por grupo, fontes e o texto", () => {
     const v = neighborhood(JARDIM_AMERICA)!;
@@ -38,12 +65,18 @@ describe("11.27: vizinhança do prédio", () => {
     expect(v.escolas!.mais_proximas[1]).toEqual({ nome: "EMEI Antonio Branco Lefevre Prof", rede: "pública municipal", publica: true, etapas: ["educação infantil"], distancia_m: 475 });
     expect(v.escolas!.mais_proximas).toHaveLength(5);
     expect(v.escolas!.fonte).toContain("Censo Escolar 2024 (INEP)");
-    expect(v.comercio).toMatchObject({ raio_m: 500, mercados: 4, padarias: 1, farmacias: 0, restaurantes_e_bares: 17, academias: 0 });
+    expect(v.comercio).toMatchObject({ raio_m: 300, mercados: 4, padarias: 1, farmacias: 0, restaurantes_e_bares: 17, academias: 0 });
+    expect(v.comercio!.mais_proximos).toEqual({
+      mercados: [{ nome: "Oxxo", distancia_m: 64 }, { nome: "Pao de Acucar", distancia_m: 212 }],
+      restaurantes_e_bares: [{ nome: "Bar do Joao & Cia", distancia_m: 18 }],
+    });
+    expect(v.comercio!.nomes).toMatch(/MEI/);
     expect(v.comercio!.fonte).toContain("CNPJ da Receita Federal, dez/2026");
     expect(v.comercio!.aviso).toMatch(/não quer dizer loja aberta/);
     expect(v.texto).toBe(
       "A até 1 km há 7 escolas de educação básica (1 pública e 6 particulares); a mais próxima é Esc Part Escola Jardins (particular, educação infantil), a 380 m. " +
-      "A até 500 m, a Receita Federal registra empresas ativas de 4 mercados, 1 padaria e 17 restaurantes e bares.",
+      "A até 300 m, a Receita Federal registra empresas ativas de 4 mercados, 1 padaria e 17 restaurantes e bares. " +
+      "Os mais próximos com nome: mercado Oxxo, a 60 m; restaurante ou bar Bar do Joao & Cia, a 20 m.",
     );
     // 11.27, passo 5: nunca "lojas abertas".
     expect(v.texto).not.toMatch(/abert/);
@@ -54,10 +87,11 @@ describe("11.27: vizinhança do prédio", () => {
       ...JARDIM_AMERICA, escolas_total: 1, escolas_publicas: 1, escolas_particulares: 0,
       escolas: [{ nome: "EE ALFREDO PAULINO", rede: "estadual", infantil: false, fundamental: true, medio: true, distancia_m: 267 }],
       comercio: {},
+      comercio_proximos: {},
     })!;
     expect(v.texto).toBe(
       "A até 1 km há 1 escola de educação básica (1 pública); a mais próxima é EE Alfredo Paulino (pública estadual, ensino fundamental e ensino médio), a 270 m. " +
-      "A até 500 m, a Receita Federal não registra empresa ativa de mercado, padaria, farmácia, restaurante ou academia.",
+      "A até 300 m, a Receita Federal não registra empresa ativa de mercado, padaria, farmácia, restaurante ou academia.",
     );
   });
 
@@ -66,7 +100,7 @@ describe("11.27: vizinhança do prédio", () => {
     expect(semEscola.texto).toMatch(/^Não há escola de educação básica localizada a até 1 km\./);
     const soComercio = neighborhood({ ...JARDIM_AMERICA, escolas_referencia: null })!;
     expect(soComercio.escolas).toBeUndefined();
-    expect(soComercio.texto).toMatch(/^A até 500 m/);
+    expect(soComercio.texto).toMatch(/^A até 300 m/);
   });
 
   it("prédio sem coordenadas ou sem nenhuma carga não tem vizinhança", () => {
