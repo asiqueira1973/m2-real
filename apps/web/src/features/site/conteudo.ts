@@ -29,7 +29,7 @@ export const PARA_QUEM = {
   titulo: "Para quem precisa do preço de verdade.",
   itens: [
     { titulo: "Quem vai comprar", texto: "Antes da proposta, saiba por quanto os apartamentos do prédio foram vendidos de verdade, compare com o preço pedido e veja o que há em volta: escolas, comércio e ocorrências." },
-    { titulo: "Corretor", texto: "Responda o cliente com a venda registrada, não com a média dos anúncios. E gere, na própria conversa, um relatório do imóvel com o seu nome, o seu CRECI e o seu telefone." },
+    { titulo: "Corretor", texto: "Responda o cliente com a venda registrada, não com a média dos anúncios. E gere, na própria conversa, o relatório do imóvel com o seu nome, o seu CRECI e o seu telefone." },
     { titulo: "Investidor", texto: "Compare prédios e bairros pelo m² das vendas reais e peça ao assistente para avisar quando sair venda nova, todo mês, assim que o ITBI atualizar." },
   ],
 } as const;
@@ -51,24 +51,27 @@ export const DIFERENCIAL = {
 } as const;
 
 /**
- * Para corretores (épico 8.26): o relatório do imóvel como teaser do Premium (decisão do usuário, 19/12/2026:
- * "usar como um teaser para o lançamento do plano, como um em breve"). Números do cartão: o exemplo real da
- * Alameda Jauaperi, 185 (features/relatorio/exemplo.ts). A cota vem de regras.ts (regra 11.29).
+ * Relatório do imóvel (épico 8.26; regra 11.29). Decisões do usuário: teaser do Premium (19/12/2026) e, no mesmo dia,
+ * "relatório do imóvel e não relatório do corretor": qualquer pessoa gera o seu (quem compra, quem investe, o corretor
+ * para o cliente), e o CRECI é opcional. Números do cartão: o exemplo real da Alameda Jauaperi, 185
+ * (features/relatorio/exemplo.ts). A cota vem de regras.ts (regra 11.29).
  */
-export const CORRETORES = {
-  rotulo: (aberto: boolean) => (aberto ? "Para corretores · Premium" : "Para corretores · Premium em breve"),
-  titulo: ["Peça o relatório na conversa.", "Mande o link para o cliente."],
+export const RELATORIO = {
+  rotulo: (aberto: boolean) => (aberto ? "Relatório do imóvel · Premium" : "Relatório do imóvel · Premium em breve"),
+  titulo: ["Peça o relatório na conversa.", "Leve o link para onde quiser."],
   texto: (porMes: number, porMesPro: number, preco: number, aberto: boolean) =>
-    aberto ? `Diga ao assistente o prédio e o apartamento. Um formulário confirma seus dados e, em segundos, sai um relatório com o seu nome, o seu CRECI e o seu telefone: preço provável, faixa, as vendas registradas na Prefeitura, a história do prédio e o que há em volta. Abre no celular do cliente e vira PDF. Toda conta gera ${porMes} relatórios por mês, de graça. O Premium custa R$ ${preco} por mês no cartão, com ${porMesPro} relatórios por mês e mais perguntas ao assistente.`
-      : `Diga ao assistente o prédio e o apartamento. Um formulário confirma seus dados e, em segundos, sai um relatório com o seu nome, o seu CRECI e o seu telefone: preço provável, faixa, as vendas registradas na Prefeitura, a história do prédio e o que há em volta. Abre no celular do cliente e vira PDF. Hoje toda conta gera ${porMes} relatórios por mês, de graça; o Premium vem em breve, com mais perguntas e mais relatórios.`,
+    `Diga ao assistente o prédio e o apartamento. Em segundos sai um relatório do imóvel: preço provável, faixa, as vendas registradas na Prefeitura, a história do prédio e o que há em volta. Serve para você decidir a compra ou o investimento, ou para o corretor mandar ao cliente com o nome, o CRECI e o telefone dele. Abre no celular e vira PDF. ${aberto
+      ? `Toda conta gera ${porMes} relatórios por mês, de graça. O Premium custa R$ ${preco} por mês no cartão, com ${porMesPro} relatórios por mês e mais perguntas ao assistente.`
+      : `Hoje toda conta gera ${porMes} relatórios por mês, de graça; o Premium vem em breve, com mais perguntas e mais relatórios.`}`,
   assinar: "Assinar o Premium",
   itens: [
     "Preço provável e faixa, com as vendas que sustentam o número",
     "Para quem compra ou para quem vende, com o preço pedido comparado",
     "Escolas, comércio, ocorrências e quem mora em volta",
+    "Com ou sem a assinatura do corretor",
     "Link que não expira, QR code e PDF em A4",
   ],
-  pedido: "Faz um relatório do apartamento de 153 m² da Alameda Jauaperi, 185 para o meu cliente.",
+  pedido: "Faz um relatório do apartamento de 153 m² da Alameda Jauaperi, 185, que estou pensando em comprar.",
   acao: "Ver um relatório de exemplo",
   aviso: "Estimativa de mercado com vendas reais do ITBI. Não é laudo nem PTAM.",
 } as const;

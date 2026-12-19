@@ -14,7 +14,7 @@ const SECOES = [
   ] },
   { titulo: "O que guardamos sobre você", paragrafos: [
     "Ao conectar um assistente (como o Claude) com sua conta Google, guardamos só o identificador da conta Google e o e-mail. Não guardamos nome, foto, contatos nem nada do seu Google além disso.",
-    "Se você gerar um relatório do imóvel (para corretores), guardamos o nome, o CRECI com a UF e o telefone que você informar, e se pediu para saber do Premium. Eles aparecem no relatório, que abre para quem tiver o link, junto com o primeiro nome do cliente, se você o informar. O CRECI não é conferido por nós. Você pode apagar um relatório pelo assistente, e o link deixa de abrir.",
+    "Se você gerar um relatório do imóvel e informar quem assina (nome, CRECI com a UF e telefone, todos opcionais), guardamos esses dados e se você pediu para saber do Premium. Eles aparecem no relatório, que abre para quem tiver o link, junto com o primeiro nome do cliente, se você o informar. O CRECI não é conferido por nós. Você pode apagar um relatório pelo assistente, e o link deixa de abrir.",
     "Se você assinar o Premium, o pagamento é feito na página do Asaas, que recebe o cartão, o nome, o CPF e o e-mail de cobrança e trata esses dados como controlador do pagamento. O Fechou por Quanto não vê nem guarda o cartão: guarda só os códigos da assinatura no Asaas, a situação (em dia, atrasada ou cancelada) e até quando está paga.",
     "Guardamos também o nome do aplicativo que você conectou, a data da conexão, a data do último uso e quantas consultas foram feitas por minuto, para aplicar os limites de uso e evitar abuso.",
     "Não guardamos o conteúdo das suas conversas com o assistente; recebemos só as consultas que ele faz às ferramentas (por exemplo, um endereço).",

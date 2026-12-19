@@ -1,7 +1,7 @@
 /**
- * Relatório do imóvel para o cliente (regra 11.29; épico 8.26): página pública, sem login, em /r/<código>.
- * Mostra a foto dos números do dia em que o corretor gerou (não recalcula), com o corretor como foi informado
- * (o CRECI não é conferido: decisão do usuário, 19/12/2026), o QR do próprio link e o aviso de que não é laudo.
+ * Relatório do imóvel (regra 11.29; épico 8.26): página pública, sem login, em /r/<código>.
+ * Mostra a foto dos números do dia em que foi gerado (não recalcula), com quem assina como foi informado (opcional;
+ * o CRECI não é conferido: decisões do usuário, 19/12/2026), o QR do próprio link e o aviso de que não é laudo.
  * Fora dos buscadores (noindex). Relatório apagado ou código inexistente: 404.
  * Recebe: o código da URL. Devolve: a página.
  */

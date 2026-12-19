@@ -17,7 +17,7 @@ import type { RespostaSalvar } from "@/lib/formularios";
 import type { ContextoMcp } from "./contexto";
 import { conferirTokenDePrevia, emitirTokenDePrevia, segredoDaPrevia } from "./previa";
 import {
-  apagarRelatorio, codigoDaPrevia, ENTRADA_FORMULARIO, ErroRelatorio, ESQUEMA_RELATORIO, gerarRelatorio, MENSAGENS_RELATORIO, meusRelatorios, montarFormularioRelatorio, previaRelatorio, validarRelatorio,
+  apagarRelatorio, codigoDaPrevia, ENTRADA_FORMULARIO, ErroRelatorio, CAMPOS_RELATORIO, gerarRelatorio, MENSAGENS_RELATORIO, meusRelatorios, montarFormularioRelatorio, previaRelatorio, validarRelatorio,
 } from "./relatorio";
 import { FORMULARIO_URI, registrarRecursoDoFormulario } from "./ui";
 
@@ -75,10 +75,10 @@ export function registrarFerramentasDoRelatorio(server: McpServer, ctx: Contexto
 
   if (ctx.ui === "sim") {
     registerAppTool(server, "abrir_formulario_relatorio", {
-      title: "Relatório do imóvel para o cliente",
-      description: "Abre um formulário para gerar o relatório do imóvel que o corretor envia ao cliente (link com preço provável, faixa, vendas registradas, história do prédio e o que há em volta). Use depois de buscar_predio. Preencha o que a pessoa já disse; ela confere, desmarca os capítulos que não quer (todos vêm marcados) e clica em Gerar relatório. Não grava nada sozinho.",
+      title: "Relatório do imóvel",
+      description: "Abre um formulário para gerar o relatório do imóvel, para a própria pessoa (quem compra ou investe) ou para o corretor enviar ao cliente (link com preço provável, faixa, vendas registradas, história do prédio e o que há em volta). Use depois de buscar_predio. Preencha o que a pessoa já disse; ela confere, desmarca os capítulos que não quer (todos vêm marcados) e clica em Gerar relatório. Não grava nada sozinho.",
       inputSchema: ENTRADA_FORMULARIO,
-      annotations: { title: "Relatório do imóvel para o cliente", readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+      annotations: { title: "Relatório do imóvel", readOnlyHint: true, destructiveHint: false, openWorldHint: false },
       _meta: { ui: { resourceUri: FORMULARIO_URI, visibility: ["model"] } },
     }, async (args: z.output<typeof ENTRADA_FORMULARIO>) => {
       try {
@@ -90,7 +90,7 @@ export function registrarFerramentasDoRelatorio(server: McpServer, ctx: Contexto
       }
     });
     // Entrada aberta: quem valida é validarRelatorio, que devolve o erro por campo para o formulário marcar.
-    const aberta = z.object(Object.fromEntries(Object.keys(ESQUEMA_RELATORIO.shape).map((k) => [k, z.unknown().optional().describe(k)])));
+    const aberta = z.object(Object.fromEntries(Object.keys(CAMPOS_RELATORIO.shape).map((k) => [k, z.unknown().optional().describe(k)])));
     registerAppTool(server, "salvar_relatorio", {
       title: "Gerar o relatório",
       description: "Chamada pelo formulário do relatório quando a pessoa clica em Gerar relatório.",
@@ -100,17 +100,17 @@ export function registrarFerramentasDoRelatorio(server: McpServer, ctx: Contexto
     }, async (args: Record<string, unknown>) => comoResultado(await gerarComTratamento(clienteId, args, ctx)));
   }
   // A prévia no chat vale para todos, inclusive para quem anuncia formulário: o Claude às vezes não desenha o
-  // formulário (não pede o HTML ao servidor) e, sem esta ferramenta, o corretor ficava sem como gerar o relatório.
+  // formulário (não pede o HTML ao servidor) e, sem esta ferramenta, a pessoa ficava sem como gerar o relatório.
   {
-    const entrada = ESQUEMA_RELATORIO.extend({
+    const entrada = CAMPOS_RELATORIO.extend({
       confirmar: z.boolean().optional().describe("true só depois de mostrar a prévia à pessoa e ela concordar"),
       token_previa: z.string().optional().describe("o token devolvido pela prévia"),
     });
     server.registerTool("registrar_relatorio", {
-      title: "Relatório do imóvel para o cliente",
-      description: "Gera o relatório do imóvel que o corretor envia ao cliente (link com preço provável, faixa, vendas registradas, história do prédio e o que há em volta). Duas chamadas: a primeira, sem confirmar, devolve a prévia e um token_previa (nada é gravado); mostre a prévia e, se a pessoa concordar, chame de novo com os mesmos dados, confirmar=true e o token. Pergunte à pessoa o nome, o CRECI e o telefone dela; não invente. Todos os capítulos vão por padrão (vendas do prédio, o prédio, quem mora perto, escolas e comércio, ocorrências da SSP-SP); antes de confirmar, pergunte se ela quer tirar algum, em especial as ocorrências.",
+      title: "Relatório do imóvel",
+      description: "Gera o relatório do imóvel, para a própria pessoa (quem compra ou investe) ou para o corretor enviar ao cliente (link com preço provável, faixa, vendas registradas, história do prédio e o que há em volta). Duas chamadas: a primeira, sem confirmar, devolve a prévia e um token_previa (nada é gravado); mostre a prévia e, se a pessoa concordar, chame de novo com os mesmos dados, confirmar=true e o token. Quem assina é opcional: se a pessoa for corretor, pergunte o nome, o CRECI e o telefone dela; se o relatório for para ela mesma, deixe em branco. Não invente. Todos os capítulos vão por padrão (vendas do prédio, o prédio, quem mora perto, escolas e comércio, ocorrências da SSP-SP); antes de confirmar, pergunte se ela quer tirar algum, em especial as ocorrências.",
       inputSchema: entrada,
-      annotations: escrita("Relatório do imóvel para o cliente"),
+      annotations: escrita("Relatório do imóvel"),
     }, async (args: z.output<typeof entrada>) => {
       const { confirmar, token_previa, ...resto } = args;
       const v = validarRelatorio(resto);
