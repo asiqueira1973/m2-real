@@ -71,6 +71,6 @@ export function graficoDoRelatorio(r: LinhaRelatorio): Grafico | null {
     provavel: { y: y(m2(a.preco_provavel)), rotulo: `Provável ${mil(m2(a.preco_provavel))}` },
     pedido: pedidoM2 !== null ? { y: y(pedidoM2), rotulo: `Pedido ${mil(pedidoM2)}`, abaixo: pedidoM2 < m2(a.preco_provavel) } : null,
     eixoY, eixoX,
-    legenda: `Cada ponto é uma venda do prédio, pelo m² privativo declarado no ITBI (sem correção). A faixa e a linha do preço provável são de hoje, corrigidas pelo IPCA${pedidoM2 !== null ? "; a linha tracejada é o preço pedido" : ""}, divididas pelos ${new Intl.NumberFormat("pt-BR").format(a.area_privativa)} m² do apartamento.${misturada ? " Pontos vazados: vendas de outra planta." : ""}`,
+    legenda: `Cada ponto é uma venda do prédio, pelo valor do m² registrado na Prefeitura (sem atualizar pela inflação). A faixa e a linha do preço provável são de hoje${pedidoM2 !== null ? "; a linha tracejada é o preço pedido" : ""}, divididas pelos ${new Intl.NumberFormat("pt-BR").format(a.area_privativa)} m² do apartamento.${misturada ? " Pontos vazados: vendas de outra planta." : ""}`,
   };
 }

@@ -22,7 +22,7 @@
 .endereco { font-size: 18px; margin: 0 0 6px; }
 .meta { color: var(--ink-70); font-size: 14px; margin: 4px 0 0; }
 .nota, .fonte { color: var(--ink-50); font-size: 12px; margin: 6px 0 0; }
-.corretor { display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap; padding: 16px; background: var(--fundo-alt); margin-bottom: 8px; }
+.corretor { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px; background: var(--fundo-alt); margin-bottom: 8px; }
 .corretorNome { font-family: var(--font-display), sans-serif; font-size: 20px; font-weight: 600; margin: 0; }
 .bloco { border-bottom: 1px solid var(--line); padding: 24px 0; break-inside: avoid; }
 .bloco p { margin: 0 0 8px; }
@@ -52,7 +52,42 @@
 .gEixo { paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
 @media (max-width: 560px) { .gEixo { font-size: 11px; } .gRotulo { font-size: 11.5px; } }
 .gPontoVazado { fill: var(--bg); stroke: var(--ink); stroke-width: 1.2; }
-.emVolta { margin-top: 12px; }
+.emVolta { margin-top: 20px; }
+/* Resumo de abertura: números grandes e destaques (material de apresentação do corretor). */
+.resumo { padding: 24px 0; border-bottom: 1px solid var(--line); break-inside: avoid; }
+.resumo p { margin: 0; }
+.numeros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.numeroPrincipal, .numero { padding: 16px; background: var(--fundo-alt); }
+.numeroPrincipal { grid-column: span 2; }
+@media (max-width: 560px) { .numeros { grid-template-columns: 1fr; } .numeroPrincipal { grid-column: auto; } }
+.numeroPrincipal .valor { margin: 4px 0 6px; }
+.numero .valorMenor { margin: 4px 0 4px; }
+.destaques { list-style: none; padding: 0; margin: 16px 0 12px; display: grid; gap: 8px; }
+.destaques li { padding-left: 26px; position: relative; font-size: 15px; }
+.destaques li::before { content: ""; position: absolute; left: 4px; top: 0.55em; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); }
+.lista { margin: 8px 0 0; padding-left: 18px; }
+.lista li { margin: 3px 0; font-size: 14px; }
+.grupos { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 8px; }
+.grupo { border: 1px solid var(--line); padding: 12px 14px; break-inside: avoid; }
+.grupoTitulo { font-family: var(--font-display), sans-serif; font-weight: 600; font-size: 16px; margin: 0 !important; }
+.corretorFim { margin-top: 24px; }
+.whats { display: inline-flex; align-items: center; height: 40px; padding: 0 16px; background: #1f8a4c; border-radius: 2px; font-weight: 500; text-decoration: none; }
+.pagina a.whats, .pagina a.whats:visited { color: #fff; }
+/* Ocorrências: selo e barras do prédio contra o prédio típico do bairro. */
+.quadro { margin: 8px 0 4px; }
+.seloOcorr { display: inline-block; padding: 4px 10px; font-size: 13px; font-weight: 600; margin: 0 0 12px !important; }
+.selo_abaixo { background: #e3f3e8; color: #135c32; }
+.selo_perto { background: #efede8; color: #4a4a4a; }
+.selo_acima { background: #fbe6e1; color: #8a2a14; }
+.barraLinha { display: grid; grid-template-columns: 130px 1fr 72px; gap: 10px; align-items: center; margin: 6px 0; font-size: 13px; }
+.barras { display: grid; gap: 3px; }
+.barraPredio, .barraMediana { display: block; height: 14px; min-width: 28px; position: relative; }
+.barraPredio { background: var(--ink); }
+.barraMediana { background: rgba(10, 10, 10, 0.2); }
+.barraPredio b, .barraMediana b { position: absolute; right: 4px; top: -1px; font-size: 11px; font-weight: 600; }
+.barraPredio b { color: #fff; }
+.barraSelo { font-size: 12px; font-weight: 600; text-align: center; padding: 2px 0; }
+@media (max-width: 560px) { .barraLinha { grid-template-columns: 96px 1fr 64px; } }
 .fontes { display: grid; grid-template-columns: 1fr 132px; gap: 24px; padding: 24px 0; border-bottom: 1px solid var(--line); break-inside: avoid; }
 .aviso { font-size: 13px; font-weight: 500; margin: 12px 0 0; }
 .qr { text-align: center; }

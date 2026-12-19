@@ -695,6 +695,19 @@ export const RELATORIO_VENDAS_LISTADAS = 10;
  */
 export const RELATORIO_VENDAS_TOLERANCIA_AREA = 0.25;
 
+/**
+ * Regra 11.29: em "Escolas e comércio" do relatório, cada grupo (escolas, supermercados, farmácias, academias,
+ * restaurantes e bares, outros) lista no máximo 5 lugares, do mais perto ao mais longe (decisão do usuário, 19/12/2026).
+ */
+export const RELATORIO_LUGARES_POR_GRUPO = 5;
+
+/**
+ * Regra 11.29: no quadro de ocorrências do relatório, o número do entorno do prédio conta como "perto da mediana do
+ * bairro" quando fica até 10% acima ou abaixo dela; fora disso, "abaixo" (bom) ou "acima" (ruim). Decisão do usuário,
+ * 19/12/2026: o quadro mostra num gráfico se o entorno é melhor ou pior que o bairro.
+ */
+export const RELATORIO_OCORRENCIAS_FAIXA_MEDIANA = 0.1;
+
 /** Regra 11.29: tamanho do código do link /r/<código> (base64url de 16 bytes aleatórios, 128 bits). */
 export const RELATORIO_CODIGO_TAMANHO = 22;
 

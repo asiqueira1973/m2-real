@@ -38,6 +38,42 @@ function GraficoVendas({ g }: { g: Grafico }) {
   );
 }
 
+type Pagina = ReturnType<typeof paginaRelatorio>;
+
+/** Cartão do corretor, no topo e no fim. Recebe: a página e se é o do fim. Devolve: o cartão com o WhatsApp. */
+function Corretor({ p, fim = false }: { p: Pagina; fim?: boolean }) {
+  return (
+    <section className={`${s.corretor} ${fim ? s.corretorFim : ""}`} aria-label="Corretor">
+      <div>
+        <p className={s.rotulo}>{fim ? "Quer visitar ou fazer uma proposta?" : "Seu corretor"}</p>
+        <p className={s.corretorNome}>{p.corretor.nome}</p>
+        <p className={s.meta}>{p.corretor.creci} · {p.corretor.telefone}</p>
+      </div>
+      <a className={s.whats} href={p.corretor.whatsapp}>Falar no WhatsApp</a>
+    </section>
+  );
+}
+
+/** Ocorrências: selo geral e barras do prédio contra o prédio típico do bairro. Recebe: o quadro. Devolve: o bloco. */
+function QuadroOcorrencias({ q }: { q: NonNullable<Pagina["emVolta"][number]["quadro"]> }) {
+  return (
+    <div className={s.quadro}>
+      <p className={`${s.seloOcorr} ${s[`selo_${q.geral}`]}`}>{q.selo}</p>
+      {q.linhas.map((l) => (
+        <div key={l.rotulo} className={s.barraLinha}>
+          <span className={s.barraRotulo}>{l.rotulo}</span>
+          <span className={s.barras}>
+            <span className={s.barraPredio} style={{ width: `${l.pctPredio}%` }}><b>{l.predio}</b></span>
+            <span className={s.barraMediana} style={{ width: `${l.pctMediana}%` }}><b>{l.mediana}</b></span>
+          </span>
+          <span className={`${s.barraSelo} ${s[`selo_${l.comparacao}`]}`}>{l.selo}</span>
+        </div>
+      ))}
+      <p className={s.fonte}>{q.legenda}</p>
+    </div>
+  );
+}
+
 export async function Relatorio({ linha, url, exemplo = false }: { linha: LinhaRelatorio; url: string; exemplo?: boolean }) {
   const p = paginaRelatorio(linha);
   const grafico = graficoDoRelatorio(linha);
@@ -53,57 +89,58 @@ export async function Relatorio({ linha, url, exemplo = false }: { linha: LinhaR
       <main className={s.folha}>
         {exemplo ? <p className={s.exemplo}>Exemplo com números reais. O corretor gera o dele pelo assistente, com o nome, o CRECI e o telefone dele. <strong>Premium para corretores em breve.</strong></p> : null}
         <header className={s.topo}>
-          <p className={s.kicker}>Relatório do imóvel · {p.publico}</p>
+          <p className={s.kicker}>Apresentação do imóvel · {p.publico}</p>
           <h1 className={s.titulo}>{p.titulo}</h1>
           <p className={s.endereco}>{p.endereco}</p>
+          <p className={s.meta}>{[...p.apto, ...p.fichas].join(" · ")}</p>
           <p className={s.meta}>{p.preparadoPara ? <>Preparado para <strong>{p.preparadoPara}</strong> · </> : null}{p.data}</p>
         </header>
 
-        <section className={s.corretor} aria-label="Corretor">
-          <div>
-            <p className={s.rotulo}>Corretor</p>
-            <p className={s.corretorNome}>{p.corretor.nome}</p>
-            <p className={s.meta}>{p.corretor.creci} · <a href={p.corretor.whatsapp}>{p.corretor.telefone}</a></p>
+        <Corretor p={p} />
+
+        {/* Resumo: os números grandes primeiro (decisão do usuário, 19/12/2026: material de apresentação, não auditoria). */}
+        <section className={s.resumo} aria-label="Em resumo">
+          <div className={s.numeros}>
+            <div className={s.numeroPrincipal}>
+              <p className={s.rotulo}>Preço provável</p>
+              <p className={s.valor}>{p.preco.provavel}</p>
+              <p className={s.meta}>Faixa {p.preco.faixa}</p>
+            </div>
+            <div className={s.numero}>
+              <p className={s.rotulo}>Metro quadrado</p>
+              <p className={s.valorMenor}>{p.preco.m2.replace("/m²", "")}</p>
+              <p className={s.meta}>Área {p.seloArea.toLowerCase()}</p>
+            </div>
+            {p.pedido ? (
+              <div className={s.numero}>
+                <p className={s.rotulo}>Preço pedido</p>
+                <p className={s.valorMenor}>{p.pedido.valor}</p>
+                <p className={s.meta}>{p.pedido.texto}</p>
+              </div>
+            ) : null}
+            {p.anuncio ? (
+              <div className={s.numero}>
+                <p className={s.rotulo}>Anunciar por</p>
+                <p className={s.valorMenor}>{p.anuncio.valor}</p>
+                <p className={s.meta}>{p.anuncio.texto}</p>
+              </div>
+            ) : null}
           </div>
-          <p className={s.nota}>CRECI informado pelo corretor.</p>
-        </section>
-
-        <section className={s.bloco}>
-          <h2 className={s.h2}>O apartamento</h2>
-          <p>{p.apto.join(" · ")} <span className={s.selo}>Área {p.seloArea}</span></p>
-          {p.fichas.length ? <p className={s.meta}>{p.fichas.join(" · ")}</p> : null}
-        </section>
-
-        <section className={`${s.bloco} ${s.preco}`}>
-          <h2 className={s.h2}>Quanto vale</h2>
-          <p className={s.valor}>{p.preco.provavel}</p>
-          <p className={s.faixa}>Faixa provável {p.preco.faixa} · {p.preco.m2}</p>
-          <p className={s.meta}>{p.preco.base}</p>
-          <p className={s.meta}><strong>{p.preco.confianca}.</strong> {p.preco.motivo}</p>
-          {p.pedido ? (
-            <div className={s.compara}>
-              <p className={s.rotulo}>Preço pedido</p>
-              <p className={s.valorMenor}>{p.pedido.valor}</p>
-              <p className={s.meta}>{p.pedido.texto}</p>
-            </div>
+          {p.destaques.length ? (
+            <ul className={s.destaques}>
+              {p.destaques.map((d) => <li key={d}>{d}</li>)}
+            </ul>
           ) : null}
-          {p.anuncio ? (
-            <div className={s.compara}>
-              <p className={s.rotulo}>Preço de anúncio sugerido</p>
-              <p className={s.valorMenor}>{p.anuncio.valor}</p>
-              <p className={s.meta}>{p.anuncio.texto}</p>
-            </div>
-          ) : null}
+          <p className={s.nota}>{p.preco.base} {p.preco.confianca}.</p>
         </section>
 
         {p.vendas.linhas.length ? (
           <section className={s.bloco}>
             <h2 className={s.h2}>{p.vendas.titulo}</h2>
             {grafico ? <GraficoVendas g={grafico} /> : null}
-            <p className={s.meta}>{p.vendas.nota}</p>
             <div className={s.tabelaRolagem}>
               <table className={s.tabela}>
-                <thead><tr><th>Data</th><th>Unidade</th><th className={s.n}>Valor</th><th className={s.n}>Área privativa</th><th className={s.n}>m²</th><th>Selo da área</th></tr></thead>
+                <thead><tr><th>Data</th><th>Unidade</th><th className={s.n}>Valor</th><th className={s.n}>Área privativa</th><th className={s.n}>m²</th><th>Selo</th></tr></thead>
                 <tbody>
                   {p.vendas.linhas.map((v, i) => (
                     <tr key={i} className={v.destaque ? s.destaque : undefined}>
@@ -113,14 +150,15 @@ export async function Relatorio({ linha, url, exemplo = false }: { linha: LinhaR
                 </tbody>
               </table>
             </div>
+            <p className={s.nota}>{p.vendas.nota}</p>
           </section>
         ) : null}
 
-        {p.historia || p.liquidez.length ? (
+        {p.historia.length || p.liquidez.length ? (
           <section className={s.bloco}>
             <h2 className={s.h2}>O prédio</h2>
-            {p.historia ? <p>{p.historia}</p> : null}
-            {p.liquidez.map((t) => <p key={t} className={s.meta}>{t}</p>)}
+            {p.historia.map((t) => <p key={t}>{t}</p>)}
+            {p.liquidez.length ? <ul className={s.lista}>{p.liquidez.map((t) => <li key={t}>{t}</li>)}</ul> : null}
           </section>
         ) : null}
 
@@ -130,17 +168,32 @@ export async function Relatorio({ linha, url, exemplo = false }: { linha: LinhaR
             {p.emVolta.map((e) => (
               <div key={e.titulo} className={s.emVolta}>
                 <h3 className={s.h3}>{e.titulo}</h3>
-                <p>{e.texto}</p>
+                {e.quadro ? <QuadroOcorrencias q={e.quadro} /> : null}
+                {e.grupos ? (
+                  <div className={s.grupos}>
+                    {e.grupos.map((g) => (
+                      <div key={g.titulo} className={s.grupo}>
+                        <p className={s.grupoTitulo}>{g.titulo}</p>
+                        <p className={s.meta}>{g.resumo}</p>
+                        {g.itens.length ? <ul className={s.lista}>{g.itens.map((x) => <li key={x}>{x}</li>)}</ul> : null}
+                      </div>
+                    ))}
+                  </div>
+                ) : <p>{e.texto}</p>}
+                {e.nota && e.grupos ? <p className={s.fonte}>{e.nota}</p> : null}
                 {e.fonte ? <p className={s.fonte}>Fonte: {e.fonte}.</p> : null}
               </div>
             ))}
           </section>
         ) : null}
 
+        <Corretor p={p} fim />
+
         <footer className={s.fontes}>
           <div>
             <h2 className={s.h2}>Fontes e método</h2>
-            <p className={s.meta}>Vendas do ITBI da Prefeitura de São Paulo; área do IPTU (GeoSampa) com a área privativa calibrada por anúncios e editais; correção pelo IPCA (IBGE). O selo diz quanto a área privativa é confiável: Confirmada, Calibrada, Indicativa, Estimada ou Sem dado.</p>
+            <p className={s.meta}>{p.preco.base} {p.preco.confianca}. {p.preco.motivo}</p>
+            <p className={s.meta}>Vendas do ITBI da Prefeitura de São Paulo; área do IPTU (GeoSampa) com a área privativa calibrada por anúncios e editais; correção pelo IPCA (IBGE). Estimativa de mercado: não substitui laudo técnico (NBR 14653). O selo diz quanto a área privativa é confiável: Confirmada, Calibrada, Indicativa, Estimada ou Sem dado.</p>
             <p className={s.meta}>Os números são os do dia em que o relatório foi gerado. Pode haver vendas mais novas: a Prefeitura publica o ITBI todo mês, com algumas semanas de atraso.</p>
             <p className={s.aviso}>{p.aviso}</p>
           </div>

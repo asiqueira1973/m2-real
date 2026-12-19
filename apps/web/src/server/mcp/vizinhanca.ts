@@ -91,7 +91,7 @@ function stages(e: EscolaRpc): string[] {
 }
 
 /** Distância para o texto, de 10 em 10 m (a posição vem do CNEFE, não é exata ao metro). */
-const metros = (m: number) => `${Math.max(10, Math.round(m / 10) * 10)} m`;
+export const metros = (m: number) => `${Math.max(10, Math.round(m / 10) * 10)} m`;
 
 /** Raio para o texto: "1 km", "500 m". */
 const raio = (m: number) => (m % 1000 === 0 ? `${m / 1000} km` : `${m} m`);
