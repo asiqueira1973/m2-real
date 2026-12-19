@@ -334,7 +334,7 @@ RLS ligado, sem política, `revoke all` de anon e authenticated: só o servidor,
 | `hash_token` | text, unique | SHA-256 do token; o token em si nunca é guardado |
 | `revogado_em` | timestamptz, nulo | Preenchido no reuso de código. Não há tela que revogue token um a um: o admin bloqueia a conta |
 | `ultimo_uso_em` | timestamptz, nulo | Última chamada aceita |
-| `ui_cliente` | text, nulo | 8.26: `sim` se o assistente anunciou formulários (MCP Apps) no `initialize`, `nao` se anunciou sem; nulo enquanto não disse. Decide entre `abrir_formulario_relatorio` e `registrar_relatorio` |
+| `ui_cliente` | text, nulo | 8.26: `sim` se o assistente anunciou formulários (MCP Apps) no `initialize`, `nao` se anunciou sem; nulo enquanto não disse. Com `sim`, aparecem `abrir_formulario_relatorio` e `salvar_relatorio`; `registrar_relatorio` aparece sempre (reserva quando o formulário não é desenhado) |
 
 O token não expira e não há refresh token (6.5, passo 5).
 

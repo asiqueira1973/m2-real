@@ -34,7 +34,7 @@ export const MENSAGENS_RELATORIO = {
     `Relatório de ${endereco} pronto${limite === null ? "" : ` (${usados} de ${limite} deste mês)`}.`,
   naoEncontrado: "Relatório não encontrado nesta conta.",
   apagado: "Relatório apagado. O link deixou de funcionar.",
-  formularioAberto: "Formulário do relatório aberto: a pessoa confere os dados e clica em Gerar relatório. Não diga que o relatório foi gerado antes de ela confirmar.",
+  formularioAberto: "Formulário do relatório aberto: a pessoa confere os dados e clica em Gerar relatório. Não diga que o relatório foi gerado antes de ela confirmar. Se a pessoa disser que o formulário não apareceu, gere pela prévia no chat: chame registrar_relatorio sem confirmar, mostre a prévia e confirme com o token.",
   previaPronta: "Prévia pronta. Nada foi gravado. Mostre os dados à pessoa e, se ela concordar, chame registrar_relatorio de novo com os mesmos dados, confirmar=true e o token_previa.",
   previaInvalida: "A prévia venceu ou não confere com estes dados. Peça uma prévia nova (sem confirmar).",
   aviso: "Estimativa de mercado feita com vendas reais registradas no ITBI, corrigidas pelo IPCA. Não é laudo nem PTAM (NBR 14653).",
