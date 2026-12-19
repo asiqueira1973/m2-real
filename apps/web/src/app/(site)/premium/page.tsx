@@ -49,7 +49,8 @@ export default async function PremiumPage({ searchParams }: { searchParams: Prom
         <p className={s.rotulo}>Para corretores</p>
         <h1 className={`${s.display} ${s.titulo}`}>Premium. <span className={s.tituloCinza}>R$ {PREMIUM_PRECO_MENSAL} por mês.</span></h1>
         <p className={s.lead}>
-          O relatório do imóvel com o seu nome, o seu CRECI e o seu telefone, gerado na conversa com o assistente, e mais perguntas por dia.
+          Para o corretor que usa o Fechou por Quanto no trabalho: mais perguntas por dia ao assistente e mais relatórios do imóvel
+          com o seu nome, o seu CRECI e o seu telefone. Os próximos recursos para corretores também entram no Premium.
           No cartão de crédito, renova sozinho todo mês e você cancela quando quiser.
         </p>
         <ul className={s.listaCorretor}>
@@ -68,7 +69,8 @@ export default async function PremiumPage({ searchParams }: { searchParams: Prom
           </div>
         ) : situacao ? (
           <div>
-            <p className={s.lead} style={{ marginTop: 24 }}>{situacao.resumo}</p>
+            {/* No Básico o resumo repetiria a lista acima; só a situação de quem já é Pro ou assinou aparece aqui. */}
+            {situacao.pode_assinar ? null : <p className={s.lead} style={{ marginTop: 24 }}>{situacao.resumo}</p>}
             {situacao.pode_assinar ? (
               <form action={assinar} className={s.acoes}>
                 <button type="submit" className={s.botao}>Assinar com cartão</button>
