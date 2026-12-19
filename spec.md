@@ -170,6 +170,7 @@ Dois perfis: **admin** (pessoa, no painel) e **cliente MCP** (pessoa que conecta
 | Ação | Admin (painel) | Cliente MCP | Pipeline (service role) |
 |---|---|---|---|
 | Ver prédios, plantas, unidades, vendas, anúncios | ✅ todos os 16 bairros | ✅ só pelas ferramentas da 13.2, somente leitura | ✅ |
+| Gerar, listar e apagar relatório do imóvel (8.26; regra 11.29) | — | ✅ só da própria conta, com token OAuth, pelas ferramentas do relatório da 13.2, dentro da cota | ❌ |
 | Confirmar área privativa de uma planta (revisão manual) | ✅ qualquer planta | ❌ | ❌ (o pipeline nunca sobrescreve um selo `confirmada`, regra 11.11) |
 | Casar ou descasar anúncio com prédio/planta | ✅ qualquer anúncio | ❌ | ✅ automático |
 | Casar ou descasar edital de leilão com prédio/unidade | ✅ qualquer edital | ❌ | ✅ automático |
@@ -224,6 +225,7 @@ RLS ligado em todas as tabelas. Função auxiliar `eh_admin()` (SECURITY DEFINER
 | `ipca` (8.21) | admin | só o servidor (service role), na carga do ITBI | `ipca_leitura_admin` |
 | `testes_site` (8.13) | ninguém pela API | só o servidor (service role) pela função `registra_teste_site` | RLS ligado, sem política |
 | `clientes`, `oauth_clientes`, `oauth_codigos`, `tokens_mcp`, `uso_mcp` (8.10) | ninguém pela API; admin lê as contas por `clientes_mcp()` | só o servidor (service role) pelas funções `entra_cliente`, `cria_codigo_oauth`, `troca_codigo_oauth`, `usa_token_mcp`; admin bloqueia por `bloqueia_cliente` e troca Básico/Pro por `define_categoria_cliente` (8.18) | RLS ligado, sem política |
+| `relatorios` (8.26) | ninguém pela API; a página `/r/<codigo>` lê no servidor por `relatorio_por_codigo` | só o servidor pelas funções `salva_corretor` (colunas novas de `clientes`), `cria_relatorio` (com a cota), `relatorios_do_cliente` e `apaga_relatorio` | RLS ligado, sem política, `revoke all` de anon e authenticated |
 
 ### 6.5 OAuth do MCP e contas de cliente (épico 8.10)
 Mesmo desenho do Assina, seguindo a especificação de autorização do MCP. Todos os endereços vêm de `NEXT_PUBLIC_SITE_URL`.

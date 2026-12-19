@@ -113,6 +113,7 @@ export async function Relatorio({ linha, url, exemplo = false }: { linha: LinhaR
           <div>
             <h2 className={s.h2}>Fontes e método</h2>
             <p className={s.meta}>Vendas do ITBI da Prefeitura de São Paulo; área do IPTU (GeoSampa) com a área privativa calibrada por anúncios e editais; correção pelo IPCA (IBGE). O selo diz quanto a área privativa é confiável: Confirmada, Calibrada, Indicativa, Estimada ou Sem dado.</p>
+            <p className={s.meta}>Os números são os do dia em que o relatório foi gerado. Pode haver vendas mais novas: a Prefeitura publica o ITBI todo mês, com algumas semanas de atraso.</p>
             <p className={s.aviso}>{p.aviso}</p>
           </div>
           <div className={s.qr}>

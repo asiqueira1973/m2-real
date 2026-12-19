@@ -3,6 +3,7 @@
  * gravada (a foto dos dados de quando o corretor gerou) e devolvem os textos da página. Nada é recalculado: o
  * relatório mostra os números do dia em que foi gerado.
  */
+import { MCP_VENDAS_MESES_PADRAO } from "@m2-real/ingestao/regras";
 import { area, data, numero, percentual, reais, reaisPorM2 } from "@/lib/formato";
 
 type Venda = { data: string; unidade: string | null; valor_total: number; valor_corrigido?: number | null; area_privativa: number | null; selo_area: string; m2_privativo: number | null; mesma_planta?: boolean };
@@ -106,7 +107,7 @@ export function paginaRelatorio(r: LinhaRelatorio) {
     seloArea: a.selo_area,
     preco: {
       provavel: reais(a.preco_provavel), faixa: `de ${reais(a.faixa_min)} a ${reais(a.faixa_max)}`, m2: reaisPorM2(a.m2_privativo),
-      base: `${a.n_vendas} ${NIVEL[a.nivel] ?? "vendas registradas"}, dos últimos 36 meses, corrigidas pelo IPCA${mesAno(d.avaliacao.ipca_referencia) ? ` até ${mesAno(d.avaliacao.ipca_referencia)}` : ""}.`,
+      base: `${a.n_vendas} ${NIVEL[a.nivel] ?? "vendas registradas"}, dos últimos ${MCP_VENDAS_MESES_PADRAO} meses, corrigidas pelo IPCA${mesAno(d.avaliacao.ipca_referencia) ? ` até ${mesAno(d.avaliacao.ipca_referencia)}` : ""}.`,
       confianca: CONFIANCA[a.confianca] ?? a.confianca, motivo: a.motivo_confianca,
     },
     pedido, anuncio,

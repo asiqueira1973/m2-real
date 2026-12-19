@@ -48,7 +48,7 @@ export const CORRETORES = {
   rotulo: "Para corretores · Premium em breve",
   titulo: ["Peça o relatório na conversa.", "Mande o link para o cliente."],
   texto: (porMes: number) =>
-    `Diga ao assistente o prédio e o apartamento. Um formulário confirma seus dados e, em segundos, sai um relatório com o seu nome, o seu CRECI e o seu telefone: preço provável, faixa, as vendas registradas na Prefeitura, a história do prédio e o que há em volta. Abre no celular do cliente e vira PDF. Hoje são ${porMes} relatórios por mês em toda conta; o Premium para corretores vem em breve, com mais perguntas e mais relatórios.`,
+    `Diga ao assistente o prédio e o apartamento. Um formulário confirma seus dados e, em segundos, sai um relatório com o seu nome, o seu CRECI e o seu telefone: preço provável, faixa, as vendas registradas na Prefeitura, a história do prédio e o que há em volta. Abre no celular do cliente e vira PDF. Hoje toda conta gera ${porMes} relatórios por mês, de graça; o Premium para corretores vem em breve, com mais perguntas e mais relatórios.`,
   itens: [
     "Preço provável e faixa, com as vendas que sustentam o número",
     "Para quem compra ou para quem vende, com o preço pedido comparado",

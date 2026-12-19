@@ -4,7 +4,7 @@
  * dados; o servidor tira uma foto dos números de hoje (avaliar_apartamento + vendas do prédio), grava em
  * m2_relatorios com um código aleatório e devolve o link público /r/<código>. Os números do link não mudam depois.
  */
-import { randomBytes } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import type { M2Client } from "@m2-real/db";
 import { MCP_VENDAS_MESES_PADRAO, RELATORIO_CODIGO_TAMANHO, RELATORIO_LISTADOS, RELATORIO_POR_MES_BASICO, RELATORIO_POR_MES_PRO, RELATORIO_VENDAS_LISTADAS } from "@m2-real/ingestao/regras";
 import { z } from "zod";
@@ -183,6 +183,17 @@ export function previaRelatorio(d: DadosRelatorio) {
 export const linkRelatorio = (codigo: string) => `${siteOrigin()}/r/${codigo}`;
 
 /** Código do link (regra 11.29): base64url de 16 bytes aleatórios. */
+/**
+ * Código do relatório confirmado por uma prévia (regra 11.29): sai do token, então confirmar a mesma prévia de novo
+ * cai no mesmo código e devolve o relatório já gerado, sem gravar outro nem gastar cota.
+ * Recebe: o segredo da prévia e o token. Devolve: 22 caracteres base64url (16 bytes do HMAC).
+ */
+export function codigoDaPrevia(segredo: string, token: string): string {
+  const codigo = createHmac("sha256", segredo).update(`fechouporquanto:relatorio:${token}`).digest().subarray(0, 16).toString("base64url");
+  if (codigo.length !== RELATORIO_CODIGO_TAMANHO) throw new Error("Código do relatório com tamanho inesperado.");
+  return codigo;
+}
+
 export function novoCodigo(): string {
   const codigo = randomBytes(16).toString("base64url");
   if (codigo.length !== RELATORIO_CODIGO_TAMANHO) throw new Error("Código do relatório com tamanho inesperado.");
@@ -224,31 +235,47 @@ export async function fotoDosDados(db: M2Client, d: DadosRelatorio, ctx: Context
   }) as Record<string, unknown>;
 }
 
+/** Resposta de relatório pronto: resumo com a cota, link e texto para WhatsApp. */
+function prontoParaEnviar(codigo: string, endereco: string, preparadoPara: string | null | undefined, usados: number, limite: number | null) {
+  const url = linkRelatorio(codigo);
+  const ola = preparadoPara ? `Oi, ${preparadoPara}! ` : "";
+  return {
+    ok: true as const, codigo, resumo: MENSAGENS_RELATORIO.pronto(endereco, usados, limite), link: { rotulo: "Abrir relatório", url },
+    texto_whatsapp: `${ola}Preparei um relatório do apartamento em ${endereco}, com as vendas registradas na Prefeitura e o preço provável: ${url}`,
+  };
+}
+
 /**
- * Gera o relatório: guarda os dados do corretor, tira a foto dos dados e grava com o código (cota no banco, regra 11.29).
- * Recebe: cliente, conta, dados validados e contexto. Devolve: a resposta do salvar (com o link) e o texto para WhatsApp.
+ * Gera o relatório (regra 11.29). Com `codigo` (prévia confirmada), se esse relatório já existe, devolve ele e não grava nada.
+ * Senão: tira a foto dos dados (sem avaliação, para aqui sem gravar nada), guarda os dados do corretor e grava com a cota no banco.
+ * Recebe: cliente, conta, dados validados, contexto e, opcional, o código. Devolve: a resposta do salvar (com o link) e o texto para WhatsApp.
  */
-export async function gerarRelatorio(db: M2Client, clienteId: string, d: DadosRelatorio, ctx: ContextoMcp): Promise<RespostaSalvar & { ok: true; codigo: string; texto_whatsapp: string }> {
+export async function gerarRelatorio(db: M2Client, clienteId: string, d: DadosRelatorio, ctx: ContextoMcp, codigoFixo?: string): Promise<RespostaSalvar & { ok: true; codigo: string; texto_whatsapp: string }> {
+  if (codigoFixo) {
+    const ja = await db.rpc("m2_relatorio_por_codigo", { p_codigo: codigoFixo });
+    if (ja.error) throw new Error(`Falha ao ler o relatório: ${ja.error.message}`);
+    const linha = ja.data?.[0];
+    if (linha) {
+      const cota = await cotaDoMes(db, clienteId);
+      return prontoParaEnviar(codigoFixo, String((linha.dados as { imovel?: { endereco?: string } })?.imovel?.endereco ?? ""), linha.preparado_para, cota.usados, cota.limite);
+    }
+  }
+  const dados = await fotoDosDados(db, d, ctx);
   const salvo = await db.rpc("m2_salva_corretor", { p_cliente_id: clienteId, p_nome: d.nome, p_creci: d.creci, p_creci_uf: d.creci_uf, p_telefone: d.telefone, p_quer_premium: d.quer_premium });
   if (salvo.error) throw new Error(`Falha ao guardar os dados do corretor: ${salvo.error.message}`);
-  const dados = await fotoDosDados(db, d, ctx);
-  const codigo = novoCodigo();
+  const codigo = codigoFixo ?? novoCodigo();
   const { data, error } = await db.rpc("m2_cria_relatorio", {
     p_cliente_id: clienteId, p_codigo: codigo, p_predio_id: d.predio_id, p_planta_id: d.planta_id ?? (null as unknown as string), p_unidade: d.unidade ?? (null as unknown as string),
     p_publico: d.publico, p_preco_pedido: d.preco_pedido ?? (null as unknown as number), p_preparado_para: d.preparado_para ?? (null as unknown as string),
     p_corretor: { nome: d.nome, creci: d.creci, creci_uf: d.creci_uf, telefone: d.telefone }, p_dados: dados as never,
     p_limite_basico: RELATORIO_POR_MES_BASICO, p_limite_pro: RELATORIO_POR_MES_PRO,
   });
+  // 23505: o código da prévia já foi usado por um relatório que depois foi apagado; não se gera outro com a mesma prévia.
+  if (error?.code === "23505") throw new ErroRelatorio(MENSAGENS_RELATORIO.previaInvalida);
   if (error) throw new Error(`Falha ao gravar o relatório: ${error.message}`);
   const r = data?.[0];
   if (!r?.permitido) throw new ErroRelatorio(MENSAGENS_RELATORIO.cotaEsgotada(r?.limite ?? RELATORIO_POR_MES_BASICO));
-  const endereco = (dados.imovel as { endereco: string }).endereco;
-  const url = linkRelatorio(codigo);
-  const ola = d.preparado_para ? `Oi, ${d.preparado_para}! ` : "";
-  return {
-    ok: true, codigo, resumo: MENSAGENS_RELATORIO.pronto(endereco, r.usados, r.limite), link: { rotulo: "Abrir relatório", url },
-    texto_whatsapp: `${ola}Preparei um relatório do apartamento em ${endereco}, com as vendas registradas na Prefeitura e o preço provável: ${url}`,
-  };
+  return prontoParaEnviar(codigo, (dados.imovel as { endereco: string }).endereco, d.preparado_para, r.usados, r.limite);
 }
 
 /** meus_relatorios. Recebe: cliente e conta. Devolve: os últimos relatórios (com link) e a cota do mês. */

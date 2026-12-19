@@ -17,7 +17,7 @@ import type { RespostaSalvar } from "@/lib/formularios";
 import type { ContextoMcp } from "./contexto";
 import { conferirTokenDePrevia, emitirTokenDePrevia, segredoDaPrevia } from "./previa";
 import {
-  apagarRelatorio, ENTRADA_FORMULARIO, ErroRelatorio, ESQUEMA_RELATORIO, gerarRelatorio, MENSAGENS_RELATORIO, meusRelatorios, montarFormularioRelatorio, previaRelatorio, validarRelatorio,
+  apagarRelatorio, codigoDaPrevia, ENTRADA_FORMULARIO, ErroRelatorio, ESQUEMA_RELATORIO, gerarRelatorio, MENSAGENS_RELATORIO, meusRelatorios, montarFormularioRelatorio, previaRelatorio, validarRelatorio,
 } from "./relatorio";
 import { FORMULARIO_URI, registrarRecursoDoFormulario } from "./ui";
 
@@ -29,6 +29,7 @@ export const FERRAMENTAS_RELATORIO = {
 
 type Resultado = { content: { type: "text"; text: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean };
 
+/** Resultado da ferramenta: texto para o modelo e estrutura para o formulário. */
 const resposta = (estruturado: Record<string, unknown>, texto: string, isError = false): Resultado =>
   ({ content: [{ type: "text", text: texto }], structuredContent: estruturado, ...(isError ? { isError } : {}) });
 
@@ -45,11 +46,15 @@ function comoResultado(r: RespostaSalvar): Resultado {
   return resposta(r as unknown as Record<string, unknown>, r.erros.map((x) => x.mensagem).join(" "), true);
 }
 
-async function gerarComTratamento(clienteId: string, args: unknown, ctx: ContextoMcp): Promise<RespostaSalvar> {
+/**
+ * Valida e gera, convertendo erros em resposta para a pessoa (regra 11.29).
+ * Recebe: conta, argumentos, contexto e, opcional, o código fixo da prévia confirmada. Devolve: RespostaSalvar.
+ */
+async function gerarComTratamento(clienteId: string, args: unknown, ctx: ContextoMcp, codigo?: string): Promise<RespostaSalvar> {
   const v = validarRelatorio(args);
   if (!v.ok) return { ok: false, erros: v.erros };
   try {
-    return await gerarRelatorio(createServiceClient(), clienteId, v.dados, ctx);
+    return await gerarRelatorio(createServiceClient(), clienteId, v.dados, ctx, codigo);
   } catch (e) {
     return comoErro(e);
   }
@@ -112,7 +117,8 @@ export function registrarFerramentasDoRelatorio(server: McpServer, ctx: Contexto
       if (conferirTokenDePrevia(segredo, sub, "registrar_relatorio", v.dados, token_previa) !== "ok") {
         return resposta({ ok: false, erros: [{ campo: null, mensagem: MENSAGENS_RELATORIO.previaInvalida }] }, MENSAGENS_RELATORIO.previaInvalida, true);
       }
-      const r = await gerarComTratamento(clienteId, resto, ctx);
+      // O código sai do token: confirmar de novo a mesma prévia devolve o mesmo relatório (regra 11.29).
+      const r = await gerarComTratamento(clienteId, resto, ctx, codigoDaPrevia(segredo, token_previa!));
       if (!r.ok) return comoResultado(r);
       const { texto_whatsapp } = r as { texto_whatsapp?: string };
       return resposta(r as unknown as Record<string, unknown>, `${r.resumo} Link: ${r.link?.url}${texto_whatsapp ? `\nTexto para WhatsApp: ${texto_whatsapp}` : ""}`);
