@@ -65,12 +65,15 @@ async function gerarComTratamento(clienteId: string, args: unknown, ctx: Context
  * Devolve: nada (sem conta, não registra nada).
  */
 export function registrarFerramentasDoRelatorio(server: McpServer, ctx: ContextoMcp): void {
+  // O HTML do formulário é lido em qualquer request: o host que desenha o formulário pode pedir o recurso num request
+  // que não anuncia a extensão de UI (ou com o modo guardado no token trocado por outra sessão). Ler o HTML não dá
+  // acesso a nada; quem grava é salvar_relatorio, que segue dependendo da conta.
+  registrarRecursoDoFormulario(server);
   const clienteId = ctx.clienteId;
   if (!clienteId) return;
   const escrita = (title: string, destrutiva = false) => ({ title, readOnlyHint: false, destructiveHint: destrutiva, idempotentHint: false, openWorldHint: false });
 
   if (ctx.ui === "sim") {
-    registrarRecursoDoFormulario(server);
     registerAppTool(server, "abrir_formulario_relatorio", {
       title: "Relatório do imóvel para o cliente",
       description: "Abre um formulário para gerar o relatório do imóvel que o corretor envia ao cliente (link com preço provável, faixa, vendas registradas, história do prédio e o que há em volta). Use depois de buscar_predio. Preencha o que a pessoa já disse; ela confere, desmarca os capítulos que não quer (todos vêm marcados) e clica em Gerar relatório. Não grava nada sozinho.",
