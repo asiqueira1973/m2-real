@@ -301,7 +301,7 @@ export async function pdfDoRelatorio(linha: LinhaRelatorio, url: string): Promis
           </View>
         </View>
 
-        <Text style={s.numero} fixed>Gerado com o Fechou por Quanto (fechouporquanto.com.br) · Premium para corretores em breve.</Text>
+        <Text style={s.numero} fixed>Gerado com o Fechou por Quanto (fechouporquanto.com.br).</Text>
       </Page>
     </Document>,
   );

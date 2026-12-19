@@ -7,7 +7,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { RELATORIO_POR_MES_BASICO } from "@m2-real/ingestao/regras";
+import { PREMIUM_PRECO_MENSAL, RELATORIO_POR_MES_BASICO, RELATORIO_POR_MES_PRO } from "@m2-real/ingestao/regras";
 import { RELATORIO_EXEMPLO } from "@/features/relatorio/exemplo";
 import { paginaRelatorio } from "@/features/relatorio/modelo";
 import {
@@ -111,9 +111,9 @@ export default async function SitePage() {
           <div>
             <p className={s.rotulo}>{CORRETORES.rotulo}</p>
             <h2 className={`${s.display} ${s.titulo}`}>{CORRETORES.titulo[0]} <span className={s.tituloCinza}>{CORRETORES.titulo[1]}</span></h2>
-            <p className={s.lead} style={{ marginBottom: 24 }}>{CORRETORES.texto(RELATORIO_POR_MES_BASICO)}</p>
+            <p className={s.lead} style={{ marginBottom: 24 }}>{CORRETORES.texto(RELATORIO_POR_MES_BASICO, RELATORIO_POR_MES_PRO, PREMIUM_PRECO_MENSAL)}</p>
             <ul className={s.listaCorretor}>{CORRETORES.itens.map((i) => <li key={i}>{i}</li>)}</ul>
-            <div className={s.acoes}><Link href="/relatorio-exemplo" className={s.botao}>{CORRETORES.acao}</Link></div>
+            <div className={s.acoes}><Link href="/premium" className={s.botao}>{CORRETORES.assinar}</Link><Link href="/relatorio-exemplo" className={s.botaoSec}>{CORRETORES.acao}</Link></div>
           </div>
           <div className={s.relatorioCard} aria-label="Exemplo de relatório">
             <p className={s.relatorioPedido}>{CORRETORES.pedido}</p>

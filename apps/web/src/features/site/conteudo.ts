@@ -45,10 +45,11 @@ export const DIFERENCIAL = {
  * Alameda Jauaperi, 185 (features/relatorio/exemplo.ts). A cota vem de regras.ts (regra 11.29).
  */
 export const CORRETORES = {
-  rotulo: "Para corretores · Premium em breve",
+  rotulo: "Para corretores · Premium",
   titulo: ["Peça o relatório na conversa.", "Mande o link para o cliente."],
-  texto: (porMes: number) =>
-    `Diga ao assistente o prédio e o apartamento. Um formulário confirma seus dados e, em segundos, sai um relatório com o seu nome, o seu CRECI e o seu telefone: preço provável, faixa, as vendas registradas na Prefeitura, a história do prédio e o que há em volta. Abre no celular do cliente e vira PDF. Hoje toda conta gera ${porMes} relatórios por mês, de graça; o Premium para corretores vem em breve, com mais perguntas e mais relatórios.`,
+  texto: (porMes: number, porMesPro: number, preco: number) =>
+    `Diga ao assistente o prédio e o apartamento. Um formulário confirma seus dados e, em segundos, sai um relatório com o seu nome, o seu CRECI e o seu telefone: preço provável, faixa, as vendas registradas na Prefeitura, a história do prédio e o que há em volta. Abre no celular do cliente e vira PDF. Toda conta gera ${porMes} relatórios por mês, de graça. O Premium custa R$ ${preco} por mês no cartão, com ${porMesPro} relatórios por mês e mais perguntas ao assistente.`,
+  assinar: "Assinar o Premium",
   itens: [
     "Preço provável e faixa, com as vendas que sustentam o número",
     "Para quem compra ou para quem vende, com o preço pedido comparado",

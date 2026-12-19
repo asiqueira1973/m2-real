@@ -87,7 +87,7 @@ export async function Relatorio({ linha, url, exemplo = false }: { linha: LinhaR
       </div>
 
       <main className={s.folha}>
-        {exemplo ? <p className={s.exemplo}>Exemplo com números reais. O corretor gera o dele pelo assistente, com o nome, o CRECI e o telefone dele. <strong>Premium para corretores em breve.</strong></p> : null}
+        {exemplo ? <p className={s.exemplo}>Exemplo com números reais. O corretor gera o dele pelo assistente, com o nome, o CRECI e o telefone dele. <strong>Premium para corretores: fechouporquanto.com.br/premium.</strong></p> : null}
         <header className={s.topo}>
           <p className={s.kicker}>Apresentação do imóvel · {p.publico}</p>
           <h1 className={s.titulo}>{p.titulo}</h1>
@@ -203,7 +203,7 @@ export async function Relatorio({ linha, url, exemplo = false }: { linha: LinhaR
           </div>
         </footer>
 
-        <p className={s.rodape}>Gerado com o <a href={siteOrigin()}>Fechou por Quanto</a>, a base de vendas reais de apartamentos de São Paulo dentro do seu assistente de inteligência artificial. <strong>Premium para corretores em breve.</strong></p>
+        <p className={s.rodape}>Gerado com o <a href={siteOrigin()}>Fechou por Quanto</a>, a base de vendas reais de apartamentos de São Paulo dentro do seu assistente de inteligência artificial.</p>
       </main>
     </div>
   );
