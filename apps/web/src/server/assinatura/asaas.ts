@@ -32,6 +32,28 @@ export function configAsaas(env: Record<string, string | undefined> = process.en
     : { api: "https://api-sandbox.asaas.com/v3", site: "https://sandbox.asaas.com", chave };
 }
 
+/**
+ * Premium aberto para todos (regra 11.30): só com a chave de produção do Asaas. Com a chave de teste (sandbox), o site
+ * e o MCP seguem dizendo "Premium em breve" para todo mundo, exceto os e-mails de ASAAS_EMAILS_TESTE.
+ * Recebe: as variáveis. Devolve: verdadeiro se qualquer conta pode ver e assinar o Premium.
+ */
+export function premiumAberto(env: Record<string, string | undefined> = process.env): boolean {
+  return Boolean(env.ASAAS_API_KEY) && env.ASAAS_AMBIENTE === "producao";
+}
+
+/**
+ * Configuração do Asaas para uma conta (trava do teste no sandbox, 8.27). Recebe: o e-mail da conta (ou nulo) e as
+ * variáveis. Devolve: a configuração se o Premium está aberto ou se o e-mail está na lista de teste (separada por
+ * vírgula, sem diferença de maiúsculas); nulo nos outros casos (o Premium fica "em breve" para essa conta).
+ */
+export function configAsaasPara(email: string | null | undefined, env: Record<string, string | undefined> = process.env): ConfigAsaas | null {
+  const cfg = configAsaas(env);
+  if (!cfg) return null;
+  if (premiumAberto(env)) return cfg;
+  const lista = (env.ASAAS_EMAILS_TESTE ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+  return email && lista.includes(email.trim().toLowerCase()) ? cfg : null;
+}
+
 /** Data e hora em São Paulo no formato que o Asaas pede ("AAAA-MM-DD HH:MM:SS"). Recebe: o instante. */
 export function dataHoraAsaas(d: Date): string {
   const p = Object.fromEntries(

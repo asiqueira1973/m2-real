@@ -2,12 +2,15 @@
  * [Público] Premium para corretores (regra 11.30; épico 8.27): preço, o que o plano inclui e, com a conta do Google
  * (a mesma do assistente), assinar pelo checkout do Asaas, ver a situação e cancelar. O Pro é liberado pelo webhook
  * do Asaas, não pela volta do checkout: ao voltar com ?checkout=pago, a página diz que está confirmando.
+ * Trava do teste: com a chave de teste do Asaas (sandbox), só os e-mails de ASAAS_EMAILS_TESTE veem o Premium;
+ * os outros veem "em breve" (e quem não entrou pode entrar, para o teste).
  */
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createServiceClient } from "@m2-real/db/server";
 import { MCP_CHAMADAS_POR_DIA, MCP_PRO_CHAMADAS_POR_DIA, PREMIUM_PRECO_MENSAL, RELATORIO_POR_MES_BASICO, RELATORIO_POR_MES_PRO } from "@m2-real/ingestao/regras";
 import s from "@/features/site/site.module.css";
+import { configAsaasPara } from "@/server/assinatura/asaas";
 import { situacaoDaAssinatura, type SituacaoPremium } from "@/server/assinatura/premium";
 import { currentClient } from "@/server/oauth/contas";
 import { assinar, cancelar } from "./acoes";
@@ -27,6 +30,7 @@ const AVISOS: Record<string, string> = {
 export default async function PremiumPage({ searchParams }: { searchParams: Promise<{ checkout?: string; erro?: string; cancelada?: string; cancelar?: string }> }) {
   const q = await searchParams;
   const conta = await currentClient();
+  if (!configAsaasPara(conta?.email ?? null)) return <EmBreve entrou={Boolean(conta)} />;
   let situacao: SituacaoPremium | null = null;
   if (conta) {
     try {
@@ -86,6 +90,26 @@ export default async function PremiumPage({ searchParams }: { searchParams: Prom
         ) : (
           <p className={s.nota}>Não deu para ler a sua conta agora. Tente de novo em instantes.</p>
         )}
+      </div>
+    </main>
+  );
+}
+
+/** Premium ainda fechado para esta pessoa (8.27): o mesmo "em breve" do site; quem não entrou pode entrar (teste). */
+function EmBreve({ entrou }: { entrou: boolean }) {
+  return (
+    <main className={s.secao}>
+      <div className={s.wrap}>
+        <p className={s.rotulo}>Para corretores</p>
+        <h1 className={`${s.display} ${s.titulo}`}>Premium. <span className={s.tituloCinza}>Em breve.</span></h1>
+        <p className={s.lead}>
+          Hoje toda conta gera {RELATORIO_POR_MES_BASICO} relatórios do imóvel por mês, de graça. O Premium para corretores vem em breve, com mais
+          relatórios e mais perguntas ao assistente.
+        </p>
+        <div className={s.acoes}>
+          <Link href="/relatorio-exemplo" className={s.botao}>Ver um relatório de exemplo</Link>
+          {entrou ? null : <a href="/api/auth/google?volta=%2Fpremium" className={s.botaoSec}>Entrar</a>}
+        </div>
       </div>
     </main>
   );

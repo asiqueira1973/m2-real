@@ -37,6 +37,7 @@ beforeEach(() => {
   token = null;
   rpc.mockReset();
   after.mockReset();
+  vi.unstubAllEnvs();
 });
 
 describe("mcpHandler (6.3; 11.22)", () => {
@@ -91,6 +92,8 @@ describe("mcpHandler (6.3; 11.22)", () => {
   it("8.26: conta com formulário vê abrir_formulario, salvar (só do formulário), o recurso ui:// e a prévia de reserva; sem formulário, registrar_relatorio", async () => {
     const lerJson = async (r: Response) => { const t = await r.text(); return JSON.parse(t.trim().startsWith("{") ? t : t.split("\n").find((l) => l.startsWith("data: "))!.slice(6)); };
     const nomes = async () => ((await lerJson(await mcpHandler(pedido("fpq_mcp_valido", TOOLS_LIST)))).result.tools as { name: string; annotations: Record<string, unknown>; title: string; _meta?: { ui?: { visibility?: string[] } } }[]);
+    vi.stubEnv("ASAAS_API_KEY", "chave");
+    vi.stubEnv("ASAAS_AMBIENTE", "producao");
     token = { id: "t", m2_clientes: { bloqueado_em: null }, cliente_id: "c1", ui_cliente: "sim" };
     const comUi = await nomes();
     expect(comUi.map((f) => f.name)).toEqual(expect.arrayContaining(["abrir_formulario_relatorio", "salvar_relatorio", "meus_relatorios", "apagar_relatorio"]));
@@ -114,6 +117,21 @@ describe("mcpHandler (6.3; 11.22)", () => {
     token = { id: "t", m2_clientes: { bloqueado_em: null }, cliente_id: null, ui_cliente: "sim" };
     expect((await nomes()).map((f) => f.name)).not.toContain("meus_relatorios");
     expect((await nomes()).map((f) => f.name)).not.toContain("assinar_premium");
+  });
+  it("8.27: com a chave de teste do Asaas, o Premium só aparece para os e-mails de ASAAS_EMAILS_TESTE", async () => {
+    const lerJson = async (r: Response) => { const t = await r.text(); return JSON.parse(t.trim().startsWith("{") ? t : t.split("\n").find((l) => l.startsWith("data: "))!.slice(6)); };
+    const nomes = async () => ((await lerJson(await mcpHandler(pedido("fpq_mcp_valido", TOOLS_LIST)))).result.tools as { name: string }[]).map((f) => f.name);
+    vi.stubEnv("ASAAS_API_KEY", "chave");
+    vi.stubEnv("ASAAS_AMBIENTE", "sandbox");
+    vi.stubEnv("ASAAS_EMAILS_TESTE", "teste@exemplo.com, outro@exemplo.com");
+    token = { id: "t", m2_clientes: { bloqueado_em: null, email: "Teste@Exemplo.com" }, cliente_id: "c1", ui_cliente: "sim" };
+    expect(await nomes()).toContain("assinar_premium");
+    token = { id: "t", m2_clientes: { bloqueado_em: null, email: "ana@exemplo.com" }, cliente_id: "c1", ui_cliente: "sim" };
+    expect(await nomes()).not.toContain("assinar_premium");
+    // Sem chave, ninguém vê.
+    vi.stubEnv("ASAAS_API_KEY", "");
+    token = { id: "t", m2_clientes: { bloqueado_em: null, email: "teste@exemplo.com" }, cliente_id: "c1", ui_cliente: "sim" };
+    expect(await nomes()).not.toContain("assinar_premium");
   });
   it("8.26: o HTML do formulário é lido por resources/read mesmo quando o request não traz o modo de formulário", async () => {
     const lerJson = async (r: Response) => { const t = await r.text(); return JSON.parse(t.trim().startsWith("{") ? t : t.split("\n").find((l) => l.startsWith("data: "))!.slice(6)); };

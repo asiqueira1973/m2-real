@@ -13,6 +13,8 @@ export interface ContextoMcp {
   clienteId?: string | null;
   /** Se o assistente mostra formulários (MCP Apps; 8.26): "sim" abre o formulário; "nao" usa a prévia com token. */
   ui?: "sim" | "nao";
+  /** E-mail da conta do token (8.27): decide se o Premium aparece enquanto o Asaas está no sandbox (ASAAS_EMAILS_TESTE). */
+  email?: string | null;
 }
 
 export const contextoMcp = new AsyncLocalStorage<ContextoMcp>();

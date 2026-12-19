@@ -867,7 +867,9 @@ No MCP, `ficha_predio` e `avaliar_apartamento` chamam `m2_ocorrencias_predio`. O
 
 **MCP e site.** `src/server/mcp/premium-ferramentas.ts`: `assinar_premium`, `minha_assinatura` e `cancelar_assinatura` (prévia com o token HMAC do 8.26), só com conta. `src/server/assinatura/premium.ts` tem as regras (assinar, situação, cancelar e aplicar evento); cancelar grava um evento local `local:cancelamento:<id>`, e o `SUBSCRIPTION_DELETED` do webhook que chega depois não muda nada. A página `/premium` (grupo `(site)`) entra com a conta do Google (`/api/auth/google?volta=/premium`; `safeReturnPath` aceita `/premium`) e usa server actions para assinar e cancelar (com confirmação). Na home, a seção para corretores leva a `/premium`. Termos e privacidade citam o Asaas.
 
-**Configuração.** Na Vercel: `ASAAS_API_KEY`, `ASAAS_WEBHOOK_TOKEN` e `ASAAS_AMBIENTE`. No Asaas: webhook para `https://fechouporquanto.com.br/api/asaas/webhook` com o mesmo token e os eventos de checkout, assinatura e cobrança.
+**Trava do teste.** `premiumAberto()` é verdadeiro só com `ASAAS_API_KEY` e `ASAAS_AMBIENTE=producao`. Fora disso, o site (rótulo e botão da seção de corretores), a página `/premium`, a cota esgotada do relatório e o `sobre` seguem "Premium em breve". `configAsaasPara(email)` devolve a configuração com o Premium aberto ou, no sandbox, para os e-mails de `ASAAS_EMAILS_TESTE` (vírgula, sem diferença de maiúsculas); é ela que decide se as ferramentas do Premium aparecem no MCP (o contexto traz o e-mail da conta do token) e se as ações da página assinam ou cancelam.
+
+**Configuração.** Na Vercel: `ASAAS_API_KEY`, `ASAAS_WEBHOOK_TOKEN`, `ASAAS_AMBIENTE` e, no teste, `ASAAS_EMAILS_TESTE`. No Asaas: webhook para `https://fechouporquanto.com.br/api/asaas/webhook` com o mesmo token e os eventos de checkout, assinatura e cobrança.
 
 ---
 

@@ -8,7 +8,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { createServiceClient } from "@m2-real/db/server";
 import { z } from "zod";
-import { configAsaas } from "@/server/assinatura/asaas";
+import { configAsaasPara } from "@/server/assinatura/asaas";
 import { assinarPremium, cancelarAssinatura, ErroAssinatura, MENSAGENS_PREMIUM, situacaoDaAssinatura } from "@/server/assinatura/premium";
 import { siteOrigin } from "@/server/oauth/server";
 import type { ContextoMcp } from "./contexto";
@@ -29,11 +29,15 @@ function comoErro(e: unknown): Resultado {
 }
 
 /**
- * Registra as ferramentas do Premium. Recebe: o servidor e o contexto. Devolve: nada (sem conta, não registra nada).
+ * Registra as ferramentas do Premium. Recebe: o servidor e o contexto. Devolve: nada (sem conta, ou com o Premium
+ * fechado para esta conta pela trava do sandbox, não registra nada).
  */
 export function registrarFerramentasDoPremium(server: McpServer, ctx: ContextoMcp): void {
   const clienteId = ctx.clienteId;
   if (!clienteId) return;
+  // Trava do teste (8.27): com a chave de teste do Asaas, só os e-mails de ASAAS_EMAILS_TESTE veem o Premium.
+  const cfg = configAsaasPara(ctx.email);
+  if (!cfg) return;
   const vazio = z.object({});
 
   server.registerTool("assinar_premium", {
@@ -43,7 +47,7 @@ export function registrarFerramentasDoPremium(server: McpServer, ctx: ContextoMc
     annotations: { title: "Assinar o Premium", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   }, async () => {
     try {
-      const r = await assinarPremium(createServiceClient(), clienteId, configAsaas(), siteOrigin());
+      const r = await assinarPremium(createServiceClient(), clienteId, cfg, siteOrigin());
       return resposta({ ok: true, link: { rotulo: "Assinar o Premium", url: r.link }, valor_mensal: r.valor_mensal }, r.mensagem);
     } catch (e) {
       return comoErro(e);
@@ -89,7 +93,7 @@ export function registrarFerramentasDoPremium(server: McpServer, ctx: ContextoMc
         const m = "A prévia expirou ou não confere. Peça a prévia de novo antes de cancelar.";
         return resposta({ ok: false, mensagem: m }, m, true);
       }
-      const mensagem = await cancelarAssinatura(db, clienteId, configAsaas());
+      const mensagem = await cancelarAssinatura(db, clienteId, cfg);
       return resposta({ ok: true, mensagem }, mensagem);
     } catch (e) {
       return comoErro(e);

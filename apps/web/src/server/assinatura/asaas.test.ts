@@ -1,7 +1,7 @@
 // Épico 8.27 (regra 11.30): integração com o Asaas: checkout só cartão e recorrente, token do webhook e leitura do evento.
 import { describe, expect, it, vi } from "vitest";
 import { PREMIUM_CHECKOUT_MINUTOS, PREMIUM_PRECO_MENSAL } from "@m2-real/ingestao/regras";
-import { cancelarNoAsaas, configAsaas, corpoDoCheckout, criarCheckout, dataHoraAsaas, ErroAsaas, lerEvento, tokenDoWebhookConfere } from "./asaas";
+import { cancelarNoAsaas, configAsaas, configAsaasPara, premiumAberto, corpoDoCheckout, criarCheckout, dataHoraAsaas, ErroAsaas, lerEvento, tokenDoWebhookConfere } from "./asaas";
 
 const CFG = { api: "https://api-sandbox.asaas.com/v3", site: "https://sandbox.asaas.com", chave: "chave" };
 
@@ -10,6 +10,25 @@ describe("configAsaas", () => {
   it("sandbox por padrão; produção só com ASAAS_AMBIENTE=producao", () => {
     expect(configAsaas({ ASAAS_API_KEY: "k" })!.api).toBe("https://api-sandbox.asaas.com/v3");
     expect(configAsaas({ ASAAS_API_KEY: "k", ASAAS_AMBIENTE: "producao" })!.api).toBe("https://api.asaas.com/v3");
+  });
+});
+
+describe("trava do teste no sandbox (8.27)", () => {
+  it("aberto para todos só com a chave de produção", () => {
+    expect(premiumAberto({ ASAAS_API_KEY: "k", ASAAS_AMBIENTE: "producao" })).toBe(true);
+    expect(premiumAberto({ ASAAS_API_KEY: "k", ASAAS_AMBIENTE: "sandbox" })).toBe(false);
+    expect(premiumAberto({ ASAAS_AMBIENTE: "producao" })).toBe(false);
+  });
+  it("no sandbox, só os e-mails da lista (sem diferença de maiúsculas e espaços)", () => {
+    const env = { ASAAS_API_KEY: "k", ASAAS_AMBIENTE: "sandbox", ASAAS_EMAILS_TESTE: " Teste@Exemplo.com ,outro@exemplo.com" };
+    expect(configAsaasPara("teste@exemplo.com", env)?.api).toBe("https://api-sandbox.asaas.com/v3");
+    expect(configAsaasPara("OUTRO@exemplo.com", env)).not.toBeNull();
+    expect(configAsaasPara("ana@exemplo.com", env)).toBeNull();
+    expect(configAsaasPara(null, env)).toBeNull();
+    expect(configAsaasPara("teste@exemplo.com", { ASAAS_API_KEY: "k" })).toBeNull();
+  });
+  it("em produção, qualquer conta (até sem e-mail)", () => {
+    expect(configAsaasPara(null, { ASAAS_API_KEY: "k", ASAAS_AMBIENTE: "producao" })?.api).toBe("https://api.asaas.com/v3");
   });
 });
 
