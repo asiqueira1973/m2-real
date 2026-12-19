@@ -95,14 +95,15 @@ describe("fotoDosDados (11.29)", () => {
 });
 
 describe("gerarRelatorio e apagarRelatorio (11.29)", () => {
-  it("guarda o corretor, grava com código de 22 caracteres e devolve link e texto para WhatsApp", async () => {
+  it("grava com código de 22 caracteres, guarda o corretor depois e devolve link e texto para WhatsApp", async () => {
     runTool.mockImplementation(async (_db: unknown, nome: string) => (nome === "avaliar_apartamento" ? avaliacao : { vendas: [] }));
     const { db, rpc } = fakeDb({ m2_cria_relatorio: [{ permitido: true, usados: 2, limite: 3 }] });
     const v = validarRelatorio({ ...base, preparado_para: "Bia" });
     if (!v.ok) throw new Error("inválido");
     const r = await gerarRelatorio(db, "c1", v.dados, { tokenId: "t" });
-    expect(rpc.mock.calls.map((c) => c[0])).toEqual(["m2_salva_corretor", "m2_cria_relatorio"]);
-    const args = rpc.mock.calls[1]![1] as Record<string, unknown>;
+    // Grava o relatório (com a cota) e só depois guarda o perfil do corretor.
+    expect(rpc.mock.calls.map((c) => c[0])).toEqual(["m2_cria_relatorio", "m2_salva_corretor"]);
+    const args = rpc.mock.calls[0]![1] as Record<string, unknown>;
     expect(args).toMatchObject({ p_cliente_id: "c1", p_limite_basico: RELATORIO_POR_MES_BASICO, p_corretor: { nome: "Ana Souza", creci: "12345-J", creci_uf: "SP", telefone: "11987654321" } });
     expect(String(args.p_codigo)).toHaveLength(RELATORIO_CODIGO_TAMANHO);
     expect(r.link?.url).toMatch(new RegExp(`/r/${args.p_codigo}$`));
