@@ -3,7 +3,7 @@
  * Só aparecem para token OAuth com conta (a chave do painel não tem conta):
  * - abrir_formulario_relatorio (modelo; assistente com formulário): monta o formulário já preenchido; NÃO grava;
  * - salvar_relatorio (só o formulário): revalida e gera; quem clicou foi a pessoa;
- * - registrar_relatorio (modelo; assistente sem formulário): 1ª chamada devolve a prévia e um token HMAC; a 2ª, com
+ * - registrar_relatorio (modelo; todos, e a reserva de quem tem formulário quando ele não aparece): 1ª chamada devolve a prévia e um token HMAC; a 2ª, com
  *   confirmar=true e o mesmo token, gera. Mudou um dado, precisa de prévia nova;
  * - meus_relatorios (só lê) e apagar_relatorio (apaga um relatório da própria conta; o link deixa de funcionar).
  */
@@ -23,7 +23,7 @@ import { FORMULARIO_URI, registrarRecursoDoFormulario } from "./ui";
 
 /** Nomes das ferramentas do relatório (o teste de tools/list confere). */
 export const FERRAMENTAS_RELATORIO = {
-  sim: ["abrir_formulario_relatorio", "salvar_relatorio", "meus_relatorios", "apagar_relatorio"],
+  sim: ["abrir_formulario_relatorio", "salvar_relatorio", "registrar_relatorio", "meus_relatorios", "apagar_relatorio"],
   nao: ["registrar_relatorio", "meus_relatorios", "apagar_relatorio"],
 } as const;
 
@@ -98,7 +98,10 @@ export function registrarFerramentasDoRelatorio(server: McpServer, ctx: Contexto
       annotations: escrita("Gerar o relatório"),
       _meta: { ui: { resourceUri: FORMULARIO_URI, visibility: ["app"] } },
     }, async (args: Record<string, unknown>) => comoResultado(await gerarComTratamento(clienteId, args, ctx)));
-  } else {
+  }
+  // A prévia no chat vale para todos, inclusive para quem anuncia formulário: o Claude às vezes não desenha o
+  // formulário (não pede o HTML ao servidor) e, sem esta ferramenta, o corretor ficava sem como gerar o relatório.
+  {
     const entrada = ESQUEMA_RELATORIO.extend({
       confirmar: z.boolean().optional().describe("true só depois de mostrar a prévia à pessoa e ela concordar"),
       token_previa: z.string().optional().describe("o token devolvido pela prévia"),
