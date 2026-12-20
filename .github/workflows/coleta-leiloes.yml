@@ -24,8 +24,8 @@ jobs:
       CLAUDE_MAX_DOCUMENTOS_EXECUCAO: ${{ vars.CLAUDE_MAX_DOCUMENTOS_EXECUCAO }}
       LEILAO_DOMINIOS: ${{ vars.LEILAO_DOMINIOS }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run ingestao -- leiloes

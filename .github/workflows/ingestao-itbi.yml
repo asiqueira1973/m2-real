@@ -31,8 +31,8 @@ jobs:
       R2_BUCKET: ${{ vars.R2_BUCKET }}
       ITBI_PAGINA_URL: ${{ vars.ITBI_PAGINA_URL }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - id: itbi
