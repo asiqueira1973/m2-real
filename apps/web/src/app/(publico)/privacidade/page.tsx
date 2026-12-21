@@ -20,6 +20,7 @@ const SECOES = [
     "Não guardamos o conteúdo das suas conversas com o assistente; recebemos só as consultas que ele faz às ferramentas (por exemplo, um endereço).",
     "As consultas e as respostas passam pelo assistente que você escolheu, como o Claude, da Anthropic, ou o ChatGPT, da OpenAI. O que o assistente faz com a sua conversa segue a política de privacidade dele.",
     `No teste de endereço do site, sem login, seu endereço IP passa pelo Turnstile, da Cloudflare, só para confirmar que você não é um robô. Guardamos por ${SITE_TESTE_JANELA_DIAS} dias (apagado na limpeza seguinte) só um código irreversível gerado a partir do IP e o prédio consultado, para limitar o teste a um prédio por pessoa. O IP em si não é guardado.`,
+    "Se você pedir a Vitrine IA pelo formulário da página /vitrine-ia, guardamos o que você preencher (nome, imobiliária ou CRECI, cidade, e-mail, WhatsApp, quantos imóveis anuncia, de onde vem o catálogo e a mensagem) e um código irreversível gerado a partir do IP, para limitar os envios por dia. O IP passa pelo Turnstile, da Cloudflare, e não é guardado. Usamos esses dados só para falar com você sobre a Vitrine IA; para apagar, escreva para o contato acima.",
   ] },
   { titulo: "Para que usamos", paragrafos: [
     "Para identificar a sua conexão, aplicar os limites de uso, bloquear uso abusivo e entender como o serviço é usado. Não vendemos seus dados a ninguém e não mandamos e-mails de marketing.",
