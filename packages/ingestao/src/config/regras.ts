@@ -604,6 +604,9 @@ export const VIZINHANCA_RAIO_ESCOLAS_M = 1_000;
 /** Regra 11.27: raio do comércio, em metros (decisão do usuário, 18/12/2026: "o raio de 500m esta grande...pode ser 300"; era 500 no 8.23). */
 export const VIZINHANCA_RAIO_COMERCIO_M = 300;
 
+/** Regra 11.27: raio dos mercados, em metros (decisão do usuário, 21/12/2026: "pode colocar 500 m só pro mercado. O restante pode continuar com 300"). */
+export const VIZINHANCA_RAIO_MERCADOS_M = 500;
+
 /** Regra 11.27, passo 4: estabelecimentos mais próximos listados com nome fantasia, por grupo (épico 8.25). */
 export const VIZINHANCA_COMERCIOS_LISTADOS = 3;
 

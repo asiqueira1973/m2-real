@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { runTool } from "./ferramentas";
 import { neighborhood, schoolName, tradeNameForReading, type VizinhancaRpc } from "./vizinhanca";
+import { VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_MERCADOS_M } from "@m2-real/ingestao/regras";
 
 // Resposta real de m2_vizinhanca_predio para o Edifício Jardim América (Rua da Consolação, 3064), carga
 // local de 18/12/2026 (Censo Escolar 2024; comércio de 1 dos 10 arquivos da Receita, por isso pouco).
@@ -135,7 +136,30 @@ describe("11.27: vizinhança nas respostas do MCP", () => {
   it("ficha_predio traz o campo vizinhanca e o parágrafo no fim da história", async () => {
     const r = await runTool(banco(JARDIM_AMERICA), "ficha_predio", { predio_id: "00000000-0000-0000-0000-000000000001" });
     expect((r.vizinhanca as { escolas: { total: number } }).escolas.total).toBe(7);
-    expect((r.historia as { texto: string }).texto).toMatch(/a Receita Federal registra empresas ativas de 4 mercados.*\.$/);
+    // 21/12/2026: os mercados têm raio próprio (500 m) e vêm numa frase à parte; o resto do comércio fica em 300 m.
+    const texto = (r.historia as { texto: string }).texto;
+    expect(texto).toMatch(/A até 300 m, a Receita Federal registra empresas ativas de (?!4 mercados)[^.]*\. A até 500 m, 4 mercados\./);
+    expect((r.vizinhanca as { comercio: { raio_m: number; raio_mercados_m: number } }).comercio).toMatchObject({ raio_m: 300, raio_mercados_m: 500 });
+  });
+
+  it("mercados: contagem e nomes saem da chamada no raio dos mercados; o resto, da chamada no raio do comércio", async () => {
+    const chamadas: Record<string, unknown>[] = [];
+    const db = banco(JARDIM_AMERICA) as unknown as { rpc: (n: string, a: Record<string, unknown>) => Promise<unknown> };
+    const base = db.rpc;
+    db.rpc = async (nome: string, args: Record<string, unknown>) => {
+      if (nome !== "m2_vizinhanca_predio") return base(nome, args);
+      chamadas.push(args);
+      const v = JARDIM_AMERICA as unknown as { comercio: Record<string, number>; comercio_proximos: Record<string, unknown[]> };
+      return args.p_raio_comercio_m === VIZINHANCA_RAIO_MERCADOS_M
+        ? { data: { ...v, comercio: { ...v.comercio, mercado: 9, padaria: 99 }, comercio_proximos: { ...v.comercio_proximos, mercado: [{ nome: "MERCADO LONGE", distancia_m: 450 }] } }, error: null }
+        : { data: { ...v, comercio: { ...v.comercio, mercado: 1 } }, error: null };
+    };
+    const r = await runTool(db as never, "ficha_predio", { predio_id: "00000000-0000-0000-0000-000000000001" });
+    expect(chamadas.map((a) => a.p_raio_comercio_m).sort()).toEqual([VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_MERCADOS_M].sort());
+    const c = (r.vizinhanca as { comercio: Record<string, unknown> & { mais_proximos: Record<string, { nome: string }[]> } }).comercio;
+    expect(c.mercados).toBe(9);
+    expect(c.padarias).toBe((JARDIM_AMERICA as unknown as { comercio: Record<string, number> }).comercio.padaria ?? 0);
+    expect(c.mais_proximos.mercados![0]!.nome).toMatch(/Mercado Longe/i);
   });
 
   it("sem coordenadas ou com a RPC fora do ar, a ficha sai sem vizinhança (é acréscimo)", async () => {

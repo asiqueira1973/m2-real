@@ -26,6 +26,8 @@ export interface VizinhancaRpc {
   comercio: Partial<Record<GrupoComercio, number>> | null;
   /** 8.25: por grupo, os mais próximos com nome fantasia (ausente na RPC antiga). */
   comercio_proximos?: Partial<Record<GrupoComercio, { nome: string; distancia_m: number }[]>> | null;
+  /** Raio em que os mercados foram contados (21/12/2026); ausente, o mesmo do comércio. Posto por buildingNeighborhood. */
+  raio_mercados_m?: number;
 }
 
 type GrupoComercio = "mercado" | "padaria" | "farmacia" | "restaurante_bar" | "academia";
@@ -139,8 +141,10 @@ export function neighborhood(v: VizinhancaRpc | null) {
       const itens = (v.comercio_proximos?.[g.grupo] ?? []).map((c) => ({ nome: tradeNameForReading(c.nome), distancia_m: c.distancia_m }));
       return itens.length ? [{ g, itens }] : [];
     });
+    const raioMercados = v.raio_mercados_m ?? VIZINHANCA_RAIO_COMERCIO_M;
     comercio = {
       raio_m: VIZINHANCA_RAIO_COMERCIO_M,
+      raio_mercados_m: raioMercados,
       ...Object.fromEntries(GRUPOS.map((g) => [g.campo, conta(g.grupo)])),
       mais_proximos: Object.fromEntries(proximos.map((p) => [p.g.campo, p.itens])),
       fonte: `${v.comercio_referencia}, empresas ativas pelo CNAE principal, localizadas pelo CNEFE 2022 (IBGE)`,
@@ -149,10 +153,18 @@ export function neighborhood(v: VizinhancaRpc | null) {
       // 11.27, passo 4 (8.25): de onde vem o nome e por que alguns não aparecem (princípio 4).
       nomes: "Nome fantasia registrado na Receita. MEI e firma de uma pessoa só entram na contagem, sem o nome.",
     };
-    const itens = GRUPOS.filter((g) => conta(g.grupo) > 0).map((g) => `${conta(g.grupo)} ${conta(g.grupo) === 1 ? g.um : g.varios}`);
+    const contagem = (g: (typeof GRUPOS)[number]) => `${conta(g.grupo)} ${conta(g.grupo) === 1 ? g.um : g.varios}`;
+    // 21/12/2026: com raio próprio, os mercados vêm numa frase à parte, com o raio deles.
+    const separado = raioMercados !== VIZINHANCA_RAIO_COMERCIO_M;
+    const itens = GRUPOS.filter((g) => conta(g.grupo) > 0 && !(separado && g.grupo === "mercado")).map(contagem);
+    const nenhum = separado ? "padaria, farmácia, restaurante ou academia" : "mercado, padaria, farmácia, restaurante ou academia";
     frases.push(itens.length
       ? `A até ${raio(VIZINHANCA_RAIO_COMERCIO_M)}, a Receita Federal registra empresas ativas de ${lista(itens)}.`
-      : `A até ${raio(VIZINHANCA_RAIO_COMERCIO_M)}, a Receita Federal não registra empresa ativa de mercado, padaria, farmácia, restaurante ou academia.`);
+      : `A até ${raio(VIZINHANCA_RAIO_COMERCIO_M)}, a Receita Federal não registra empresa ativa de ${nenhum}.`);
+    if (separado) {
+      const n = conta("mercado");
+      frases.push(n ? `A até ${raio(raioMercados)}, ${n === 1 ? "1 mercado" : `${n} mercados`}.` : `Não há mercado registrado a até ${raio(raioMercados)}.`);
+    }
     // No texto, só o mais próximo de cada grupo; o campo traz até VIZINHANCA_COMERCIOS_LISTADOS.
     if (proximos.length) {
       const nomes = proximos.map((p) => `${p.g.um} ${p.itens[0]!.nome}, a ${metros(p.itens[0]!.distancia_m)}`);
