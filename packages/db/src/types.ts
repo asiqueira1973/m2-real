@@ -659,6 +659,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"m2_vitrines_interessados": {
+                  Row: {
+                    "cidade": string | null,"criado_em": string,"email": string,"empresa_ou_creci": string | null,"id": string,"ip_hash": string,"mensagem": string | null,"nome": string,"origem_catalogo": string,"perfil": string,"quantidade_imoveis": string,"whatsapp": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cidade"?: string | null,"criado_em"?: string,"email": string,"empresa_ou_creci"?: string | null,"id"?: string,"ip_hash": string,"mensagem"?: string | null,"nome": string,"origem_catalogo": string,"perfil": string,"quantidade_imoveis": string,"whatsapp"?: string | null
+                  }
+                  Update: {
+                    "cidade"?: string | null,"criado_em"?: string,"email"?: string,"empresa_ou_creci"?: string | null,"id"?: string,"ip_hash"?: string,"mensagem"?: string | null,"nome"?: string,"origem_catalogo"?: string,"perfil"?: string,"quantidade_imoveis"?: string,"whatsapp"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
                 }
           }
           Views: {

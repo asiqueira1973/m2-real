@@ -219,3 +219,28 @@
 .relatorioValor { font-size: 40px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.05; }
 .relatorioMeta { font-size: 14px; color: var(--ink-70); }
 .relatorioCorretor { margin-top: 18px !important; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-45); }
+
+/* Vitrine IA (épico 8.30): planos, conversa do corretor e formulário de interesse. */
+.planos { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border-top: 1px solid var(--ink); }
+@media (max-width: 760px) { .planos { grid-template-columns: 1fr; } }
+.plano { padding: 28px 28px 8px 0; }
+.plano + .plano { padding-left: 28px; border-left: 1px solid var(--line); }
+@media (max-width: 760px) { .plano + .plano { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); } }
+.planoNome { font-size: 24px; margin: 0; }
+.planoPara { color: var(--ink-45); margin: 4px 0 20px; font-size: 15px; }
+.planoPreco { font-family: var(--font-display), sans-serif; font-size: clamp(40px, 5vw, 56px); line-height: 1; margin: 0; }
+.planoPreco span { font-size: 17px; color: var(--ink-45); font-family: var(--font-sans), sans-serif; margin-left: 6px; }
+.planoLimite { font-weight: 500; margin: 12px 0 20px; }
+.mudancas { width: 100%; border-collapse: collapse; font-size: 15px; }
+.mudancas td { padding: 9px 0; border-top: 1px dashed var(--line-strong); vertical-align: baseline; }
+.mudancas td:nth-child(2) { text-align: right; color: var(--ink-70); padding-left: 12px; }
+.confirmar { display: inline-block; margin-top: 14px; padding: 8px 16px; background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 500; border-radius: 2px; }
+.vitrineForm { display: grid; gap: 24px; max-width: 760px; }
+.vitrinePerfil { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; }
+.vitrinePerfil legend { margin-bottom: 8px; }
+.vitrineCampos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; }
+@media (max-width: 640px) { .vitrineCampos { grid-template-columns: 1fr; } }
+.vitrineCampo { display: grid; gap: 6px; min-width: 0; }
+.vitrineCampo .testeCampo { width: 100%; box-sizing: border-box; }
+.vitrineLargo { grid-column: 1 / -1; }
+.vitrineTexto { width: 100%; box-sizing: border-box; padding: 12px 14px; font: inherit; border: 1px solid var(--ink); background: #fff; border-radius: 2px; resize: vertical; }
