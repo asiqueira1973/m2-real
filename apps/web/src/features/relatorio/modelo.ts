@@ -22,7 +22,7 @@ type Lugar = { nome: string; distancia_m: number };
 /** Escolas e comércio como avaliar_apartamento devolve (11.27); os relatórios guardam o objeto inteiro. */
 type Vizinhanca = Texto & {
   escolas?: Texto & { raio_m?: number; total?: number; publicas?: number; particulares?: number; mais_proximas?: (Lugar & { rede: string; etapas: string[] })[] };
-  comercio?: Texto & { raio_m?: number; nomes?: string; mais_proximos?: Record<string, Lugar[]> } & Record<string, unknown>;
+  comercio?: Texto & { raio_m?: number; raio_mercados_m?: number; nomes?: string; mais_proximos?: Record<string, Lugar[]> } & Record<string, unknown>;
 };
 
 /** O JSON de m2_relatorios.dados (versão 1). */
@@ -143,7 +143,9 @@ export function lugaresPerto(v: Vizinhanca | undefined): GrupoLugares[] | null {
         .sort((a, b) => a.distancia_m - b.distancia_m)
         .slice(0, RELATORIO_LUGARES_POR_GRUPO)
         .map((l) => `${g.campos.length > 1 || g.titulo === "Outros" ? `${l.tipo.charAt(0).toUpperCase()}${l.tipo.slice(1)} ` : ""}${l.nome} · ${metros(l.distancia_m)}`);
-      grupos.push({ titulo: g.titulo, resumo: `${lista(partes.map((f) => `${f.n} ${f.n === 1 ? f.um : f.varios}`))} a até ${r}.`, itens });
+      // 21/12/2026: os mercados têm raio próprio (relatórios antigos não gravaram e usam o do comércio).
+      const rg = g.titulo === "Supermercados" ? raio(c.raio_mercados_m ?? c.raio_m ?? 300) : r;
+      grupos.push({ titulo: g.titulo, resumo: `${lista(partes.map((f) => `${f.n} ${f.n === 1 ? f.um : f.varios}`))} a até ${rg}.`, itens });
     }
   }
   return grupos.length ? grupos : null;
@@ -245,9 +247,16 @@ function destaques(d: DadosRelatorio, ocorr: QuadroOcorrencias | null, difPedido
   if (e?.total) out.push(`${e.total} ${e.total === 1 ? "escola" : "escolas"} a até ${raio(e.raio_m ?? 1000)}`);
   const c = d.avaliacao.vizinhanca?.comercio;
   if (c) {
-    const itens = ([["mercados", "supermercado", "supermercados"], ["farmacias", "farmácia", "farmácias"], ["academias", "academia", "academias"]] as const)
-      .map(([k, um, varios]) => ({ n: Number(c[k] ?? 0), um, varios })).filter((x) => x.n > 0).map((x) => `${x.n} ${x.n === 1 ? x.um : x.varios}`);
-    if (itens.length) out.push(`${lista(itens)} a até ${raio(c.raio_m ?? 300)}`);
+    const conta = (k: "mercados" | "farmacias" | "academias", um: string, varios: string) => { const n = Number(c[k] ?? 0); return n > 0 ? `${n} ${n === 1 ? um : varios}` : null; };
+    const rc = c.raio_m ?? 300, rm = c.raio_mercados_m ?? rc;
+    const mercados = conta("mercados", "supermercado", "supermercados");
+    const outros = [conta("farmacias", "farmácia", "farmácias"), conta("academias", "academia", "academias")].filter((x): x is string => !!x);
+    // 21/12/2026: com raio próprio, os mercados vêm com o raio deles no mesmo destaque.
+    if (rm === rc) { const itens = [mercados, ...outros].filter((x): x is string => !!x); if (itens.length) out.push(`${lista(itens)} a até ${raio(rc)}`); }
+    else {
+      const partes = [mercados && `${mercados} a até ${raio(rm)}`, outros.length ? `${lista(outros)} a até ${raio(rc)}` : null].filter((x): x is string => !!x);
+      if (partes.length) out.push(partes.join("; "));
+    }
   }
   if (ocorr) out.push({ abaixo: "Menos ocorrências por perto que o prédio típico do bairro", perto: "Ocorrências por perto parecidas com as do prédio típico do bairro", acima: "Mais ocorrências por perto que o prédio típico do bairro" }[ocorr.geral]);
   return out.slice(0, 5);

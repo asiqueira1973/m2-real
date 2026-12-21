@@ -85,6 +85,16 @@ describe("8.26: relatório como apresentação do corretor (decisão do usuário
     expect(g.every((x) => x.itens.length <= 5)).toBe(true);
   });
 
+  it("mercados com raio próprio (21/12/2026): o resumo e o destaque dizem 500 m; relatório antigo, sem o campo, fica em 300 m", () => {
+    const c = { ...a.vizinhanca!.comercio!, raio_mercados_m: 500 };
+    const g = lugaresPerto({ ...a.vizinhanca!, comercio: c })!;
+    expect(g.find((x) => x.titulo === "Supermercados")!.resumo).toBe("3 supermercados a até 500 m.");
+    expect(g.find((x) => x.titulo === "Farmácias")!.resumo).toBe("6 farmácias a até 300 m.");
+    const novo = paginaRelatorio({ ...RELATORIO_EXEMPLO, dados: { ...RELATORIO_EXEMPLO.dados, avaliacao: { ...a, vizinhanca: { ...a.vizinhanca!, comercio: c } } } });
+    expect(novo.destaques).toContain("3 supermercados a até 500 m; 6 farmácias e 3 academias a até 300 m");
+    expect(paginaRelatorio(RELATORIO_EXEMPLO).destaques).toContain("3 supermercados, 6 farmácias e 3 academias a até 300 m");
+  });
+
   it("grupo sem nenhum lugar não aparece; sem os dados por grupo, a página usa o texto", () => {
     const c = { ...a.vizinhanca!.comercio!, academias: 0, mais_proximos: { ...a.vizinhanca!.comercio!.mais_proximos!, academias: [] } };
     expect(lugaresPerto({ ...a.vizinhanca!, comercio: c })!.map((x) => x.titulo)).not.toContain("Academias");

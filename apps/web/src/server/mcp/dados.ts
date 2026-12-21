@@ -3,7 +3,7 @@
  * Leituras paginadas em 1.000 (max_rows do PostgREST corta em silêncio) e sempre por índice.
  */
 import type { M2Client } from "@m2-real/db";
-import { CENSO_RAIO_ENTORNO_M, LOTE_IN_IDS, VIZINHANCA_COMERCIOS_LISTADOS, VIZINHANCA_ESCOLAS_LISTADAS, VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_ESCOLAS_M } from "@m2-real/ingestao/regras";
+import { CENSO_RAIO_ENTORNO_M, LOTE_IN_IDS, VIZINHANCA_COMERCIOS_LISTADOS, VIZINHANCA_ESCOLAS_LISTADAS, VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_ESCOLAS_M, VIZINHANCA_RAIO_MERCADOS_M } from "@m2-real/ingestao/regras";
 import { monthsBefore } from "@/lib/estatistica";
 import type { Indice } from "./avaliacao";
 import type { Candidata, VendaMcp } from "./calculos";
@@ -92,14 +92,32 @@ export async function buildingSurroundings(db: M2Client, predioId: string): Prom
 /**
  * Escolas e comércio perto do prédio (regra 11.27; épicos 8.23 e 8.25). Recebe: cliente e prédio. Devolve: a
  * resposta de m2_vizinhanca_predio nos raios da regra, com os estabelecimentos mais próximos com nome (8.25)
- * (nula se o prédio não tem coordenadas).
+ * (nula se o prédio não tem coordenadas). Os mercados vêm de uma segunda chamada no raio maior
+ * (VIZINHANCA_RAIO_MERCADOS_M, decisão do usuário de 21/12/2026), sem mudar a função do banco: dela só se aproveitam
+ * a contagem e os mais próximos do grupo "mercado"; o resto segue no raio do comércio.
  */
 export async function buildingNeighborhood(db: M2Client, predioId: string): Promise<VizinhancaRpc | null> {
-  const { data, error } = await db.rpc("m2_vizinhanca_predio", {
-    p_predio_id: predioId, p_raio_escolas_m: VIZINHANCA_RAIO_ESCOLAS_M, p_raio_comercio_m: VIZINHANCA_RAIO_COMERCIO_M, p_escolas_listadas: VIZINHANCA_ESCOLAS_LISTADAS, p_comercios_listados: VIZINHANCA_COMERCIOS_LISTADOS,
-  });
-  if (error) throw falha("vizinhança do prédio", error);
-  return (data ?? null) as VizinhancaRpc | null;
+  const [geral, mercados] = await Promise.all([
+    db.rpc("m2_vizinhanca_predio", {
+      p_predio_id: predioId, p_raio_escolas_m: VIZINHANCA_RAIO_ESCOLAS_M, p_raio_comercio_m: VIZINHANCA_RAIO_COMERCIO_M, p_escolas_listadas: VIZINHANCA_ESCOLAS_LISTADAS, p_comercios_listados: VIZINHANCA_COMERCIOS_LISTADOS,
+    }),
+    // Escolas com raio 0 e nenhuma listada: esta chamada só serve para os mercados.
+    db.rpc("m2_vizinhanca_predio", {
+      p_predio_id: predioId, p_raio_escolas_m: 0, p_raio_comercio_m: VIZINHANCA_RAIO_MERCADOS_M, p_escolas_listadas: 0, p_comercios_listados: VIZINHANCA_COMERCIOS_LISTADOS,
+    }),
+  ]);
+  if (geral.error) throw falha("vizinhança do prédio", geral.error);
+  if (mercados.error) throw falha("mercados perto do prédio", mercados.error);
+  const v = (geral.data ?? null) as VizinhancaRpc | null;
+  const m = (mercados.data ?? null) as VizinhancaRpc | null;
+  if (!v || !m || !v.comercio_referencia) return v;
+  const comercio = { ...(v.comercio ?? {}) };
+  const proximos = { ...(v.comercio_proximos ?? {}) };
+  delete comercio.mercado;
+  delete proximos.mercado;
+  if (m.comercio?.mercado) comercio.mercado = m.comercio.mercado;
+  if (m.comercio_proximos?.mercado?.length) proximos.mercado = m.comercio_proximos.mercado;
+  return { ...v, comercio, comercio_proximos: proximos, raio_mercados_m: VIZINHANCA_RAIO_MERCADOS_M };
 }
 
 /**
