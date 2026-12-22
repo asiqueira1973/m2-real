@@ -71,6 +71,8 @@ export function registrarFerramentasDoRelatorio(server: McpServer, ctx: Contexto
   registrarRecursoDoFormulario(server);
   const clienteId = ctx.clienteId;
   if (!clienteId) return;
+  // 11.30: no ChatGPT, o campo da lista de espera do Premium não é anunciado.
+  const camposRelatorio = ctx.semVenda ? CAMPOS_RELATORIO.omit({ quer_premium: true }) : CAMPOS_RELATORIO;
   const escrita = (title: string, destrutiva = false) => ({ title, readOnlyHint: false, destructiveHint: destrutiva, idempotentHint: false, openWorldHint: false });
 
   if (ctx.ui === "sim") {
@@ -90,7 +92,7 @@ export function registrarFerramentasDoRelatorio(server: McpServer, ctx: Contexto
       }
     });
     // Entrada aberta: quem valida é validarRelatorio, que devolve o erro por campo para o formulário marcar.
-    const aberta = z.object(Object.fromEntries(Object.keys(CAMPOS_RELATORIO.shape).map((k) => [k, z.unknown().optional().describe(k)])));
+    const aberta = z.object(Object.fromEntries(Object.keys(camposRelatorio.shape).map((k) => [k, z.unknown().optional().describe(k)])));
     registerAppTool(server, "salvar_relatorio", {
       title: "Gerar o relatório",
       description: "Chamada pelo formulário do relatório quando a pessoa clica em Gerar relatório.",
@@ -102,7 +104,7 @@ export function registrarFerramentasDoRelatorio(server: McpServer, ctx: Contexto
   // A prévia no chat vale para todos, inclusive para quem anuncia formulário: o Claude às vezes não desenha o
   // formulário (não pede o HTML ao servidor) e, sem esta ferramenta, a pessoa ficava sem como gerar o relatório.
   {
-    const entrada = CAMPOS_RELATORIO.extend({
+    const entrada = camposRelatorio.extend({
       confirmar: z.boolean().optional().describe("true só depois de mostrar a prévia à pessoa e ela concordar"),
       token_previa: z.string().optional().describe("o token devolvido pela prévia"),
     });
