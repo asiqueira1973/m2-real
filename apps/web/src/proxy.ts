@@ -42,6 +42,6 @@ export const config = {
   // fluxo OAuth do cliente MCP (8.10) e o site público (8.11: a raiz, /conectar, privacidade, termos,
   // imagens em /site, robots, sitemap e a imagem de compartilhamento) e o relatório do imóvel (8.26: /r/<código>),
   // que não usam a sessão do painel. No 8.27, também /premium (entra com a conta do Google do cliente) e o webhook do
-  // Asaas (/api/asaas/*, que confere o próprio token). No 8.30, a oferta da Vitrine IA (/vitrine-ia, com o formulário de interesse).
-  matcher: ["/((?!$|premium$|api/asaas/|_next/static|_next/image|favicon.ico|icon$|icon\\.svg$|site/|api/mcp|mcp$|\\.well-known/|oauth/|api/auth/google|conectar$|vitrine-ia$|r/[A-Za-z0-9_-]{22}(?:/pdf)?$|relatorio-exemplo(?:/pdf)?$|privacidade$|termos$|robots\\.txt$|sitemap\\.xml$|opengraph-image(?:-[^/]*)?$).*)"],
+  // Asaas (/api/asaas/*, que confere o próprio token).
+  matcher: ["/((?!$|premium$|api/asaas/|_next/static|_next/image|favicon.ico|icon$|icon\\.svg$|site/|api/mcp|mcp$|\\.well-known/|oauth/|api/auth/google|conectar$|r/[A-Za-z0-9_-]{22}(?:/pdf)?$|relatorio-exemplo(?:/pdf)?$|privacidade$|termos$|robots\\.txt$|sitemap\\.xml$|opengraph-image(?:-[^/]*)?$).*)"],
 };

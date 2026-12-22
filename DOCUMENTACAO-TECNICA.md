@@ -406,6 +406,7 @@ Carga pelo comando `vizinhanca` (seção 5.19). Escolas de São Paulo do Censo E
 Grupo, posição e, desde o 8.25, o nome fantasia (`nome`, nulo para firma de uma pessoa só: natureza 2135, que inclui o MEI, e 2305, EIRELI; nulo também sem nome fantasia ou sem a natureza achada): sem CNPJ, razão social ou contato (princípio 4). Colunas `id`, `carga`, `grupo` (`m2_grupo_comercio`), `nome`, `latitude`, `longitude`, `metodo` e `criado_em`; índice `m2_comercios_coordenadas` em `(carga, latitude, longitude)`.
 
 #### `m2_vitrines_interessados` — quem pediu a Vitrine IA (épico 8.30; regra 11.31; migration `20261221100000`)
+Sem uso desde 22/12/2026: a Vitrine IA foi estacionada e o formulário saiu do ar. A tabela ficou, vazia.
 Uma linha por envio do formulário de `/vitrine-ia`: `perfil` (`corretor` | `imobiliaria`), `nome` (2 a 120), `empresa_ou_creci` e `cidade` (até 120), `quantidade_imoveis` (`ate_30` | `31_a_100` | `101_a_500` | `mais_de_500`), `origem_catalogo` (`sistema` | `planilha` | `portal` | `nenhum`), `email` (até 200, com @ e domínio), `whatsapp` (até 40), `mensagem` (até 600), `ip_hash` (HMAC do IP, para o limite por dia) e `criado_em`. Índices por (`ip_hash`, `criado_em`) e por `criado_em`. RLS ligado sem política; só o servidor (service role) grava e lê.
 
 ---
@@ -878,12 +879,8 @@ No MCP, `ficha_predio` e `avaliar_apartamento` chamam `m2_ocorrencias_predio`. O
 
 **Configuração.** Na Vercel: `ASAAS_API_KEY`, `ASAAS_WEBHOOK_TOKEN`, `ASAAS_AMBIENTE` e, no teste, `ASAAS_EMAILS_TESTE`. No Asaas: webhook para `https://fechouporquanto.com.br/api/asaas/webhook` com o mesmo token e os eventos de checkout, assinatura e cobrança.
 
-### 5.23 Vitrine IA: oferta e formulário de interesse (épico 8.30; regra 11.31)
-**Página.** `/vitrine-ia` (`src/app/(site)/vitrine-ia/page.tsx`), fora do proxy do painel, com o texto em `src/features/site/vitrine.ts` (a constante `IAS` = "ChatGPT, Claude, Muse ou qualquer IA"; um teste confere que toda frase que fala em IA a cita) e os preços e limites de `regras.ts`. As vendas da conversa de exemplo são as reais do site (Rua João Ramalho, 586); o anúncio e o pedido do corretor são ilustrativos. Link no rodapé do site e no sitemap.
-
-**Formulário.** `VitrineForm` (`src/features/site/vitrine-form.tsx`) com Turnstile explícito, como o "Teste aqui". A server action `enviarInteresse` chama `registerInterest` (`src/server/vitrine/interesse.ts`): `parseInteresse` confere perfil, faixa de imóveis e origem do catálogo pelas listas, nome (2+), e-mail e tamanhos; depois o Turnstile, o limite de `VITRINE_INTERESSE_POR_DIA` envios por HMAC do IP (`ipHash`, o mesmo do 11.23) em 24 h, e grava em `m2_vitrines_interessados`. O IP nunca é guardado. Quem avisa o usuário é a conferência diária (tarefa agendada), que lê os interessados das últimas 25 horas.
-
----
+### 5.23 Vitrine IA (épico 8.30; regra 11.31): estacionada
+A oferta (página `/vitrine-ia`, formulário de interesse com Turnstile e limite por IP, link no rodapé e no sitemap) entrou no ar em 21/12/2026 e saiu em 22/12/2026, quando o usuário estacionou a ideia: sem cadastro self-service, o setup manual e o suporte do dia a dia tendem a custar mais do que a receita. O código foi removido (fica no histórico do git, PR #65); a tabela `m2_vitrines_interessados` continua, vazia. Plano e decisões em `plans/8.30-vitrine-ia.md`.
 
 ## 6. Divergências em relação ao spec, decisões e interpretações
 

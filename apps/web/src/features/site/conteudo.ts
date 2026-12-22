@@ -227,7 +227,6 @@ export const RODAPE = {
   produto: "Fechou por Quanto",
   frase: "Preço real de apartamentos em São Paulo, direto no seu assistente. O primeiro com MCP.",
   links: [
-    { rotulo: "Vitrine IA para corretores e imobiliárias", href: "/vitrine-ia" },
     { rotulo: "Privacidade", href: "/privacidade" },
     { rotulo: "Termos", href: "/termos" },
     { rotulo: "Código aberto no GitHub", href: "https://github.com/asiqueira1973/m2-real" },
