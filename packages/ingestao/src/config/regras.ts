@@ -731,24 +731,3 @@ export const PREMIUM_CHECKOUT_MINUTOS = 60;
 
 /** Regra 11.30: dias em que a conta continua Pro depois do fim do mês pago, enquanto o Asaas tenta cobrar o cartão de novo (decisão do usuário, 19/12/2026). Cancelada não tem carência. */
 export const PREMIUM_CARENCIA_DIAS = 3;
-
-/** Regra 11.31 e épico 8.30: Vitrine IA, plano Corretor, preço mensal em reais (decisão do usuário, 21/12/2026). */
-export const VITRINE_CORRETOR_PRECO_MENSAL = 60;
-
-/** Regra 11.31: Vitrine IA, plano Corretor, máximo de imóveis cadastrados (decisão do usuário, 21/12/2026). */
-export const VITRINE_CORRETOR_MAX_IMOVEIS = 30;
-
-/** Regra 11.31: Vitrine IA, plano Imobiliária, preço mensal em reais (decisão do usuário, 21/12/2026). */
-export const VITRINE_IMOBILIARIA_PRECO_MENSAL = 300;
-
-/** Regra 11.31: Vitrine IA, plano Imobiliária, máximo de imóveis ativos (à venda ou reservados; decisão do usuário, 21/12/2026). */
-export const VITRINE_IMOBILIARIA_MAX_IMOVEIS = 500;
-
-/** Regra 11.31: envios do formulário de interesse da Vitrine IA aceitos por IP em 24 horas (contra robô, além do Turnstile). */
-export const VITRINE_INTERESSE_POR_DIA = 5;
-
-/** Regra 11.31: tamanho máximo de nome, empresa/CRECI e cidade no formulário de interesse (igual ao check da tabela). */
-export const VITRINE_INTERESSE_CAMPO_MAX = 120;
-
-/** Regra 11.31: tamanho máximo da mensagem livre no formulário de interesse (igual ao check da tabela). */
-export const VITRINE_INTERESSE_MENSAGEM_MAX = 600;
