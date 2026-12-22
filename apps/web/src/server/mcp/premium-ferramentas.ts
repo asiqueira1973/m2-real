@@ -29,12 +29,14 @@ function comoErro(e: unknown): Resultado {
 }
 
 /**
- * Registra as ferramentas do Premium. Recebe: o servidor e o contexto. Devolve: nada (sem conta, ou com o Premium
- * fechado para esta conta pela trava do sandbox, não registra nada).
+ * Registra as ferramentas do Premium. Recebe: o servidor e o contexto. Devolve: nada (sem conta, no ChatGPT ou com o
+ * Premium fechado para esta conta pela trava do sandbox, não registra nada).
  */
 export function registrarFerramentasDoPremium(server: McpServer, ctx: ContextoMcp): void {
   const clienteId = ctx.clienteId;
   if (!clienteId) return;
+  // 11.30: no ChatGPT, o Premium não é vendido nem administrado; quem assina usa o site.
+  if (ctx.semVenda) return;
   // Trava do teste (8.27): com a chave de teste do Asaas, só os e-mails de ASAAS_EMAILS_TESTE veem o Premium.
   const cfg = configAsaasPara(ctx.email);
   if (!cfg) return;

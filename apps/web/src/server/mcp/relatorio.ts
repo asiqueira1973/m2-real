@@ -12,7 +12,7 @@ import type { Campo, ErroDeCampo, Formulario, RespostaSalvar } from "@/lib/formu
 import { ROTULO_SELO, type Selo } from "@/lib/selos";
 import { premiumAberto } from "@/server/assinatura/asaas";
 import { siteOrigin } from "@/server/oauth/server";
-import type { ContextoMcp } from "./contexto";
+import { currentContext, type ContextoMcp } from "./contexto";
 import { titleCase } from "./avaliacao";
 import { appraisalBuilding } from "./dados";
 import { runTool } from "./ferramentas";
@@ -31,7 +31,10 @@ export const MENSAGENS_RELATORIO = {
   predioNaoEncontrado: "Prédio não encontrado. Use buscar_predio para achar o predio_id.",
   semAvaliacao: "Ainda não há vendas suficientes para estimar o preço deste apartamento, então o relatório não foi gerado e não contou na cota.",
   // 8.27: o caminho do Premium só aparece com ele aberto (Asaas em produção); no teste, a mensagem de antes.
-  cotaEsgotada: (limite: number, aberto = premiumAberto()) => aberto
+  // 11.30: no ChatGPT, só diz quando a cota volta.
+  cotaEsgotada: (limite: number, aberto = premiumAberto(), semVenda = currentContext().semVenda ?? false) => semVenda
+    ? `Você já gerou os ${limite} relatórios deste mês. A cota volta no dia 1º.`
+    : aberto
     ? `Você já gerou os ${limite} relatórios deste mês. A cota volta no dia 1º. Com o Premium (R$ ${PREMIUM_PRECO_MENSAL} por mês no cartão) são ${RELATORIO_POR_MES_PRO} por mês: peça para assinar o Premium (ferramenta assinar_premium) ou assine em ${siteOrigin()}/premium.`
     : `Você já gerou os ${limite} relatórios deste mês. A cota volta no dia 1º. O Premium, em breve, terá ${RELATORIO_POR_MES_PRO} por mês.`,
   pronto: (endereco: string, usados: number, limite: number | null) =>
@@ -190,12 +193,12 @@ export async function montarFormularioRelatorio(db: M2Client, clienteId: string,
     { tipo: "select", nome: "creci_uf", rotulo: "Estado do CRECI", opcoes: UFS.map((u) => ({ valor: u, rotulo: u })) },
     { tipo: "telefone", nome: "telefone", rotulo: "Telefone com DDD (opcional)", dica: "Vira o botão de WhatsApp no relatório.", max: 20 },
     // 8.27: com o Premium aberto, a lista de espera não faz mais sentido.
-    ...(premiumAberto() ? [] : [{ tipo: "marcar" as const, nome: "quer_premium", rotulo: "Quero saber quando o Premium abrir" }]),
+    ...(premiumAberto() || currentContext().semVenda ? [] : [{ tipo: "marcar" as const, nome: "quer_premium", rotulo: "Quero saber quando o Premium abrir" }]),
   ];
   const valores = Object.fromEntries(Object.entries({
     unidade: args.unidade, publico: args.publico ?? "comprador", preco_pedido: args.preco_pedido === undefined ? undefined : String(Math.round(args.preco_pedido)),
     preparado_para: args.preparado_para, nome: p?.nome ?? undefined, creci: p?.creci ?? undefined, creci_uf: p?.creci_uf ?? "SP",
-    telefone: p?.telefone ?? undefined, quer_premium: premiumAberto() ? undefined : !!p?.quer_premium_em,
+    telefone: p?.telefone ?? undefined, quer_premium: premiumAberto() || currentContext().semVenda ? undefined : !!p?.quer_premium_em,
     ...Object.fromEntries(Object.keys(CAPITULOS_RELATORIO).map((c) => [c, true])),
   }).filter(([, v]) => v !== undefined)) as Formulario["valores"];
   const restantes = cota.limite === null ? null : cota.limite - cota.usados;

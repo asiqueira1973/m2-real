@@ -131,7 +131,7 @@ export async function runTool<K extends keyof typeof ESQUEMAS>(db: M2Client, nom
   switch (nome) {
     case "sobre":
       const [cobertura, vendaMaisRecente] = await Promise.all([currentCoverage(db), latestSaleDate(db)]);
-      return { ...aboutPayload(cobertura, vendaMaisRecente), ...base };
+      return { ...aboutPayload(cobertura, vendaMaisRecente, ctx.semVenda), ...base };
     case "buscar_predio": {
       const predios = await searchBuilding(db, (e as Entrada<"buscar_predio">).endereco);
       return predios.length ? { predios, ...base } : { predios, mensagem: MENSAGENS_MCP.foraDaCobertura, ...base };
