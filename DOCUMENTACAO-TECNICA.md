@@ -595,6 +595,7 @@ Rotas do OAuth do MCP (fora do proxy do painel; todas com `cache-control: no-sto
 |---|---|---|---|
 | `GET /.well-known/oauth-protected-resource` e `…/mcp` | — | — | `{resource: <site>/mcp, authorization_servers: [<site>], bearer_methods_supported: ["header"]}` |
 | `GET /.well-known/oauth-authorization-server` | — | — | Emissor, endpoints de autorização, token e registro; só `code`, `authorization_code`, `S256` e cliente público (`none`) |
+| `GET /.well-known/openai-apps-challenge` | — | — | Código de verificação de domínio do diretório de plugins da OpenAI, em texto puro. É público e não dá acesso a nada; fora do contrato do MCP |
 | `POST /oauth/registrar` (JSON) | `redirect_uris` 1–5, cada uma aceitável (https, ou http em localhost/127.0.0.1, até 500 caracteres, sem fragmento nem credenciais); `client_name` 1–100 opcional | `m2_registra_cliente_oauth` | 201 com `client_id`; 400 `invalid_client_metadata` ou `invalid_redirect_uri`; 429 `temporarily_unavailable`; 500 `server_error` |
 | `GET /api/auth/google?volta=` | `volta` saneada (só `/oauth/autorizar?…`, senão `/oauth/entrar`) | Google (URL de consentimento) | 302 para o Google com cookie `m2_login_google` (state, verifier PKCE e volta; 10 min; caminho `/api/auth/google`); sem as variáveis do Google, 302 para `/oauth/entrar?erro=falha` |
 | `GET /api/auth/google/callback` | `state` igual ao do cookie | Google (troca do código, chaves públicas), `m2_entra_cliente` | 302 para a volta com o cookie `m2_cliente` (sessão de 30 dias); erros → `/oauth/entrar?erro=falha\|pausado\|bloqueada` |
