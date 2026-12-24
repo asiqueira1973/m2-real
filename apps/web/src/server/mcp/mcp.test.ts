@@ -104,6 +104,12 @@ describe("ferramentas (13.2): schemas, mensagens e campos comuns", () => {
     expect(r).toHaveProperty("atualizado_em");
   });
 
+  it("buscar_predio sem número e sem resultado → pede rua e número, não diz 'fora da cobertura' (regra 11.5)", async () => {
+    resetHealthCache();
+    const r = await runTool(banco({ m2_execucoes_ingestao: execucoes }), "buscar_predio", { endereco: "Edifício Inexistente" });
+    expect(r).toMatchObject({ predios: [], mensagem: MENSAGENS_MCP.semNumero });
+  });
+
   it("buscar_predio achado pelo endereço das vendas → mostra o endereço do IPTU e por qual endereço achou (regra 11.5, 19/12/2026)", async () => {
     resetHealthCache();
     const linha = { predio_id: "p", logradouro: "RUA AUGUSTA", numero: 1819, endereco: "RUA AUGUSTA, 1819", bairro: "Jardins", bairro_slug: "jardins",

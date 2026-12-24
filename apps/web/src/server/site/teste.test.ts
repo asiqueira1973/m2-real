@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 const searchBuilding = vi.fn();
 const buildingSales = vi.fn();
 vi.mock("@/server/mcp/dados", () => ({ searchBuilding: (...a: unknown[]) => searchBuilding(...a), buildingSales: (...a: unknown[]) => buildingSales(...a) }));
-vi.mock("@/server/mcp/ferramentas", () => ({ MENSAGENS_MCP: { foraDaCobertura: "fora" } }));
+vi.mock("@/server/mcp/ferramentas", () => ({ MENSAGENS_MCP: { foraDaCobertura: "fora", semNumero: "sem número" } }));
 const { clientIp, ipHash, runSiteTest, MENSAGENS_TESTE } = await import("./teste");
 
 const db = (permitido: boolean) => ({ rpc: vi.fn(async () => ({ data: permitido, error: null })) });
@@ -35,6 +35,10 @@ describe("teste do site (8.13; 11.23)", () => {
     const d = db(true);
     expect((await runSiteTest(d as never, "Rua Inexistente, 1", "t", "ip", passa)).resultado).toEqual({ tipo: "fora", mensagem: "fora" });
     expect(d.rpc).not.toHaveBeenCalled();
+  });
+  it("sem número e sem resultado pede rua e número em vez de dizer 'fora' (regra 11.5)", async () => {
+    searchBuilding.mockResolvedValueOnce([]);
+    expect((await runSiteTest(db(true) as never, "Edifício Inexistente", "t", "ip", passa)).resultado).toEqual({ tipo: "fora", mensagem: "sem número" });
   });
   it("bloqueado devolve o limite; permitido devolve só 3 vendas, com data, valor e vaga", async () => {
     const predio = { predio_id: "p", endereco: "RUA X, 1", bairro: "Perdizes", ano_construcao: 1974 };
