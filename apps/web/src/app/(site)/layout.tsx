@@ -1,6 +1,6 @@
 /**
  * Layout do site público (épico 8.11): cabeçalho, rodapé "Um produto DabLab" e as fontes do site
- * (Geist nos títulos, Inter no texto, Geist Mono no endereço). Recebe: a página. Devolve: a página.
+ * (Geist nos títulos, Inter no texto, Geist Mono no endereço). O menu leva também ao Premium (8.27). Recebe: a página. Devolve: a página.
  */
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
@@ -21,6 +21,8 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
             <Link href="/#como-funciona">Como funciona</Link>
             <Link href="/#perguntas">Perguntas</Link>
             <Link href="/#bairros">Bairros</Link>
+            {/* Premium no menu (24/12/2026): antes só aparecia como botão no meio da página. */}
+            <Link href="/premium" className={s.navPremium}>Premium</Link>
             <Link href="/conectar" className={s.navCta}>Conectar</Link>
           </nav>
         </div>
