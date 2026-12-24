@@ -226,6 +226,7 @@ RLS ligado em todas as tabelas. Função auxiliar `eh_admin()` (SECURITY DEFINER
 | `testes_site` (8.13) | ninguém pela API | só o servidor (service role) pela função `registra_teste_site` | RLS ligado, sem política |
 | `clientes`, `oauth_clientes`, `oauth_codigos`, `tokens_mcp`, `uso_mcp` (8.10) | ninguém pela API; admin lê as contas por `clientes_mcp()` | só o servidor (service role) pelas funções `entra_cliente`, `cria_codigo_oauth`, `troca_codigo_oauth`, `usa_token_mcp`; admin bloqueia por `bloqueia_cliente` e troca Básico/Pro por `define_categoria_cliente` (8.18) | RLS ligado, sem política |
 | `relatorios` (8.26) | ninguém pela API; a página `/r/<codigo>` lê no servidor por `relatorio_por_codigo` | só o servidor pelas funções `salva_corretor` (colunas novas de `clientes`), `cria_relatorio` (com a cota), `relatorios_do_cliente` e `apaga_relatorio` | RLS ligado, sem política, `revoke all` de anon e authenticated |
+| `contas_internas`, views `uso_resumo` e `uso_bairros` (24/12/2026) | ninguém pela API; o responsável de produto lê pelo SQL (service role) | `contas_internas` só por SQL no banco (as contas do próprio time, fora das contagens) | RLS ligado, sem política, views `security_invoker`, `revoke all` de anon e authenticated |
 
 ### 6.5 OAuth do MCP e contas de cliente (épico 8.10)
 Mesmo desenho do Assina, seguindo a especificação de autorização do MCP. Todos os endereços vêm de `NEXT_PUBLIC_SITE_URL`.

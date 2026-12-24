@@ -258,7 +258,7 @@ ALTER FUNCTION "public"."m2_apagar_cargas_inativas"("p_fonte" "public"."m2_fonte
 CREATE OR REPLACE FUNCTION "public"."m2_aplica_evento_asaas"("p_evento_id" "text", "p_tipo" "text", "p_checkout_id" "text", "p_assinatura_asaas_id" "text", "p_cliente_asaas_id" "text", "p_referencia" "text", "p_vencimento" "date", "p_carencia_dias" integer) RETURNS "text"
     LANGUAGE "plpgsql"
     SET "search_path" TO ''
-    AS $$
+    AS $_$
 declare
   v_a public.m2_assinaturas%rowtype;
   v_pago date;
@@ -324,7 +324,7 @@ begin
   update public.m2_eventos_asaas set resultado = v_resultado, assinatura_id = v_a.id where id = p_evento_id;
   return v_resultado;
 end;
-$$;
+$_$;
 
 
 ALTER FUNCTION "public"."m2_aplica_evento_asaas"("p_evento_id" "text", "p_tipo" "text", "p_checkout_id" "text", "p_assinatura_asaas_id" "text", "p_cliente_asaas_id" "text", "p_referencia" "text", "p_vencimento" "date", "p_carencia_dias" integer) OWNER TO "postgres";
@@ -2168,6 +2168,21 @@ COMMENT ON COLUMN "public"."m2_comercios"."nome" IS 'Nome fantasia da Receita; n
 
 
 
+CREATE TABLE IF NOT EXISTS "public"."m2_contas_internas" (
+    "cliente_id" "uuid" NOT NULL,
+    "motivo" "text" DEFAULT 'time'::"text" NOT NULL,
+    "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "m2_contas_internas_motivo_check" CHECK ((("length"("motivo") >= 1) AND ("length"("motivo") <= 120)))
+);
+
+
+ALTER TABLE "public"."m2_contas_internas" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."m2_contas_internas" IS 'Contas do próprio time, fora das contagens de m2_uso_resumo e m2_uso_bairros. Só o service role lê e grava.';
+
+
+
 CREATE TABLE IF NOT EXISTS "public"."m2_escolas" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "carga" "uuid" NOT NULL,
@@ -2529,6 +2544,40 @@ CREATE TABLE IF NOT EXISTS "public"."m2_unidades" (
 ALTER TABLE "public"."m2_unidades" OWNER TO "postgres";
 
 
+CREATE OR REPLACE VIEW "public"."m2_uso_bairros" WITH ("security_invoker"='true') AS
+ WITH "externas" AS (
+         SELECT "c_1"."id"
+           FROM "public"."m2_clientes" "c_1"
+          WHERE (NOT (EXISTS ( SELECT 1
+                   FROM "public"."m2_contas_internas" "i"
+                  WHERE ("i"."cliente_id" = "c_1"."id"))))
+        ), "consultas" AS (
+         SELECT "s"."predio_id",
+            'site'::"text" AS "origem"
+           FROM "public"."m2_testes_site" "s"
+        UNION ALL
+         SELECT "f"."predio_id",
+            'mcp'::"text"
+           FROM ("public"."m2_fila_calibracao" "f"
+             JOIN "externas" "e" ON (("e"."id" = "f"."cliente_id")))
+        )
+ SELECT "b"."nome" AS "bairro",
+    "count"(DISTINCT "c"."predio_id") FILTER (WHERE ("c"."origem" = 'site'::"text")) AS "predios_site_30d",
+    "count"(DISTINCT "c"."predio_id") FILTER (WHERE ("c"."origem" = 'mcp'::"text")) AS "predios_mcp_na_fila",
+    "count"(DISTINCT "c"."predio_id") AS "predios"
+   FROM (("consultas" "c"
+     JOIN "public"."m2_predios" "p" ON (("p"."id" = "c"."predio_id")))
+     JOIN "public"."m2_bairros" "b" ON (("b"."id" = "p"."bairro_id")))
+  GROUP BY "b"."nome";
+
+
+ALTER VIEW "public"."m2_uso_bairros" OWNER TO "postgres";
+
+
+COMMENT ON VIEW "public"."m2_uso_bairros" IS 'Prédios consultados por bairro (site: últimos 30 dias; MCP: fila de calibração), sem as contas internas.';
+
+
+
 CREATE TABLE IF NOT EXISTS "public"."m2_uso_mcp" (
     "token_id" "uuid" NOT NULL,
     "janela" timestamp with time zone NOT NULL,
@@ -2540,6 +2589,123 @@ CREATE TABLE IF NOT EXISTS "public"."m2_uso_mcp" (
 ALTER TABLE "public"."m2_uso_mcp" OWNER TO "postgres";
 
 
+CREATE OR REPLACE VIEW "public"."m2_uso_resumo" WITH ("security_invoker"='true') AS
+ WITH "externas" AS (
+         SELECT "c"."id"
+           FROM "public"."m2_clientes" "c"
+          WHERE (NOT (EXISTS ( SELECT 1
+                   FROM "public"."m2_contas_internas" "i"
+                  WHERE ("i"."cliente_id" = "c"."id"))))
+        ), "tokens" AS (
+         SELECT "t"."id",
+            "t"."cliente_id",
+            "t"."oauth_cliente_id",
+            "t"."prefixo",
+            "t"."hash_token",
+            "t"."revogado_em",
+            "t"."ultimo_uso_em",
+            "t"."criado_em",
+            "t"."ui_cliente",
+            COALESCE("o"."nome", '?'::"text") AS "app"
+           FROM (("public"."m2_tokens_mcp" "t"
+             JOIN "externas" "e" ON (("e"."id" = "t"."cliente_id")))
+             LEFT JOIN "public"."m2_oauth_clientes" "o" ON (("o"."id" = "t"."oauth_cliente_id")))
+        ), "apps" AS (
+         SELECT
+                CASE
+                    WHEN ("tokens"."app" ~~* 'claude%'::"text") THEN 'Claude'::"text"
+                    WHEN ("tokens"."app" ~~* 'chatgpt%'::"text") THEN 'ChatGPT'::"text"
+                    WHEN ("tokens"."app" ~~* 'muse%'::"text") THEN 'Muse'::"text"
+                    WHEN ("tokens"."app" ~~* 'cursor%'::"text") THEN 'Cursor'::"text"
+                    ELSE "tokens"."app"
+                END AS "assistente",
+            "count"(*) AS "conexoes"
+           FROM "tokens"
+          GROUP BY
+                CASE
+                    WHEN ("tokens"."app" ~~* 'claude%'::"text") THEN 'Claude'::"text"
+                    WHEN ("tokens"."app" ~~* 'chatgpt%'::"text") THEN 'ChatGPT'::"text"
+                    WHEN ("tokens"."app" ~~* 'muse%'::"text") THEN 'Muse'::"text"
+                    WHEN ("tokens"."app" ~~* 'cursor%'::"text") THEN 'Cursor'::"text"
+                    ELSE "tokens"."app"
+                END
+        )
+ SELECT "now"() AS "gerado_em",
+    ( SELECT "count"(*) AS "count"
+           FROM "externas") AS "contas",
+    ( SELECT "count"(DISTINCT "tokens"."cliente_id") AS "count"
+           FROM "tokens") AS "contas_conectadas",
+    ( SELECT "count"(*) AS "count"
+           FROM "tokens") AS "conexoes",
+    ( SELECT COALESCE("jsonb_object_agg"("apps"."assistente", "apps"."conexoes"), '{}'::"jsonb") AS "coalesce"
+           FROM "apps") AS "conexoes_por_assistente",
+    ( SELECT "count"(DISTINCT "tokens"."cliente_id") AS "count"
+           FROM "tokens"
+          WHERE ("tokens"."ultimo_uso_em" >= ("now"() - '7 days'::interval))) AS "contas_ativas_7d",
+    ( SELECT "count"(DISTINCT "tokens"."cliente_id") AS "count"
+           FROM "tokens"
+          WHERE ("tokens"."ultimo_uso_em" >= ("now"() - '30 days'::interval))) AS "contas_ativas_30d",
+    ( SELECT "count"(*) AS "count"
+           FROM ("externas" "e"
+             JOIN "public"."m2_clientes" "c" ON (("c"."id" = "e"."id")))
+          WHERE ("c"."criado_em" >= ("now"() - '7 days'::interval))) AS "contas_novas_7d",
+    ( SELECT COALESCE("sum"("u"."chamadas"), (0)::bigint) AS "coalesce"
+           FROM ("public"."m2_uso_mcp" "u"
+             JOIN "tokens" "t" ON (("t"."id" = "u"."token_id")))) AS "chamadas_mcp_ainda_na_tabela",
+    ( SELECT "count"(*) AS "count"
+           FROM "public"."m2_testes_site") AS "testes_site_30d",
+    ( SELECT "count"(DISTINCT "m2_testes_site"."ip_hash") AS "count"
+           FROM "public"."m2_testes_site") AS "visitantes_site_30d",
+    ( SELECT "count"(DISTINCT "m2_testes_site"."predio_id") AS "count"
+           FROM "public"."m2_testes_site") AS "predios_site_30d",
+    ( SELECT "count"(DISTINCT "f"."predio_id") AS "count"
+           FROM ("public"."m2_fila_calibracao" "f"
+             JOIN "externas" "e" ON (("e"."id" = "f"."cliente_id")))) AS "predios_mcp_na_fila",
+    ( SELECT "count"(*) AS "count"
+           FROM ("public"."m2_relatorios" "r"
+             JOIN "externas" "e" ON (("e"."id" = "r"."cliente_id")))
+          WHERE ("r"."apagado_em" IS NULL)) AS "relatorios";
+
+
+ALTER VIEW "public"."m2_uso_resumo" OWNER TO "postgres";
+
+
+COMMENT ON VIEW "public"."m2_uso_resumo" IS 'Resumo de uso sem as contas de m2_contas_internas. O total de consultas do MCP fica no Visão de Produto (m2_uso_mcp guarda só 2 dias por token).';
+
+
+
+CREATE TABLE IF NOT EXISTS "public"."m2_vitrines_interessados" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "perfil" "text" NOT NULL,
+    "nome" "text" NOT NULL,
+    "empresa_ou_creci" "text",
+    "cidade" "text",
+    "quantidade_imoveis" "text" NOT NULL,
+    "origem_catalogo" "text" NOT NULL,
+    "email" "text" NOT NULL,
+    "whatsapp" "text",
+    "mensagem" "text",
+    "ip_hash" "text" NOT NULL,
+    "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "m2_vitrines_interessados_cidade_check" CHECK (("char_length"("cidade") <= 120)),
+    CONSTRAINT "m2_vitrines_interessados_email_check" CHECK ((("char_length"("email") <= 200) AND ("email" ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'::"text"))),
+    CONSTRAINT "m2_vitrines_interessados_empresa_ou_creci_check" CHECK (("char_length"("empresa_ou_creci") <= 120)),
+    CONSTRAINT "m2_vitrines_interessados_mensagem_check" CHECK (("char_length"("mensagem") <= 600)),
+    CONSTRAINT "m2_vitrines_interessados_nome_check" CHECK ((("char_length"("nome") >= 2) AND ("char_length"("nome") <= 120))),
+    CONSTRAINT "m2_vitrines_interessados_origem_catalogo_check" CHECK (("origem_catalogo" = ANY (ARRAY['sistema'::"text", 'planilha'::"text", 'portal'::"text", 'nenhum'::"text"]))),
+    CONSTRAINT "m2_vitrines_interessados_perfil_check" CHECK (("perfil" = ANY (ARRAY['corretor'::"text", 'imobiliaria'::"text"]))),
+    CONSTRAINT "m2_vitrines_interessados_quantidade_imoveis_check" CHECK (("quantidade_imoveis" = ANY (ARRAY['ate_30'::"text", '31_a_100'::"text", '101_a_500'::"text", 'mais_de_500'::"text"]))),
+    CONSTRAINT "m2_vitrines_interessados_whatsapp_check" CHECK (("char_length"("whatsapp") <= 40))
+);
+
+
+ALTER TABLE "public"."m2_vitrines_interessados" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."m2_vitrines_interessados" IS 'Interessados na Vitrine IA (8.30; regra 11.31): o que a pessoa enviou no formulário de /vitrine-ia e o HMAC do IP (limite por dia). Só pelo servidor.';
+
+
+
 ALTER TABLE ONLY "public"."m2_anuncios"
     ADD CONSTRAINT "m2_anuncios_pkey" PRIMARY KEY ("id");
 
@@ -2547,6 +2713,21 @@ ALTER TABLE ONLY "public"."m2_anuncios"
 
 ALTER TABLE ONLY "public"."m2_anuncios"
     ADD CONSTRAINT "m2_anuncios_url_key" UNIQUE ("url");
+
+
+
+ALTER TABLE ONLY "public"."m2_assinaturas"
+    ADD CONSTRAINT "m2_assinaturas_asaas_assinatura_id_key" UNIQUE ("asaas_assinatura_id");
+
+
+
+ALTER TABLE ONLY "public"."m2_assinaturas"
+    ADD CONSTRAINT "m2_assinaturas_asaas_checkout_id_key" UNIQUE ("asaas_checkout_id");
+
+
+
+ALTER TABLE ONLY "public"."m2_assinaturas"
+    ADD CONSTRAINT "m2_assinaturas_pkey" PRIMARY KEY ("id");
 
 
 
@@ -2610,6 +2791,11 @@ ALTER TABLE ONLY "public"."m2_comercios"
 
 
 
+ALTER TABLE ONLY "public"."m2_contas_internas"
+    ADD CONSTRAINT "m2_contas_internas_pkey" PRIMARY KEY ("cliente_id");
+
+
+
 ALTER TABLE ONLY "public"."m2_editais_leilao"
     ADD CONSTRAINT "m2_editais_leilao_pkey" PRIMARY KEY ("id");
 
@@ -2627,6 +2813,11 @@ ALTER TABLE ONLY "public"."m2_escolas"
 
 ALTER TABLE ONLY "public"."m2_escolas"
     ADD CONSTRAINT "m2_escolas_uma_por_carga" UNIQUE ("carga", "co_entidade");
+
+
+
+ALTER TABLE ONLY "public"."m2_eventos_asaas"
+    ADD CONSTRAINT "m2_eventos_asaas_pkey" PRIMARY KEY ("id");
 
 
 
@@ -2690,26 +2881,6 @@ ALTER TABLE ONLY "public"."m2_predios"
 
 
 
-ALTER TABLE ONLY "public"."m2_assinaturas"
-    ADD CONSTRAINT "m2_assinaturas_asaas_assinatura_id_key" UNIQUE ("asaas_assinatura_id");
-
-
-
-ALTER TABLE ONLY "public"."m2_assinaturas"
-    ADD CONSTRAINT "m2_assinaturas_asaas_checkout_id_key" UNIQUE ("asaas_checkout_id");
-
-
-
-ALTER TABLE ONLY "public"."m2_assinaturas"
-    ADD CONSTRAINT "m2_assinaturas_pkey" PRIMARY KEY ("id");
-
-
-
-ALTER TABLE ONLY "public"."m2_eventos_asaas"
-    ADD CONSTRAINT "m2_eventos_asaas_pkey" PRIMARY KEY ("id");
-
-
-
 ALTER TABLE ONLY "public"."m2_relatorios"
     ADD CONSTRAINT "m2_relatorios_codigo_key" UNIQUE ("codigo");
 
@@ -2770,6 +2941,11 @@ ALTER TABLE ONLY "public"."m2_vendas_consolidadas"
 
 
 
+ALTER TABLE ONLY "public"."m2_vitrines_interessados"
+    ADD CONSTRAINT "m2_vitrines_interessados_pkey" PRIMARY KEY ("id");
+
+
+
 CREATE INDEX "m2_anuncios_execucao_idx" ON "public"."m2_anuncios" USING "btree" ("execucao_id");
 
 
@@ -2779,6 +2955,14 @@ CREATE INDEX "m2_anuncios_planta_idx" ON "public"."m2_anuncios" USING "btree" ("
 
 
 CREATE INDEX "m2_anuncios_predio_idx" ON "public"."m2_anuncios" USING "btree" ("predio_id");
+
+
+
+CREATE INDEX "m2_assinaturas_cliente_asaas_idx" ON "public"."m2_assinaturas" USING "btree" ("asaas_cliente_id");
+
+
+
+CREATE INDEX "m2_assinaturas_cliente_idx" ON "public"."m2_assinaturas" USING "btree" ("cliente_id", "criado_em" DESC);
 
 
 
@@ -2823,6 +3007,10 @@ CREATE INDEX "m2_editais_leilao_unidade_idx" ON "public"."m2_editais_leilao" USI
 
 
 CREATE INDEX "m2_escolas_coordenadas" ON "public"."m2_escolas" USING "btree" ("carga", "latitude", "longitude");
+
+
+
+CREATE INDEX "m2_eventos_asaas_assinatura_idx" ON "public"."m2_eventos_asaas" USING "btree" ("assinatura_id");
 
 
 
@@ -2883,18 +3071,6 @@ CREATE INDEX "m2_predios_logradouro_numero_idx" ON "public"."m2_predios" USING "
 
 
 CREATE INDEX "m2_predios_logradouro_trgm_idx" ON "public"."m2_predios" USING "gin" ("logradouro" "extensions"."gin_trgm_ops");
-
-
-
-CREATE INDEX "m2_assinaturas_cliente_asaas_idx" ON "public"."m2_assinaturas" USING "btree" ("asaas_cliente_id");
-
-
-
-CREATE INDEX "m2_assinaturas_cliente_idx" ON "public"."m2_assinaturas" USING "btree" ("cliente_id", "criado_em" DESC);
-
-
-
-CREATE INDEX "m2_eventos_asaas_assinatura_idx" ON "public"."m2_eventos_asaas" USING "btree" ("assinatura_id");
 
 
 
@@ -2986,6 +3162,14 @@ CREATE INDEX "m2_vendas_consolidadas_unidade_idx" ON "public"."m2_vendas_consoli
 
 
 
+CREATE INDEX "m2_vitrines_interessados_criado_idx" ON "public"."m2_vitrines_interessados" USING "btree" ("criado_em" DESC);
+
+
+
+CREATE INDEX "m2_vitrines_interessados_ip_idx" ON "public"."m2_vitrines_interessados" USING "btree" ("ip_hash", "criado_em" DESC);
+
+
+
 CREATE OR REPLACE TRIGGER "m2_anuncios_atualizado_em" BEFORE UPDATE ON "public"."m2_anuncios" FOR EACH ROW EXECUTE FUNCTION "public"."m2_atualizar_atualizado_em"();
 
 
@@ -3073,6 +3257,11 @@ ALTER TABLE ONLY "public"."m2_anuncios"
 
 
 
+ALTER TABLE ONLY "public"."m2_assinaturas"
+    ADD CONSTRAINT "m2_assinaturas_cliente_id_fkey" FOREIGN KEY ("cliente_id") REFERENCES "public"."m2_clientes"("id");
+
+
+
 ALTER TABLE ONLY "public"."m2_calibracoes"
     ADD CONSTRAINT "m2_calibracoes_planta_id_fkey" FOREIGN KEY ("planta_id") REFERENCES "public"."m2_plantas"("id");
 
@@ -3088,6 +3277,11 @@ ALTER TABLE ONLY "public"."m2_cobertura_bairros"
 
 
 
+ALTER TABLE ONLY "public"."m2_contas_internas"
+    ADD CONSTRAINT "m2_contas_internas_cliente_id_fkey" FOREIGN KEY ("cliente_id") REFERENCES "public"."m2_clientes"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."m2_editais_leilao"
     ADD CONSTRAINT "m2_editais_leilao_execucao_id_fkey" FOREIGN KEY ("execucao_id") REFERENCES "public"."m2_execucoes_ingestao"("id");
 
@@ -3100,6 +3294,11 @@ ALTER TABLE ONLY "public"."m2_editais_leilao"
 
 ALTER TABLE ONLY "public"."m2_editais_leilao"
     ADD CONSTRAINT "m2_editais_leilao_unidade_id_fkey" FOREIGN KEY ("unidade_id") REFERENCES "public"."m2_unidades"("id");
+
+
+
+ALTER TABLE ONLY "public"."m2_eventos_asaas"
+    ADD CONSTRAINT "m2_eventos_asaas_assinatura_id_fkey" FOREIGN KEY ("assinatura_id") REFERENCES "public"."m2_assinaturas"("id");
 
 
 
@@ -3160,16 +3359,6 @@ ALTER TABLE ONLY "public"."m2_predios"
 
 ALTER TABLE ONLY "public"."m2_predios"
     ADD CONSTRAINT "m2_predios_censo_setor_fkey" FOREIGN KEY ("censo_setor") REFERENCES "public"."m2_censo_setores"("cd_setor") ON DELETE SET NULL;
-
-
-
-ALTER TABLE ONLY "public"."m2_assinaturas"
-    ADD CONSTRAINT "m2_assinaturas_cliente_id_fkey" FOREIGN KEY ("cliente_id") REFERENCES "public"."m2_clientes"("id");
-
-
-
-ALTER TABLE ONLY "public"."m2_eventos_asaas"
-    ADD CONSTRAINT "m2_eventos_asaas_assinatura_id_fkey" FOREIGN KEY ("assinatura_id") REFERENCES "public"."m2_assinaturas"("id");
 
 
 
@@ -3265,6 +3454,9 @@ CREATE POLICY "m2_anuncios_leitura_admin" ON "public"."m2_anuncios" FOR SELECT T
 
 
 
+ALTER TABLE "public"."m2_assinaturas" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."m2_bairros" ENABLE ROW LEVEL SECURITY;
 
 
@@ -3325,6 +3517,9 @@ CREATE POLICY "m2_comercios_leitura_admin" ON "public"."m2_comercios" FOR SELECT
 
 
 
+ALTER TABLE "public"."m2_contas_internas" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."m2_editais_leilao" ENABLE ROW LEVEL SECURITY;
 
 
@@ -3337,6 +3532,9 @@ ALTER TABLE "public"."m2_escolas" ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "m2_escolas_leitura_admin" ON "public"."m2_escolas" FOR SELECT TO "authenticated" USING (( SELECT "public"."m2_eh_admin"() AS "m2_eh_admin"));
 
+
+
+ALTER TABLE "public"."m2_eventos_asaas" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."m2_execucoes_ingestao" ENABLE ROW LEVEL SECURITY;
@@ -3401,12 +3599,6 @@ CREATE POLICY "m2_predios_leitura_admin" ON "public"."m2_predios" FOR SELECT TO 
 
 
 
-ALTER TABLE "public"."m2_assinaturas" ENABLE ROW LEVEL SECURITY;
-
-
-ALTER TABLE "public"."m2_eventos_asaas" ENABLE ROW LEVEL SECURITY;
-
-
 ALTER TABLE "public"."m2_relatorios" ENABLE ROW LEVEL SECURITY;
 
 
@@ -3440,6 +3632,9 @@ CREATE POLICY "m2_vendas_consolidadas_leitura_admin" ON "public"."m2_vendas_cons
 
 
 
+ALTER TABLE "public"."m2_vitrines_interessados" ENABLE ROW LEVEL SECURITY;
+
+
 GRANT USAGE ON SCHEMA "public" TO "postgres";
 GRANT USAGE ON SCHEMA "public" TO "anon";
 GRANT USAGE ON SCHEMA "public" TO "authenticated";
@@ -3457,8 +3652,18 @@ GRANT ALL ON FUNCTION "public"."m2_apagar_cargas_inativas"("p_fonte" "public"."m
 
 
 
+REVOKE ALL ON FUNCTION "public"."m2_aplica_evento_asaas"("p_evento_id" "text", "p_tipo" "text", "p_checkout_id" "text", "p_assinatura_asaas_id" "text", "p_cliente_asaas_id" "text", "p_referencia" "text", "p_vencimento" "date", "p_carencia_dias" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_aplica_evento_asaas"("p_evento_id" "text", "p_tipo" "text", "p_checkout_id" "text", "p_assinatura_asaas_id" "text", "p_cliente_asaas_id" "text", "p_referencia" "text", "p_vencimento" "date", "p_carencia_dias" integer) TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."m2_aplicar_calibracao_plantas"("plantas" "jsonb", "historico" "jsonb") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."m2_aplicar_calibracao_plantas"("plantas" "jsonb", "historico" "jsonb") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."m2_assinatura_do_cliente"("p_cliente_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_assinatura_do_cliente"("p_cliente_id" "uuid") TO "service_role";
 
 
 
@@ -3518,6 +3723,11 @@ GRANT ALL ON FUNCTION "public"."m2_casar_edital"("edital_id" "uuid", "predio_id"
 
 
 
+REVOKE ALL ON FUNCTION "public"."m2_categoria_efetiva"("p_cliente_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_categoria_efetiva"("p_cliente_id" "uuid") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."m2_clientes_mcp"("limite" integer, "deslocamento" integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."m2_clientes_mcp"("limite" integer, "deslocamento" integer) TO "authenticated";
 GRANT ALL ON FUNCTION "public"."m2_clientes_mcp"("limite" integer, "deslocamento" integer) TO "service_role";
@@ -3542,33 +3752,13 @@ GRANT ALL ON FUNCTION "public"."m2_confirmar_area_planta"("planta_id" "uuid", "a
 
 
 
-REVOKE ALL ON FUNCTION "public"."m2_aplica_evento_asaas"("p_evento_id" "text", "p_tipo" "text", "p_checkout_id" "text", "p_assinatura_asaas_id" "text", "p_cliente_asaas_id" "text", "p_referencia" "text", "p_vencimento" "date", "p_carencia_dias" integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."m2_aplica_evento_asaas"("p_evento_id" "text", "p_tipo" "text", "p_checkout_id" "text", "p_assinatura_asaas_id" "text", "p_cliente_asaas_id" "text", "p_referencia" "text", "p_vencimento" "date", "p_carencia_dias" integer) TO "service_role";
-
-
-
-REVOKE ALL ON FUNCTION "public"."m2_assinatura_do_cliente"("p_cliente_id" "uuid") FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."m2_assinatura_do_cliente"("p_cliente_id" "uuid") TO "service_role";
-
-
-
-REVOKE ALL ON FUNCTION "public"."m2_categoria_efetiva"("p_cliente_id" "uuid") FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."m2_categoria_efetiva"("p_cliente_id" "uuid") TO "service_role";
+REVOKE ALL ON FUNCTION "public"."m2_cota_relatorio"("p_cliente_id" "uuid", "p_limite_basico" integer, "p_limite_pro" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_cota_relatorio"("p_cliente_id" "uuid", "p_limite_basico" integer, "p_limite_pro" integer) TO "service_role";
 
 
 
 REVOKE ALL ON FUNCTION "public"."m2_cria_assinatura"("p_cliente_id" "uuid", "p_valor" numeric) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."m2_cria_assinatura"("p_cliente_id" "uuid", "p_valor" numeric) TO "service_role";
-
-
-
-REVOKE ALL ON FUNCTION "public"."m2_registra_checkout"("p_assinatura_id" "uuid", "p_checkout_id" "text") FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."m2_registra_checkout"("p_assinatura_id" "uuid", "p_checkout_id" "text") TO "service_role";
-
-
-
-REVOKE ALL ON FUNCTION "public"."m2_cota_relatorio"("p_cliente_id" "uuid", "p_limite_basico" integer, "p_limite_pro" integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."m2_cota_relatorio"("p_cliente_id" "uuid", "p_limite_basico" integer, "p_limite_pro" integer) TO "service_role";
 
 
 
@@ -3675,6 +3865,11 @@ GRANT ALL ON FUNCTION "public"."m2_ocorrencias_predio"("p_predio_id" "uuid") TO 
 
 
 
+REVOKE ALL ON FUNCTION "public"."m2_registra_checkout"("p_assinatura_id" "uuid", "p_checkout_id" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_registra_checkout"("p_assinatura_id" "uuid", "p_checkout_id" "text") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."m2_registra_cliente_oauth"("p_nome" "text", "p_redirect_uris" "text"[], "p_limite_hora" integer, "p_dias_sem_uso" integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."m2_registra_cliente_oauth"("p_nome" "text", "p_redirect_uris" "text"[], "p_limite_hora" integer, "p_dias_sem_uso" integer) TO "service_role";
 
@@ -3733,6 +3928,10 @@ GRANT ALL ON FUNCTION "public"."m2_vendas_remover_obsoletas"("manter" "uuid"[]) 
 
 REVOKE ALL ON FUNCTION "public"."m2_vizinhanca_predio"("p_predio_id" "uuid", "p_raio_escolas_m" integer, "p_raio_comercio_m" integer, "p_escolas_listadas" integer, "p_comercios_listados" integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."m2_vizinhanca_predio"("p_predio_id" "uuid", "p_raio_escolas_m" integer, "p_raio_comercio_m" integer, "p_escolas_listadas" integer, "p_comercios_listados" integer) TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."m2_assinaturas" TO "service_role";
 
 
 
@@ -3805,8 +4004,16 @@ GRANT SELECT ON TABLE "public"."m2_comercios" TO "authenticated";
 
 
 
+GRANT ALL ON TABLE "public"."m2_contas_internas" TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."m2_escolas" TO "service_role";
 GRANT SELECT ON TABLE "public"."m2_escolas" TO "authenticated";
+
+
+
+GRANT ALL ON TABLE "public"."m2_eventos_asaas" TO "service_role";
 
 
 
@@ -3857,14 +4064,6 @@ GRANT SELECT ON TABLE "public"."m2_predios" TO "authenticated";
 
 
 
-GRANT ALL ON TABLE "public"."m2_assinaturas" TO "service_role";
-
-
-
-GRANT ALL ON TABLE "public"."m2_eventos_asaas" TO "service_role";
-
-
-
 GRANT ALL ON TABLE "public"."m2_relatorios" TO "service_role";
 
 
@@ -3889,7 +4088,19 @@ GRANT SELECT ON TABLE "public"."m2_unidades" TO "authenticated";
 
 
 
+GRANT ALL ON TABLE "public"."m2_uso_bairros" TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."m2_uso_mcp" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."m2_uso_resumo" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."m2_vitrines_interessados" TO "service_role";
 
 
 
