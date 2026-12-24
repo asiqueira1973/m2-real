@@ -77,7 +77,7 @@ export async function runSiteTest(
   if (!(await turnstile(token, ip))) return { resultado: { tipo: "erro", mensagem: MENSAGENS_TESTE.robo }, hash };
   const [predio] = await searchBuilding(db, e);
   // Não encontrado não gasta a busca (regra 11.23): quem errou a digitação tenta de novo.
-  if (!predio) return { resultado: { tipo: "fora", mensagem: MENSAGENS_MCP.foraDaCobertura }, hash };
+  if (!predio) return { resultado: { tipo: "fora", mensagem: /\d/.test(e) ? MENSAGENS_MCP.foraDaCobertura : MENSAGENS_MCP.semNumero }, hash };
   const { data: permitido, error } = await db.rpc("m2_registra_teste_site", { p_ip_hash: hash, p_predio_id: predio.predio_id, p_janela_dias: SITE_TESTE_JANELA_DIAS });
   if (error) throw new Error(`Falha ao registrar o teste: ${error.message}`);
   if (!permitido) return { resultado: { tipo: "limite" }, hash };

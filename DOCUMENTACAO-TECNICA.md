@@ -885,6 +885,14 @@ No MCP, `ficha_predio` e `avaliar_apartamento` chamam `m2_ocorrencias_predio`. O
 ### 5.23 Vitrine IA (épico 8.30; regra 11.31): estacionada
 A oferta (página `/vitrine-ia`, formulário de interesse com Turnstile e limite por IP, link no rodapé e no sitemap) entrou no ar em 21/12/2026 e saiu em 22/12/2026, quando o usuário estacionou a ideia: sem cadastro self-service, o setup manual e o suporte do dia a dia tendem a custar mais do que a receita. O código foi removido (fica no histórico do git, PR #65); a tabela `m2_vitrines_interessados` continua, vazia. Plano e decisões em `plans/8.30-vitrine-ia.md`.
 
+### 5.24 Resumo de uso (24/12/2026)
+
+`m2_uso_resumo` (uma linha) e `m2_uso_bairros` (prédios por bairro) contam o uso sem as contas de `m2_contas_internas`, que entram por SQL no banco (o e-mail do time não vai para o repositório). Consulta: `select * from m2_uso_resumo;` e `select * from m2_uso_bairros order by predios desc;`. Limites das fontes, que ficam nos nomes das colunas: `m2_uso_mcp` guarda só 2 dias por token, então o total histórico de consultas do MCP vem do Visão de Produto (evento `fechou_por_quanto_pergunta`); `m2_testes_site` guarda 30 dias (regra 11.23); o MCP não registra o prédio de cada consulta, então os prédios do MCP são só os da fila de calibração (área estimada).
+
+### 5.25 Formatos de endereço na busca (24/12/2026; regra 11.5)
+
+`m2_buscar_predio_por_endereco` (migration `20261224110000_m2_busca_formatos`) tira o CEP e o complemento (apartamento, bloco, conjunto, sala, unidade e o que vem depois), usa o primeiro número do texto como número do prédio e, sem número, procura também pelo nome do condomínio dos anúncios casados (711 dos 8.256 prédios têm nome em dezembro de 2026). Sem resultado, `notFoundMessage` (MCP) e o teste do site escolhem entre "falta o número" (texto sem dígito) e "fora da cobertura". O "Teste aqui" mostra embaixo do campo um exemplo fixo de como digitar (`TESTE.dica`). Testes: `supabase/tests/300_busca_formatos.test.sql`, `mcp.test.ts` e `teste.test.ts`.
+
 ## 6. Divergências em relação ao spec, decisões e interpretações
 
 Junta tudo o que os planos registraram como decisão do usuário, divergência ou interpretação declarada, épico a épico.

@@ -288,6 +288,8 @@ export const TESTE = {
   texto: "Digite o endereço de um prédio dos bairros cobertos. Você vê as três vendas mais recentes registradas na Prefeitura. Para ver tudo e perguntar do seu jeito, conecte no seu assistente.",
   rotuloCampo: "Endereço do prédio",
   exemplo: "Ex.: Rua João Ramalho, 586",
+  // Regra 11.5 (24/12/2026): fica visível embaixo do campo, porque o exemplo some quando a pessoa começa a digitar.
+  dica: "Digite a rua e o número, como Rua João Ramalho, 586 ou Av. Ipiranga 200. Apartamento, bloco e CEP podem ficar de fora.",
   botao: "Ver vendas",
   buscando: "Buscando…",
   semVendas: "Nenhuma venda registrada nos últimos três anos neste prédio.",

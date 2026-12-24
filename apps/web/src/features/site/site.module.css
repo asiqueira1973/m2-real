@@ -182,6 +182,7 @@
 .testeRotulo { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-45); }
 .testeLinha { display: flex; gap: 8px; flex-wrap: wrap; }
 .testeCampo { flex: 1 1 260px; min-width: 0; height: 48px; padding: 0 14px; font: inherit; border: 1px solid var(--ink); background: #fff; border-radius: 2px; }
+.testeDica { margin: 0; font-size: 14px; color: var(--ink-45); }
 .testeAviso { margin: 20px 0 0; color: var(--ink-70); }
 .testeResultado { margin-top: 28px; padding: 20px; border: 1px solid var(--line-strong); background: #fff; }
 .testeResultado p { margin: 0 0 12px; }
