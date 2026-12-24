@@ -26,12 +26,22 @@ import { neighborhood, type Vizinhanca } from "./vizinhanca";
 import { occurrences, type Ocorrencias } from "./ocorrencias";
 import { aboutPayload } from "./sobre";
 
+/**
+ * Mensagem de prédio não achado (seção 15; regra 11.5). Recebe: o texto digitado. Devolve: "falta o número"
+ * quando o texto não tem dígito, senão "fora da cobertura".
+ */
+export function notFoundMessage(endereco: string): string {
+  return /\d/.test(endereco) ? MENSAGENS_MCP.foraDaCobertura : MENSAGENS_MCP.semNumero;
+}
+
 /** 13.2: fonte de toda resposta. */
 export const FONTE = "ITBI Prefeitura de SP + IPTU GeoSampa + calibração Fechou por Quanto";
 
 /** Seção 15: mensagens fixas do MCP. */
 export const MENSAGENS_MCP = {
   foraDaCobertura: `Este endereço não está na base do Fechou por Quanto, que hoje cobre ${listaPorExtenso(NOMES_BAIRROS)}.`,
+  // Regra 11.5 (24/12/2026): sem número no texto e sem achar pelo nome, o que falta é o número, não a cobertura.
+  semNumero: "Não achamos o prédio. Digite a rua e o número, por exemplo: Rua João Ramalho, 586.",
   semVendas: "Nenhuma venda registrada neste prédio no período. A ferramenta comparaveis mostra vendas parecidas no bairro.",
   predioNaoEncontrado: "Prédio não encontrado.",
   semAreaPrivativa: "O prédio ainda não tem área privativa em nenhuma planta. A ferramenta comparaveis aceita uma área privativa de referência (area_privativa).",
@@ -134,7 +144,7 @@ export async function runTool<K extends keyof typeof ESQUEMAS>(db: M2Client, nom
       return { ...aboutPayload(cobertura, vendaMaisRecente), ...base };
     case "buscar_predio": {
       const predios = await searchBuilding(db, (e as Entrada<"buscar_predio">).endereco);
-      return predios.length ? { predios, ...base } : { predios, mensagem: MENSAGENS_MCP.foraDaCobertura, ...base };
+      return predios.length ? { predios, ...base } : { predios, mensagem: notFoundMessage((e as Entrada<"buscar_predio">).endereco), ...base };
     }
     case "ficha_predio": {
       const predioId = (e as Entrada<"ficha_predio">).predio_id;

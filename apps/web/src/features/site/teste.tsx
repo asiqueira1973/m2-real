@@ -61,9 +61,10 @@ export function TesteEndereco({ siteKey }: { siteKey: string }) {
       <form action={enviar} className={s.testeForm}>
         <label className={s.testeRotulo} htmlFor="endereco">{TESTE.rotuloCampo}</label>
         <div className={s.testeLinha}>
-          <input id="endereco" name="endereco" required minLength={MCP_ENDERECO_MIN} maxLength={MCP_ENDERECO_MAX} placeholder={TESTE.exemplo} className={s.testeCampo} autoComplete="street-address" />
+          <input id="endereco" name="endereco" required minLength={MCP_ENDERECO_MIN} maxLength={MCP_ENDERECO_MAX} placeholder={TESTE.exemplo} aria-describedby="endereco-dica" className={s.testeCampo} autoComplete="street-address" />
           <button type="submit" disabled={pendente} className={s.botao}>{pendente ? TESTE.buscando : TESTE.botao}</button>
         </div>
+        <p id="endereco-dica" className={s.testeDica}>{TESTE.dica}</p>
         <div ref={widget} />
       </form>
       <div aria-live="polite">

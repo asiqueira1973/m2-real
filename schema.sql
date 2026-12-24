@@ -514,30 +514,27 @@ CREATE OR REPLACE FUNCTION "public"."m2_buscar_predio_por_endereco"("texto" "tex
     LANGUAGE "sql" STABLE
     SET "search_path" TO ''
     AS $_$
-  with entrada as (
-    select
-      public.m2_normalizar_endereco(split_part(texto, ',', 1)) as antes_da_virgula,
-      public.m2_normalizar_endereco(nullif(substr(texto, strpos(texto, ',') + 1), texto)) as depois_da_virgula,
-      public.m2_normalizar_endereco(texto) as tudo,
-      strpos(texto, ',') > 0 as tem_virgula
+  with limpo as (
+    -- 1 e 2: sem CEP; normalizado (sem acento, sem pontuação, abreviações por extenso); sem complemento.
+    select regexp_replace(
+             public.m2_normalizar_endereco(regexp_replace(texto, '\d{5}-?\d{3}', ' ', 'g')),
+             '\m(APTO|APT|AP|APARTAMENTO|BLOCO|BL|CONJUNTO|CONJ|CJ|SALA|UNIDADE|UNID)\M.*$', ''
+           ) as t
   ),
   partes as (
-    select
-      case
-        when e.tem_virgula then (regexp_match(coalesce(e.depois_da_virgula, ''), '(\d+)'))[1]::integer
-        else (regexp_match(e.tudo, '(\d+)\D*$'))[1]::integer
-      end as numero,
-      case
-        when e.tem_virgula then e.antes_da_virgula
-        else btrim(regexp_replace(e.tudo, '\s*\d+\D*$', ''))
-      end as logradouro
-    from entrada e
+    -- 3: primeiro número do texto; a rua é o que vem antes dele (sem número: o texto todo).
+    select (regexp_match(l.t, '(\d+)'))[1]::integer as numero,
+           btrim(coalesce((regexp_match(l.t, '^(\D*?)\s*\d'))[1], l.t)) as logradouro,
+           -- 4: o nome do prédio, sem as palavras que só dizem que é um prédio.
+           btrim(regexp_replace(l.t, '\m(CONDOMINIO|COND|EDIFICIO|ED|RESIDENCIAL|RES)\M', ' ', 'g')) as nome
+      from limpo l
   ),
   pelo_iptu as (
     select p.id, extensions.similarity(p.logradouro, pt.logradouro) as sim, null::text as endereco_vendas
       from public.m2_predios p
       cross join partes pt
-     where (pt.numero is null or p.numero = pt.numero or pt.numero = any (p.numeros_imovel))
+     where pt.logradouro <> ''
+       and (pt.numero is null or p.numero = pt.numero or pt.numero = any (p.numeros_imovel))
        and extensions.similarity(p.logradouro, pt.logradouro) >= limiar_similaridade
   ),
   -- Regra 11.5 (19/12/2026): endereço das vendas do ITBI, só com número e com o mínimo de guias.
@@ -554,10 +551,28 @@ CREATE OR REPLACE FUNCTION "public"."m2_buscar_predio_por_endereco"("texto" "tex
      group by t.predio_id, public.m2_normalizar_endereco(t.logradouro), t.numero, pt.logradouro
     having count(*) >= minimo_guias_endereco
   ),
-  -- Um prédio por linha: o achado pelo IPTU ganha; entre endereços das vendas, o mais parecido.
+  -- 4: pelo nome do condomínio dos anúncios casados, só quando o texto não tem número.
+  pelo_nome as (
+    select a.predio_id as id,
+           max(extensions.similarity(
+             btrim(regexp_replace(public.m2_normalizar_endereco(a.nome_condominio), '\m(CONDOMINIO|COND|EDIFICIO|ED|RESIDENCIAL|RES)\M', ' ', 'g')),
+             pt.nome)) as sim,
+           null::text as endereco_vendas
+      from public.m2_anuncios a
+      cross join partes pt
+     where pt.numero is null
+       and pt.nome <> ''
+       and a.predio_id is not null
+       and a.nome_condominio is not null
+     group by a.predio_id
+    having max(extensions.similarity(
+             btrim(regexp_replace(public.m2_normalizar_endereco(a.nome_condominio), '\m(CONDOMINIO|COND|EDIFICIO|ED|RESIDENCIAL|RES)\M', ' ', 'g')),
+             pt.nome)) >= limiar_similaridade
+  ),
+  -- Um prédio por linha: o achado pelo IPTU ou pelo nome ganha; entre endereços das vendas, o mais parecido.
   achados as (
     select distinct on (id) id, sim, endereco_vendas
-      from (select * from pelo_iptu union all select * from pelas_vendas) x
+      from (select * from pelo_iptu union all select * from pelas_vendas union all select * from pelo_nome) x
      order by id, (endereco_vendas is null) desc, sim desc
   )
   select
