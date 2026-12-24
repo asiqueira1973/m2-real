@@ -34,7 +34,7 @@
 .nav a { color: var(--ink-70); text-decoration: none; }
 .nav a:hover { color: var(--ink); }
 .navCta { color: var(--ink) !important; font-weight: 500; border-bottom: 1px solid var(--ink); }
-@media (max-width: 760px) { .nav a:not(.navCta) { display: none; } }
+@media (max-width: 760px) { .nav { gap: 20px; } .nav a:not(.navCta):not(.navPremium) { display: none; } }
 
 /* Hero */
 .hero { padding: 72px 0 56px; border-bottom: 1px solid var(--line); }
