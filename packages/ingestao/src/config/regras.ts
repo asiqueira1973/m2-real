@@ -607,6 +607,9 @@ export const VIZINHANCA_RAIO_COMERCIO_M = 300;
 /** Regra 11.27: raio dos mercados, em metros (decisão do usuário, 21/12/2026: "pode colocar 500 m só pro mercado. O restante pode continuar com 300"). */
 export const VIZINHANCA_RAIO_MERCADOS_M = 500;
 
+/** Regra 11.27: raio dos hospitais, em metros (épico 8.31; proposta aprovada pelo usuário, 25/12/2026: a 300 m quase todo prédio ficaria sem hospital). */
+export const VIZINHANCA_RAIO_HOSPITAIS_M = 1_000;
+
 /** Regra 11.27, passo 4: estabelecimentos mais próximos listados com nome fantasia, por grupo (épico 8.25). */
 export const VIZINHANCA_COMERCIOS_LISTADOS = 3;
 
@@ -627,13 +630,30 @@ export const RECEITA_SITUACAO_ATIVA = "02";
  */
 export const RECEITA_NATUREZAS_SEM_NOME: readonly string[] = ["2135", "2305"];
 
-/** Regra 11.27, passo 3: CNAE principal (7 dígitos, sem pontuação) de cada grupo do comércio. */
+/**
+ * Regra 11.27, passo 3: CNAE principal (7 dígitos, sem pontuação) de cada grupo do comércio. Os cinco primeiros
+ * vêm do 8.23; os outros, do 8.31 (lista aprovada pelo usuário, 25/12/2026; creche fica de fora porque já sai
+ * do Censo Escolar).
+ */
 export const VIZINHANCA_CNAES = {
   mercado: ["4711301", "4711302", "4712100", "4724500"],
   padaria: ["1091102", "4721102"],
   farmacia: ["4771701", "4771702", "4771703"],
   restaurante_bar: ["5611201", "5611203", "5611204", "5611205"],
   academia: ["9313100"],
+  papelaria: ["4761003"],
+  banca_jornal: ["4761002"],
+  acougue: ["4722901"],
+  pet_shop: ["4789004", "9609208"],
+  veterinario: ["7500100"],
+  lavanderia: ["9601701", "9601702"],
+  salao_beleza: ["9602501", "9602502"],
+  chaveiro: ["9529102"],
+  hospital: ["8610101", "8610102"],
+  clinica: ["8630501", "8630502", "8630503", "8630504"],
+  laboratorio: ["8640202"],
+  posto_combustivel: ["4731800"],
+  banco: ["6421200", "6422100"],
 } as const;
 
 /** Regra 11.27, passo 3: complemento que indica apartamento ("AP", "APTO", "APT", "APARTAMENTO"); a empresa fica de fora. */

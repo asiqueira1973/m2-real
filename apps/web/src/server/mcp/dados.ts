@@ -3,7 +3,7 @@
  * Leituras paginadas em 1.000 (max_rows do PostgREST corta em silêncio) e sempre por índice.
  */
 import type { M2Client } from "@m2-real/db";
-import { CENSO_RAIO_ENTORNO_M, LOTE_IN_IDS, VIZINHANCA_COMERCIOS_LISTADOS, VIZINHANCA_ESCOLAS_LISTADAS, VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_ESCOLAS_M, VIZINHANCA_RAIO_MERCADOS_M } from "@m2-real/ingestao/regras";
+import { CENSO_RAIO_ENTORNO_M, LOTE_IN_IDS, VIZINHANCA_COMERCIOS_LISTADOS, VIZINHANCA_ESCOLAS_LISTADAS, VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_ESCOLAS_M, VIZINHANCA_RAIO_HOSPITAIS_M, VIZINHANCA_RAIO_MERCADOS_M } from "@m2-real/ingestao/regras";
 import { monthsBefore } from "@/lib/estatistica";
 import type { Indice } from "./avaliacao";
 import type { Candidata, VendaMcp } from "./calculos";
@@ -90,34 +90,44 @@ export async function buildingSurroundings(db: M2Client, predioId: string): Prom
 }
 
 /**
- * Escolas e comércio perto do prédio (regra 11.27; épicos 8.23 e 8.25). Recebe: cliente e prédio. Devolve: a
+ * Grupos do comércio com raio próprio (regra 11.27): mercados (decisão do usuário, 21/12/2026) e hospitais (8.31,
+ * 25/12/2026). Os outros grupos ficam no raio do comércio.
+ */
+const RAIOS_PROPRIOS = { mercado: VIZINHANCA_RAIO_MERCADOS_M, hospital: VIZINHANCA_RAIO_HOSPITAIS_M } as const;
+
+/**
+ * Escolas e comércio perto do prédio (regra 11.27; épicos 8.23, 8.25 e 8.31). Recebe: cliente e prédio. Devolve: a
  * resposta de m2_vizinhanca_predio nos raios da regra, com os estabelecimentos mais próximos com nome (8.25)
- * (nula se o prédio não tem coordenadas). Os mercados vêm de uma segunda chamada no raio maior
- * (VIZINHANCA_RAIO_MERCADOS_M, decisão do usuário de 21/12/2026), sem mudar a função do banco: dela só se aproveitam
- * a contagem e os mais próximos do grupo "mercado"; o resto segue no raio do comércio.
+ * (nula se o prédio não tem coordenadas). Cada grupo com raio próprio (RAIOS_PROPRIOS) vem de mais uma chamada da
+ * mesma função, sem mudar o banco: dela só se aproveitam a contagem e os mais próximos daquele grupo; o resto
+ * segue no raio do comércio.
  */
 export async function buildingNeighborhood(db: M2Client, predioId: string): Promise<VizinhancaRpc | null> {
-  const [geral, mercados] = await Promise.all([
+  const proprios = Object.entries(RAIOS_PROPRIOS) as [keyof typeof RAIOS_PROPRIOS, number][];
+  const [geral, ...extras] = await Promise.all([
     db.rpc("m2_vizinhanca_predio", {
       p_predio_id: predioId, p_raio_escolas_m: VIZINHANCA_RAIO_ESCOLAS_M, p_raio_comercio_m: VIZINHANCA_RAIO_COMERCIO_M, p_escolas_listadas: VIZINHANCA_ESCOLAS_LISTADAS, p_comercios_listados: VIZINHANCA_COMERCIOS_LISTADOS,
     }),
-    // Escolas com raio 0 e nenhuma listada: esta chamada só serve para os mercados.
-    db.rpc("m2_vizinhanca_predio", {
-      p_predio_id: predioId, p_raio_escolas_m: 0, p_raio_comercio_m: VIZINHANCA_RAIO_MERCADOS_M, p_escolas_listadas: 0, p_comercios_listados: VIZINHANCA_COMERCIOS_LISTADOS,
-    }),
+    // Escolas com raio 0 e nenhuma listada: estas chamadas só servem para o grupo do raio próprio.
+    ...proprios.map(([, raio]) => db.rpc("m2_vizinhanca_predio", {
+      p_predio_id: predioId, p_raio_escolas_m: 0, p_raio_comercio_m: raio, p_escolas_listadas: 0, p_comercios_listados: VIZINHANCA_COMERCIOS_LISTADOS,
+    })),
   ]);
   if (geral.error) throw falha("vizinhança do prédio", geral.error);
-  if (mercados.error) throw falha("mercados perto do prédio", mercados.error);
   const v = (geral.data ?? null) as VizinhancaRpc | null;
-  const m = (mercados.data ?? null) as VizinhancaRpc | null;
-  if (!v || !m || !v.comercio_referencia) return v;
+  if (!v || !v.comercio_referencia) return v;
   const comercio = { ...(v.comercio ?? {}) };
   const proximos = { ...(v.comercio_proximos ?? {}) };
-  delete comercio.mercado;
-  delete proximos.mercado;
-  if (m.comercio?.mercado) comercio.mercado = m.comercio.mercado;
-  if (m.comercio_proximos?.mercado?.length) proximos.mercado = m.comercio_proximos.mercado;
-  return { ...v, comercio, comercio_proximos: proximos, raio_mercados_m: VIZINHANCA_RAIO_MERCADOS_M };
+  for (const [i, [grupo]] of proprios.entries()) {
+    const r = extras[i]!;
+    if (r.error) throw falha(grupo === "mercado" ? "mercados perto do prédio" : "hospitais perto do prédio", r.error);
+    const m = (r.data ?? null) as VizinhancaRpc | null;
+    delete comercio[grupo];
+    delete proximos[grupo];
+    if (m?.comercio?.[grupo]) comercio[grupo] = m.comercio[grupo];
+    if (m?.comercio_proximos?.[grupo]?.length) proximos[grupo] = m.comercio_proximos[grupo];
+  }
+  return { ...v, comercio, comercio_proximos: proximos, raio_mercados_m: VIZINHANCA_RAIO_MERCADOS_M, raio_hospitais_m: VIZINHANCA_RAIO_HOSPITAIS_M };
 }
 
 /**
