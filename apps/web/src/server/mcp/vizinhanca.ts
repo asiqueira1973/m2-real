@@ -28,16 +28,14 @@ export interface VizinhancaRpc {
   comercio_proximos?: Partial<Record<GrupoComercio, { nome: string; distancia_m: number }[]>> | null;
   /** Raio em que os mercados foram contados (21/12/2026); ausente, o mesmo do comércio. Posto por buildingNeighborhood. */
   raio_mercados_m?: number;
-  /** Raio em que os hospitais foram contados (8.31); ausente, o mesmo do comércio. Posto por buildingNeighborhood. */
-  raio_hospitais_m?: number;
 }
 
 type GrupoComercio = keyof typeof VIZINHANCA_CNAES;
 
 /**
  * Grupos do comércio, na ordem do texto, com singular e plural. `basico` são os cinco do 8.23, que vão no texto
- * com o mais próximo de cada um; os do 8.31 vão no texto só na contagem (o hospital, com o mais próximo), e os
- * nomes de todos ficam no campo `mais_proximos`.
+ * com o mais próximo de cada um; os do 8.31 vão no texto só na contagem, e os nomes de todos ficam no campo
+ * `mais_proximos`. Hospital ficou de fora (decisão do usuário, 25/12/2026): o CNAE também é de firma de médico.
  */
 const GRUPOS: readonly { grupo: GrupoComercio; campo: string; um: string; varios: string; basico?: true }[] = [
   { grupo: "mercado", campo: "mercados", um: "mercado", varios: "mercados", basico: true },
@@ -57,7 +55,6 @@ const GRUPOS: readonly { grupo: GrupoComercio; campo: string; um: string; varios
   { grupo: "laboratorio", campo: "laboratorios", um: "laboratório", varios: "laboratórios" },
   { grupo: "posto_combustivel", campo: "postos_de_combustivel", um: "posto de combustível", varios: "postos de combustível" },
   { grupo: "banco", campo: "agencias_bancarias", um: "agência bancária", varios: "agências bancárias" },
-  { grupo: "hospital", campo: "hospitais", um: "hospital", varios: "hospitais" },
 ];
 
 /** Siglas que o INEP usa no nome e que ficam em maiúsculas (EMEI, EMEF, EE, CEI...). */
@@ -161,11 +158,9 @@ export function neighborhood(v: VizinhancaRpc | null) {
       return itens.length ? [{ g, itens }] : [];
     });
     const raioMercados = v.raio_mercados_m ?? VIZINHANCA_RAIO_COMERCIO_M;
-    const raioHospitais = v.raio_hospitais_m ?? VIZINHANCA_RAIO_COMERCIO_M;
     comercio = {
       raio_m: VIZINHANCA_RAIO_COMERCIO_M,
       raio_mercados_m: raioMercados,
-      raio_hospitais_m: raioHospitais,
       ...Object.fromEntries(GRUPOS.map((g) => [g.campo, conta(g.grupo)])),
       mais_proximos: Object.fromEntries(proximos.map((p) => [p.g.campo, p.itens])),
       fonte: `${v.comercio_referencia}, empresas ativas pelo CNAE principal, localizadas pelo CNEFE 2022 (IBGE)`,
@@ -192,17 +187,9 @@ export function neighborhood(v: VizinhancaRpc | null) {
       const nomes = proximosBasicos.map((p) => `${p.g.um} ${p.itens[0]!.nome}, a ${metros(p.itens[0]!.distancia_m)}`);
       frases.push(`${nomes.length === 1 ? "O mais próximo" : "Os mais próximos"} com nome: ${nomes.join("; ")}.`);
     }
-    // 8.31: os grupos novos entram só na contagem, numa frase; o hospital, no raio dele e com o mais próximo.
-    const novos = GRUPOS.filter((g) => !g.basico && g.grupo !== "hospital" && conta(g.grupo) > 0).map(contagem);
+    // 8.31: os grupos novos entram só na contagem, numa frase.
+    const novos = GRUPOS.filter((g) => !g.basico && conta(g.grupo) > 0).map(contagem);
     if (novos.length) frases.push(`Também a até ${raio(VIZINHANCA_RAIO_COMERCIO_M)}: ${lista(novos)}.`);
-    // Relatório gravado antes do 8.31 não tem hospital (raio_hospitais_m ausente): sem frase.
-    if (v.raio_hospitais_m !== undefined) {
-      const n = conta("hospital");
-      const perto = proximos.find((p) => p.g.grupo === "hospital")?.itens[0];
-      frases.push(n
-        ? `A até ${raio(raioHospitais)}, ${n === 1 ? "1 hospital" : `${n} hospitais`}${perto ? `; o mais próximo com nome é ${perto.nome}, a ${metros(perto.distancia_m)}` : ""}.`
-        : `Não há hospital registrado a até ${raio(raioHospitais)}.`);
-    }
   }
 
   return { ...(escolas ? { escolas } : {}), ...(comercio ? { comercio } : {}), texto: frases.join(" ") };
