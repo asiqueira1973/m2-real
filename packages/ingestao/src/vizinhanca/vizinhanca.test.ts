@@ -55,7 +55,7 @@ function linhaReceita(c: { cnpj?: string; fantasia?: string; situacao?: string; 
 }
 
 describe("11.27: Estabelecimentos da Receita", () => {
-  it("8.31: classifica os grupos novos pelo CNAE principal, e creche fica de fora", () => {
+  it("8.31: classifica os grupos novos pelo CNAE principal; creche e hospital ficam de fora", () => {
     const c = (cnae: string) => { const r = classifyEstablishment(splitReceitaLine(linhaReceita({ cnae }))!); return r && r !== "apartamento" ? r.grupo : null; };
     expect(c("4761003")).toBe("papelaria");
     expect(c("4761002")).toBe("banca_jornal");
@@ -66,12 +66,12 @@ describe("11.27: Estabelecimentos da Receita", () => {
     expect(c("9601701")).toBe("lavanderia");
     expect(c("9602501")).toBe("salao_beleza");
     expect(c("9529102")).toBe("chaveiro");
-    expect(c("8610101")).toBe("hospital");
     expect(c("8630504")).toBe("clinica");
     expect(c("8640202")).toBe("laboratorio");
     expect(c("4731800")).toBe("posto_combustivel");
     expect(c("6422100")).toBe("banco");
     expect(c("8511200")).toBeNull(); // creche: já vem do Censo Escolar
+    expect(c("8610101")).toBeNull(); // hospital: saiu (25/12/2026), o CNAE também é de firma de médico
   });
 
   it("quebra a linha nas 30 colunas e recusa a linha com aspas dentro de um campo", () => {

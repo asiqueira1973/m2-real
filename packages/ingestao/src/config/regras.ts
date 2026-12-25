@@ -607,9 +607,6 @@ export const VIZINHANCA_RAIO_COMERCIO_M = 300;
 /** Regra 11.27: raio dos mercados, em metros (decisão do usuário, 21/12/2026: "pode colocar 500 m só pro mercado. O restante pode continuar com 300"). */
 export const VIZINHANCA_RAIO_MERCADOS_M = 500;
 
-/** Regra 11.27: raio dos hospitais, em metros (épico 8.31; proposta aprovada pelo usuário, 25/12/2026: a 300 m quase todo prédio ficaria sem hospital). */
-export const VIZINHANCA_RAIO_HOSPITAIS_M = 1_000;
-
 /** Regra 11.27, passo 4: estabelecimentos mais próximos listados com nome fantasia, por grupo (épico 8.25). */
 export const VIZINHANCA_COMERCIOS_LISTADOS = 3;
 
@@ -633,7 +630,8 @@ export const RECEITA_NATUREZAS_SEM_NOME: readonly string[] = ["2135", "2305"];
 /**
  * Regra 11.27, passo 3: CNAE principal (7 dígitos, sem pontuação) de cada grupo do comércio. Os cinco primeiros
  * vêm do 8.23; os outros, do 8.31 (lista aprovada pelo usuário, 25/12/2026; creche fica de fora porque já sai
- * do Censo Escolar).
+ * do Censo Escolar). Hospital saiu no mesmo dia (decisão do usuário, 25/12/2026: "tira o hospital"): o CNAE
+ * 8610-1/01 também é usado por firmas de médicos, e a contagem não separava hospital de consultório.
  */
 export const VIZINHANCA_CNAES = {
   mercado: ["4711301", "4711302", "4712100", "4724500"],
@@ -649,7 +647,6 @@ export const VIZINHANCA_CNAES = {
   lavanderia: ["9601701", "9601702"],
   salao_beleza: ["9602501", "9602502"],
   chaveiro: ["9529102"],
-  hospital: ["8610101", "8610102"],
   clinica: ["8630501", "8630502", "8630503", "8630504"],
   laboratorio: ["8640202"],
   posto_combustivel: ["4731800"],

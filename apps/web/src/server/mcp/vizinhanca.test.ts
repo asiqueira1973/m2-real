@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { runTool } from "./ferramentas";
 import { neighborhood, schoolName, tradeNameForReading, type VizinhancaRpc } from "./vizinhanca";
-import { VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_HOSPITAIS_M, VIZINHANCA_RAIO_MERCADOS_M } from "@m2-real/ingestao/regras";
+import { VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_MERCADOS_M } from "@m2-real/ingestao/regras";
 
 // Resposta real de m2_vizinhanca_predio para o Edifício Jardim América (Rua da Consolação, 3064), carga
 // local de 18/12/2026 (Censo Escolar 2024; comércio de 1 dos 10 arquivos da Receita, por isso pouco).
@@ -113,26 +113,27 @@ describe("11.27: vizinhança do prédio", () => {
 describe("8.31: grupos novos do comércio", () => {
   const v: VizinhancaRpc = {
     ...JARDIM_AMERICA,
-    comercio: { ...JARDIM_AMERICA.comercio, papelaria: 2, acougue: 1, clinica: 5, hospital: 1 },
-    comercio_proximos: { ...JARDIM_AMERICA.comercio_proximos, papelaria: [{ nome: "PAPELARIA CENTRAL", distancia_m: 88 }], hospital: [{ nome: "HOSPITAL SAO LUIZ", distancia_m: 640 }] },
+    // hospital vem da carga de 25/12/2026, que ainda o gravou: não pode aparecer.
+    comercio: { ...JARDIM_AMERICA.comercio, papelaria: 2, acougue: 1, clinica: 5, hospital: 45 } as VizinhancaRpc["comercio"],
+    comercio_proximos: { ...JARDIM_AMERICA.comercio_proximos, papelaria: [{ nome: "PAPELARIA CENTRAL", distancia_m: 88 }], hospital: [{ nome: "FERRARI SERVICOS MEDICOS", distancia_m: 572 }] } as VizinhancaRpc["comercio_proximos"],
     raio_mercados_m: 500,
-    raio_hospitais_m: 1000,
   };
 
-  it("conta os grupos novos numa frase e o hospital no raio dele, com o mais próximo", () => {
+  it("conta os grupos novos numa frase, sem hospital (25/12/2026)", () => {
     const r = neighborhood(v)!;
     expect(r.texto).toContain("Também a até 300 m: 2 papelarias, 1 açougue e 5 clínicas.");
-    expect(r.texto).toContain("A até 1 km, 1 hospital; o mais próximo com nome é Hospital Sao Luiz, a 640 m.");
+    expect(r.texto).not.toMatch(/hospita|Ferrari/i);
     // Os nomes dos grupos novos ficam no campo, não na frase dos mais próximos.
     expect(r.texto).not.toMatch(/papelaria Papelaria Central/);
     const c = r.comercio as Record<string, unknown> & { mais_proximos: Record<string, { nome: string }[]> };
-    expect(c).toMatchObject({ papelarias: 2, acougues: 1, clinicas: 5, hospitais: 1, pet_shops: 0, raio_hospitais_m: 1000 });
+    expect(c).toMatchObject({ papelarias: 2, acougues: 1, clinicas: 5, pet_shops: 0 });
+    expect(c).not.toHaveProperty("hospitais");
+    expect(c.mais_proximos).not.toHaveProperty("hospitais");
     expect(c.mais_proximos.papelarias![0]!.nome).toBe("Papelaria Central");
   });
 
-  it("sem hospital no raio, diz que não há; resposta antiga (sem o raio dos hospitais) não fala de hospital", () => {
-    expect(neighborhood({ ...v, comercio: { mercado: 1 }, comercio_proximos: {} })!.texto).toContain("Não há hospital registrado a até 1 km.");
-    expect(neighborhood(JARDIM_AMERICA)!.texto).not.toMatch(/hospital|Também a até/);
+  it("resposta sem os grupos novos não tem a frase deles", () => {
+    expect(neighborhood(JARDIM_AMERICA)!.texto).not.toMatch(/Também a até/);
   });
 });
 
@@ -181,8 +182,7 @@ describe("11.27: vizinhança nas respostas do MCP", () => {
         : { data: { ...v, comercio: { ...v.comercio, mercado: 1 } }, error: null };
     };
     const r = await runTool(db as never, "ficha_predio", { predio_id: "00000000-0000-0000-0000-000000000001" });
-    // 8.31: mais uma chamada, no raio dos hospitais.
-    expect(chamadas.map((a) => a.p_raio_comercio_m).sort()).toEqual([VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_HOSPITAIS_M, VIZINHANCA_RAIO_MERCADOS_M].sort());
+    expect(chamadas.map((a) => a.p_raio_comercio_m).sort()).toEqual([VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_MERCADOS_M].sort());
     const c = (r.vizinhanca as { comercio: Record<string, unknown> & { mais_proximos: Record<string, { nome: string }[]> } }).comercio;
     expect(c.mercados).toBe(9);
     expect(c.padarias).toBe((JARDIM_AMERICA as unknown as { comercio: Record<string, number> }).comercio.padaria ?? 0);
