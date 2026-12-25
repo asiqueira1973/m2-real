@@ -95,6 +95,18 @@ describe("8.26: relatório como apresentação do corretor (decisão do usuário
     expect(paginaRelatorio(RELATORIO_EXEMPLO).destaques).toContain("3 supermercados, 6 farmácias e 3 academias a até 300 m");
   });
 
+  it("8.31: Saúde e Serviços, com o hospital no raio dele e cada item dizendo o que é", () => {
+    const c = {
+      ...a.vizinhanca!.comercio!, raio_mercados_m: 500, raio_hospitais_m: 1000, hospitais: 1, clinicas: 2, papelarias: 1, pet_shops: 0,
+      mais_proximos: { ...a.vizinhanca!.comercio!.mais_proximos!, hospitais: [{ nome: "Hospital Sao Luiz", distancia_m: 640 }], clinicas: [{ nome: "Clinica Bem", distancia_m: 90 }], papelarias: [{ nome: "Papelaria Central", distancia_m: 88 }] },
+    };
+    const g = lugaresPerto({ ...a.vizinhanca!, comercio: c })!;
+    expect(g.find((x) => x.titulo === "Saúde")).toEqual({ titulo: "Saúde", resumo: "1 hospital a até 1 km; 2 clínicas a até 300 m.", itens: ["Clínica Clinica Bem · 90 m", "Hospital Hospital Sao Luiz · 640 m"] });
+    expect(g.find((x) => x.titulo === "Serviços")).toEqual({ titulo: "Serviços", resumo: "1 papelaria a até 300 m.", itens: ["Papelaria Papelaria Central · 90 m"] });
+    // Relatório antigo, sem os grupos novos: nem Saúde nem Serviços.
+    expect(lugaresPerto(a.vizinhanca!)!.map((x) => x.titulo)).not.toContain("Saúde");
+  });
+
   it("grupo sem nenhum lugar não aparece; sem os dados por grupo, a página usa o texto", () => {
     const c = { ...a.vizinhanca!.comercio!, academias: 0, mais_proximos: { ...a.vizinhanca!.comercio!.mais_proximos!, academias: [] } };
     expect(lugaresPerto({ ...a.vizinhanca!, comercio: c })!.map((x) => x.titulo)).not.toContain("Academias");

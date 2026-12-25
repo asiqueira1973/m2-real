@@ -17,7 +17,7 @@ import { readCnefe } from "../censo/leitor.js";
 import { linkBuilding, newCnefeIndex, type LigacaoCenso, type MetodoCenso } from "../censo/ligacao.js";
 import { openZippedCsv } from "../iptu/leitor.js";
 import { withRetry } from "../shared/retry.js";
-import { RECEITA_EMPRESAS_ACHADAS_MIN } from "../config/regras.js";
+import { RECEITA_EMPRESAS_ACHADAS_MIN, VIZINHANCA_CNAES } from "../config/regras.js";
 import {
   openZipEntry, readCompanies, readEstablishments, readSchools,
   type ComercioReceita, type EnderecoFonte, type EscolaInep, type GrupoComercio, type LeituraEmpresas, type LeituraReceita,
@@ -241,7 +241,8 @@ export async function runNeighborhood(db: M2Client, pasta: string, mesReceita: s
 
   const por_rede: Record<string, number> = {};
   for (const e of linhasEscolas) por_rede[e.rede] = (por_rede[e.rede] ?? 0) + 1;
-  const por_grupo = { mercado: 0, padaria: 0, farmacia: 0, restaurante_bar: 0, academia: 0 } as Record<GrupoComercio, number>;
+  // Todos os grupos da regra 11.27, mesmo os que vierem com zero (8.31: a lista cresceu).
+  const por_grupo = Object.fromEntries(Object.keys(VIZINHANCA_CNAES).map((g) => [g, 0])) as Record<GrupoComercio, number>;
   for (const c of linhasComercios) por_grupo[c.grupo]++;
 
   return {

@@ -83,11 +83,28 @@ CREATE TYPE "public"."m2_grupo_comercio" AS ENUM (
     'padaria',
     'farmacia',
     'restaurante_bar',
-    'academia'
+    'academia',
+    'papelaria',
+    'banca_jornal',
+    'acougue',
+    'pet_shop',
+    'veterinario',
+    'lavanderia',
+    'salao_beleza',
+    'chaveiro',
+    'hospital',
+    'clinica',
+    'laboratorio',
+    'posto_combustivel',
+    'banco'
 );
 
 
 ALTER TYPE "public"."m2_grupo_comercio" OWNER TO "postgres";
+
+
+COMMENT ON TYPE "public"."m2_grupo_comercio" IS 'Grupo do comércio pelo CNAE principal (regra 11.27): os 5 do 8.23 e os 13 do 8.31. CNAEs em regras.ts.';
+
 
 
 CREATE TYPE "public"."m2_motivo_revisao" AS ENUM (

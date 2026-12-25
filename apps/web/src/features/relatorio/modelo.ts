@@ -22,7 +22,7 @@ type Lugar = { nome: string; distancia_m: number };
 /** Escolas e comércio como avaliar_apartamento devolve (11.27); os relatórios guardam o objeto inteiro. */
 type Vizinhanca = Texto & {
   escolas?: Texto & { raio_m?: number; total?: number; publicas?: number; particulares?: number; mais_proximas?: (Lugar & { rede: string; etapas: string[] })[] };
-  comercio?: Texto & { raio_m?: number; raio_mercados_m?: number; nomes?: string; mais_proximos?: Record<string, Lugar[]> } & Record<string, unknown>;
+  comercio?: Texto & { raio_m?: number; raio_mercados_m?: number; raio_hospitais_m?: number; nomes?: string; mais_proximos?: Record<string, Lugar[]> } & Record<string, unknown>;
 };
 
 /** O JSON de m2_relatorios.dados (versão 1). */
@@ -101,6 +101,24 @@ const GRUPOS_COMERCIO: readonly { titulo: string; campos: readonly { campo: stri
   { titulo: "Academias", campos: [{ campo: "academias", um: "academia", varios: "academias" }] },
   { titulo: "Restaurantes e bares", campos: [{ campo: "restaurantes_e_bares", um: "restaurante ou bar", varios: "restaurantes e bares" }] },
   { titulo: "Outros", campos: [{ campo: "padarias", um: "padaria", varios: "padarias" }] },
+  // 8.31: os grupos novos, em dois títulos (proposta aprovada pelo usuário, 25/12/2026).
+  { titulo: "Saúde", campos: [
+    { campo: "hospitais", um: "hospital", varios: "hospitais" },
+    { campo: "clinicas", um: "clínica", varios: "clínicas" },
+    { campo: "laboratorios", um: "laboratório", varios: "laboratórios" },
+  ] },
+  { titulo: "Serviços", campos: [
+    { campo: "papelarias", um: "papelaria", varios: "papelarias" },
+    { campo: "bancas_de_jornal", um: "banca de jornal", varios: "bancas de jornal" },
+    { campo: "acougues", um: "açougue", varios: "açougues" },
+    { campo: "pet_shops", um: "pet shop", varios: "pet shops" },
+    { campo: "veterinarios", um: "veterinário", varios: "veterinários" },
+    { campo: "lavanderias", um: "lavanderia", varios: "lavanderias" },
+    { campo: "saloes_de_beleza", um: "salão de beleza", varios: "salões de beleza" },
+    { campo: "chaveiros", um: "chaveiro", varios: "chaveiros" },
+    { campo: "postos_de_combustivel", um: "posto de combustível", varios: "postos de combustível" },
+    { campo: "agencias_bancarias", um: "agência bancária", varios: "agências bancárias" },
+  ] },
 ];
 
 export type GrupoLugares = { titulo: string; resumo: string; itens: string[] };
@@ -133,7 +151,6 @@ export function lugaresPerto(v: Vizinhanca | undefined): GrupoLugares[] | null {
   }
   const c = v.comercio;
   if (c?.mais_proximos) {
-    const r = raio(c.raio_m ?? 300);
     for (const g of GRUPOS_COMERCIO) {
       const partes = g.campos.map((f) => ({ ...f, n: Number(c[f.campo] ?? 0) })).filter((f) => f.n > 0);
       if (!partes.length) continue;
@@ -143,9 +160,12 @@ export function lugaresPerto(v: Vizinhanca | undefined): GrupoLugares[] | null {
         .sort((a, b) => a.distancia_m - b.distancia_m)
         .slice(0, RELATORIO_LUGARES_POR_GRUPO)
         .map((l) => `${g.campos.length > 1 || g.titulo === "Outros" ? `${l.tipo.charAt(0).toUpperCase()}${l.tipo.slice(1)} ` : ""}${l.nome} · ${metros(l.distancia_m)}`);
-      // 21/12/2026: os mercados têm raio próprio (relatórios antigos não gravaram e usam o do comércio).
-      const rg = g.titulo === "Supermercados" ? raio(c.raio_mercados_m ?? c.raio_m ?? 300) : r;
-      grupos.push({ titulo: g.titulo, resumo: `${lista(partes.map((f) => `${f.n} ${f.n === 1 ? f.um : f.varios}`))} a até ${rg}.`, itens });
+      // Mercados (21/12/2026) e hospitais (8.31) têm raio próprio; relatórios antigos não gravaram e usam o do comércio.
+      const raioDe = (campo: string) => raio(campo === "mercados" ? (c.raio_mercados_m ?? c.raio_m ?? 300) : campo === "hospitais" ? (c.raio_hospitais_m ?? c.raio_m ?? 300) : (c.raio_m ?? 300));
+      const porRaio = new Map<string, string[]>();
+      for (const f of partes) porRaio.set(raioDe(f.campo), [...(porRaio.get(raioDe(f.campo)) ?? []), `${f.n} ${f.n === 1 ? f.um : f.varios}`]);
+      const resumo = [...porRaio].map(([rg, xs]) => `${lista(xs)} a até ${rg}`).join("; ");
+      grupos.push({ titulo: g.titulo, resumo: `${resumo.charAt(0).toUpperCase()}${resumo.slice(1)}.`, itens });
     }
   }
   return grupos.length ? grupos : null;

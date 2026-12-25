@@ -3,7 +3,7 @@
  * m2_vizinhanca_predio devolve e monta o campo `vizinhanca` e o parágrafo que fecha a história do prédio.
  * Função pura, testada sem banco.
  */
-import { VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_ESCOLAS_M } from "@m2-real/ingestao/regras";
+import { VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_ESCOLAS_M, type VIZINHANCA_CNAES } from "@m2-real/ingestao/regras";
 
 /** Escola como m2_vizinhanca_predio devolve. */
 export interface EscolaRpc {
@@ -28,17 +28,36 @@ export interface VizinhancaRpc {
   comercio_proximos?: Partial<Record<GrupoComercio, { nome: string; distancia_m: number }[]>> | null;
   /** Raio em que os mercados foram contados (21/12/2026); ausente, o mesmo do comércio. Posto por buildingNeighborhood. */
   raio_mercados_m?: number;
+  /** Raio em que os hospitais foram contados (8.31); ausente, o mesmo do comércio. Posto por buildingNeighborhood. */
+  raio_hospitais_m?: number;
 }
 
-type GrupoComercio = "mercado" | "padaria" | "farmacia" | "restaurante_bar" | "academia";
+type GrupoComercio = keyof typeof VIZINHANCA_CNAES;
 
-/** Grupos do comércio, na ordem do texto, com singular e plural. */
-const GRUPOS: readonly { grupo: GrupoComercio; campo: string; um: string; varios: string }[] = [
-  { grupo: "mercado", campo: "mercados", um: "mercado", varios: "mercados" },
-  { grupo: "padaria", campo: "padarias", um: "padaria", varios: "padarias" },
-  { grupo: "farmacia", campo: "farmacias", um: "farmácia", varios: "farmácias" },
-  { grupo: "restaurante_bar", campo: "restaurantes_e_bares", um: "restaurante ou bar", varios: "restaurantes e bares" },
-  { grupo: "academia", campo: "academias", um: "academia", varios: "academias" },
+/**
+ * Grupos do comércio, na ordem do texto, com singular e plural. `basico` são os cinco do 8.23, que vão no texto
+ * com o mais próximo de cada um; os do 8.31 vão no texto só na contagem (o hospital, com o mais próximo), e os
+ * nomes de todos ficam no campo `mais_proximos`.
+ */
+const GRUPOS: readonly { grupo: GrupoComercio; campo: string; um: string; varios: string; basico?: true }[] = [
+  { grupo: "mercado", campo: "mercados", um: "mercado", varios: "mercados", basico: true },
+  { grupo: "padaria", campo: "padarias", um: "padaria", varios: "padarias", basico: true },
+  { grupo: "farmacia", campo: "farmacias", um: "farmácia", varios: "farmácias", basico: true },
+  { grupo: "restaurante_bar", campo: "restaurantes_e_bares", um: "restaurante ou bar", varios: "restaurantes e bares", basico: true },
+  { grupo: "academia", campo: "academias", um: "academia", varios: "academias", basico: true },
+  { grupo: "papelaria", campo: "papelarias", um: "papelaria", varios: "papelarias" },
+  { grupo: "banca_jornal", campo: "bancas_de_jornal", um: "banca de jornal", varios: "bancas de jornal" },
+  { grupo: "acougue", campo: "acougues", um: "açougue", varios: "açougues" },
+  { grupo: "pet_shop", campo: "pet_shops", um: "pet shop", varios: "pet shops" },
+  { grupo: "veterinario", campo: "veterinarios", um: "veterinário", varios: "veterinários" },
+  { grupo: "lavanderia", campo: "lavanderias", um: "lavanderia", varios: "lavanderias" },
+  { grupo: "salao_beleza", campo: "saloes_de_beleza", um: "salão de beleza", varios: "salões de beleza" },
+  { grupo: "chaveiro", campo: "chaveiros", um: "chaveiro", varios: "chaveiros" },
+  { grupo: "clinica", campo: "clinicas", um: "clínica", varios: "clínicas" },
+  { grupo: "laboratorio", campo: "laboratorios", um: "laboratório", varios: "laboratórios" },
+  { grupo: "posto_combustivel", campo: "postos_de_combustivel", um: "posto de combustível", varios: "postos de combustível" },
+  { grupo: "banco", campo: "agencias_bancarias", um: "agência bancária", varios: "agências bancárias" },
+  { grupo: "hospital", campo: "hospitais", um: "hospital", varios: "hospitais" },
 ];
 
 /** Siglas que o INEP usa no nome e que ficam em maiúsculas (EMEI, EMEF, EE, CEI...). */
@@ -142,9 +161,11 @@ export function neighborhood(v: VizinhancaRpc | null) {
       return itens.length ? [{ g, itens }] : [];
     });
     const raioMercados = v.raio_mercados_m ?? VIZINHANCA_RAIO_COMERCIO_M;
+    const raioHospitais = v.raio_hospitais_m ?? VIZINHANCA_RAIO_COMERCIO_M;
     comercio = {
       raio_m: VIZINHANCA_RAIO_COMERCIO_M,
       raio_mercados_m: raioMercados,
+      raio_hospitais_m: raioHospitais,
       ...Object.fromEntries(GRUPOS.map((g) => [g.campo, conta(g.grupo)])),
       mais_proximos: Object.fromEntries(proximos.map((p) => [p.g.campo, p.itens])),
       fonte: `${v.comercio_referencia}, empresas ativas pelo CNAE principal, localizadas pelo CNEFE 2022 (IBGE)`,
@@ -156,7 +177,7 @@ export function neighborhood(v: VizinhancaRpc | null) {
     const contagem = (g: (typeof GRUPOS)[number]) => `${conta(g.grupo)} ${conta(g.grupo) === 1 ? g.um : g.varios}`;
     // 21/12/2026: com raio próprio, os mercados vêm numa frase à parte, com o raio deles.
     const separado = raioMercados !== VIZINHANCA_RAIO_COMERCIO_M;
-    const itens = GRUPOS.filter((g) => conta(g.grupo) > 0 && !(separado && g.grupo === "mercado")).map(contagem);
+    const itens = GRUPOS.filter((g) => g.basico && conta(g.grupo) > 0 && !(separado && g.grupo === "mercado")).map(contagem);
     const nenhum = separado ? "padaria, farmácia, restaurante ou academia" : "mercado, padaria, farmácia, restaurante ou academia";
     frases.push(itens.length
       ? `A até ${raio(VIZINHANCA_RAIO_COMERCIO_M)}, a Receita Federal registra empresas ativas de ${lista(itens)}.`
@@ -165,10 +186,22 @@ export function neighborhood(v: VizinhancaRpc | null) {
       const n = conta("mercado");
       frases.push(n ? `A até ${raio(raioMercados)}, ${n === 1 ? "1 mercado" : `${n} mercados`}.` : `Não há mercado registrado a até ${raio(raioMercados)}.`);
     }
-    // No texto, só o mais próximo de cada grupo; o campo traz até VIZINHANCA_COMERCIOS_LISTADOS.
-    if (proximos.length) {
-      const nomes = proximos.map((p) => `${p.g.um} ${p.itens[0]!.nome}, a ${metros(p.itens[0]!.distancia_m)}`);
+    // No texto, só o mais próximo de cada grupo básico; o campo traz até VIZINHANCA_COMERCIOS_LISTADOS de todos.
+    const proximosBasicos = proximos.filter((p) => p.g.basico);
+    if (proximosBasicos.length) {
+      const nomes = proximosBasicos.map((p) => `${p.g.um} ${p.itens[0]!.nome}, a ${metros(p.itens[0]!.distancia_m)}`);
       frases.push(`${nomes.length === 1 ? "O mais próximo" : "Os mais próximos"} com nome: ${nomes.join("; ")}.`);
+    }
+    // 8.31: os grupos novos entram só na contagem, numa frase; o hospital, no raio dele e com o mais próximo.
+    const novos = GRUPOS.filter((g) => !g.basico && g.grupo !== "hospital" && conta(g.grupo) > 0).map(contagem);
+    if (novos.length) frases.push(`Também a até ${raio(VIZINHANCA_RAIO_COMERCIO_M)}: ${lista(novos)}.`);
+    // Relatório gravado antes do 8.31 não tem hospital (raio_hospitais_m ausente): sem frase.
+    if (v.raio_hospitais_m !== undefined) {
+      const n = conta("hospital");
+      const perto = proximos.find((p) => p.g.grupo === "hospital")?.itens[0];
+      frases.push(n
+        ? `A até ${raio(raioHospitais)}, ${n === 1 ? "1 hospital" : `${n} hospitais`}${perto ? `; o mais próximo com nome é ${perto.nome}, a ${metros(perto.distancia_m)}` : ""}.`
+        : `Não há hospital registrado a até ${raio(raioHospitais)}.`);
     }
   }
 

@@ -6,7 +6,7 @@
  */
 import { NOMES_BAIRROS } from "@m2-real/ingestao/bairros";
 import { premiumAberto } from "@/server/assinatura/asaas";
-import { CENSO_RAIO_ENTORNO_M, MCP_CHAMADAS_POR_DIA, MCP_CHAMADAS_POR_MINUTO, OCORRENCIAS_JANELA_MESES, RELATORIO_POR_MES_BASICO, RELATORIO_POR_MES_PRO, MCP_PRO_CHAMADAS_POR_DIA, PREMIUM_PRECO_MENSAL, OCORRENCIAS_RAIO_M, VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_ESCOLAS_M, VIZINHANCA_RAIO_MERCADOS_M } from "@m2-real/ingestao/regras";
+import { CENSO_RAIO_ENTORNO_M, MCP_CHAMADAS_POR_DIA, MCP_CHAMADAS_POR_MINUTO, OCORRENCIAS_JANELA_MESES, RELATORIO_POR_MES_BASICO, RELATORIO_POR_MES_PRO, MCP_PRO_CHAMADAS_POR_DIA, PREMIUM_PRECO_MENSAL, OCORRENCIAS_RAIO_M, VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_ESCOLAS_M, VIZINHANCA_RAIO_HOSPITAIS_M, VIZINHANCA_RAIO_MERCADOS_M } from "@m2-real/ingestao/regras";
 
 /** Os bairros da tabela 11.2, com o nome de exibição (fonte única em @m2-real/ingestao/bairros). */
 export const BAIRROS_COBERTOS = NOMES_BAIRROS;
@@ -68,7 +68,7 @@ export function aboutPayload(cobertura: readonly CoberturaBairro[], vendaMaisRec
       { fonte: "Censo 2022 (IBGE)", uso: `Entorno do prédio: moradores, domicílios, parte de apartamentos e faixas de idade dos setores censitários num raio de ${CENSO_RAIO_ENTORNO_M} m, com a cidade para comparar.` },
       // 8.23 (11.27): escolas e comércio, localizados pelo CNEFE 2022.
       { fonte: "Censo Escolar (INEP)", uso: `Escolas de educação básica em atividade a até ${VIZINHANCA_RAIO_ESCOLAS_M} m do prédio: quantas públicas e particulares e as mais próximas, com nome, rede, etapas e distância. Atualizado a cada ano.` },
-      { fonte: "CNPJ da Receita Federal", uso: `Mercados a até ${VIZINHANCA_RAIO_MERCADOS_M} m e padarias, farmácias, restaurantes e bares e academias a até ${VIZINHANCA_RAIO_COMERCIO_M} m do prédio, com empresa ativa, pelo CNAE principal, com o nome fantasia dos mais próximos (MEI e firma de uma pessoa só entram só na contagem). Atualizado todo mês. Empresa ativa não quer dizer loja aberta hoje.` },
+      { fonte: "CNPJ da Receita Federal", uso: `Mercados a até ${VIZINHANCA_RAIO_MERCADOS_M} m, hospitais a até ${VIZINHANCA_RAIO_HOSPITAIS_M} m e, a até ${VIZINHANCA_RAIO_COMERCIO_M} m do prédio, padarias, farmácias, restaurantes e bares, academias, papelarias, bancas de jornal, açougues, pet shops, veterinários, lavanderias, salões de beleza, chaveiros, clínicas, laboratórios, postos de combustível e agências bancárias, com empresa ativa, pelo CNAE principal, com o nome fantasia dos mais próximos (MEI e firma de uma pessoa só entram só na contagem). Atualizado todo mês. Empresa ativa não quer dizer loja aberta hoje.` },
       // 8.24 (11.28): só contagens, período e fonte, com a mediana do bairro para comparar.
       { fonte: "Boletins de ocorrência da SSP-SP", uso: `Roubos, furtos, roubos e furtos de veículo e de celular registrados a até ${OCORRENCIAS_RAIO_M} m do prédio nos últimos ${OCORRENCIAS_JANELA_MESES} meses publicados, com a mediana dos prédios do mesmo bairro para comparar. Atualizado todo mês. São ocorrências registradas, não todas as que aconteceram.` },
     ],
