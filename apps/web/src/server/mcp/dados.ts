@@ -9,7 +9,7 @@ import { titleCase, type Indice } from "./avaliacao";
 import type { Candidata, VendaMcp } from "./calculos";
 import type { SomaCenso } from "./entorno";
 import type { OcorrenciasRpc } from "./ocorrencias";
-import type { TombamentoLinha } from "./tombamento";
+import type { TombamentoBairroLinha, TombamentoLinha } from "./tombamento";
 import type { VizinhancaRpc } from "./vizinhanca";
 
 const PAGINA = 1000;
@@ -355,6 +355,56 @@ export async function buildingHeritage(db: M2Client, predioId: string): Promise<
     .eq("carga", ativa.data.carga).eq("predio_id", predioId).order("identificador");
   if (error) throw falha("tombamento do prédio", error);
   return { referencia: ativa.data.referencia ?? null, linhas: (data ?? []) as TombamentoLinha[] };
+}
+
+/** Lotes de ids para filtros `.in(...)` (o filtro vai na URL: no máximo LOTE_IN_IDS por chamada). */
+function lotes<T>(ids: readonly T[]): T[][] {
+  const r: T[][] = [];
+  for (let i = 0; i < ids.length; i += LOTE_IN_IDS) r.push(ids.slice(i, i + LOTE_IN_IDS));
+  return r;
+}
+
+/**
+ * Tombados do bairro na carga ativa (regra 11.33; épico 8.36), com o nome e as vendas da janela de cada prédio.
+ * Recebe: cliente, slug do bairro, meses e a data de hoje. Devolve: { referencia, linhas, nomes, vendas }, ou nulo
+ * sem carga ativa. O nome é o conferido (11.32) ou o de 2+ anúncios que concordam; sem nenhum dos dois, fica sem.
+ */
+export async function neighborhoodHeritage(db: M2Client, slug: string, meses: number, agora = new Date()) {
+  const ativa = await db.from("m2_cargas_vizinhanca").select("carga, referencia").eq("fonte", "tombamento").maybeSingle();
+  if (ativa.error) throw falha("carga do tombamento", ativa.error);
+  if (!ativa.data?.carga) return null;
+  const carga = ativa.data.carga;
+  const brutas = await todas<TombamentoLinha & { predio_id: string; predio: { logradouro: string; numero: number | null } | null }>(
+    (de, ate) => db.from("m2_tombamentos_predio")
+      .select("predio_id, situacao, conpresp_resolucao, conpresp_ano, condephaat_resolucao, condephaat_ano, iphan_resolucao, iphan_ano, link, predio:m2_predios!inner(logradouro, numero, bairro:m2_bairros!inner(slug))")
+      .eq("carga", carga).eq("predio.bairro.slug", slug).order("predio_id").order("identificador").range(de, ate) as never,
+    "tombados do bairro",
+  );
+  const linhas: TombamentoBairroLinha[] = brutas.map(({ predio, ...l }) => ({ ...l, endereco: predio ? titleCase(`${predio.logradouro}${predio.numero ? `, ${predio.numero}` : ""}`) : "" }));
+  const ids = [...new Set(linhas.map((l) => l.predio_id))];
+  const nomes = new Map<string, string>();
+  const vendas = new Map<string, { vendas: number; ultima_venda: string | null }>();
+  const desde = monthsBefore(agora, meses);
+  for (const lote of lotes(ids)) {
+    const conferidos = await db.from("m2_predios_conferidos").select("predio_id, nome").in("predio_id", lote);
+    if (conferidos.error) throw falha("prédios conferidos", conferidos.error);
+    for (const c of conferidos.data ?? []) if (c.nome) nomes.set(c.predio_id, c.nome);
+    const anuncios = await todas<{ predio_id: string; nome_condominio: string | null }>(
+      (de, ate) => db.from("m2_anuncios").select("predio_id, nome_condominio").in("predio_id", lote).order("id").range(de, ate) as never, "anúncios dos tombados");
+    for (const id of lote) {
+      if (nomes.has(id)) continue;
+      const nome = buildingName(anuncios.filter((a) => a.predio_id === id));
+      if (nome) nomes.set(id, nome);
+    }
+    const linhasVenda = await todas<{ predio_id: string; data_transacao: string }>(
+      (de, ate) => db.from("m2_vendas_consolidadas").select("predio_id, data_transacao").in("predio_id", lote).gte("data_transacao", desde).order("id").range(de, ate) as never,
+      "vendas dos tombados");
+    for (const v of linhasVenda) {
+      const atual = vendas.get(v.predio_id) ?? { vendas: 0, ultima_venda: null };
+      vendas.set(v.predio_id, { vendas: atual.vendas + 1, ultima_venda: !atual.ultima_venda || v.data_transacao > atual.ultima_venda ? v.data_transacao : atual.ultima_venda });
+    }
+  }
+  return { referencia: ativa.data.referencia ?? null, linhas, nomes, vendas };
 }
 
 /**

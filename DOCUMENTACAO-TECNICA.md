@@ -637,7 +637,7 @@ O MCP usa a **service role** (só em `src/server/`). Toda chamada lê também a 
 | `buscar_predio` | `m2_buscar_predio_por_endereco()` (`m2_predios`, `m2_bairros`, `m2_transacoes`) |
 | `ficha_predio` | `m2_predios` + `m2_bairros`, `m2_plantas`; entorno por `m2_entorno_predio()` (`m2_predios`, `m2_censo_setores`); vizinhança por `m2_vizinhanca_predio()` (`m2_cargas_vizinhanca`, `m2_escolas`, `m2_comercios`); ocorrências por `m2_ocorrencias_predio()` (`m2_cargas_vizinhanca`, `m2_ocorrencias_predio`); conferido em `m2_predios_conferidos` e tombamento em `m2_tombamentos_predio` pela carga ativa de `m2_cargas_vizinhanca` (8.35) |
 | `vendas_predio` | `m2_vendas_consolidadas` + `m2_unidades` |
-| `m2_bairro` | `m2_mediana_bairro()` (`m2_vendas_consolidadas`, `m2_predios`, `m2_bairros`, `m2_plantas`), `m2_bairros`, `m2_cobertura_bairros` |
+| `m2_bairro` | `m2_mediana_bairro()` (`m2_vendas_consolidadas`, `m2_predios`, `m2_bairros`, `m2_plantas`), `m2_bairros`, `m2_cobertura_bairros`; tombados por `m2_cargas_vizinhanca`, `m2_tombamentos_predio` + `m2_predios`, `m2_predios_conferidos`, `m2_anuncios` e `m2_vendas_consolidadas` (8.36) |
 | `comparaveis` | `m2_predios`, `m2_plantas`, `m2_vendas_consolidadas` + `m2_predios` + `m2_unidades` |
 | `abrir_formulario_relatorio`, `salvar_relatorio`, `registrar_relatorio`, `meus_relatorios`, `apagar_relatorio` (8.26) | `m2_tokens_mcp` (`cliente_id`, `ui_cliente`), `m2_clientes`, `m2_plantas`; a foto usa as leituras de `avaliar_apartamento` e `vendas_predio`; grava por `m2_salva_corretor` e `m2_cria_relatorio`; lê e apaga por `m2_relatorios_do_cliente` e `m2_apaga_relatorio` |
 
@@ -931,6 +931,8 @@ A oferta (página `/vitrine-ia`, formulário de interesse com Turnstile e limite
 3. Insere em lotes de 500 com `withRetry`, ativa com `m2_ativar_carga_vizinhanca` (fonte `tombamento`, `registros` = feições lidas, referência "GeoSampa, camada de bens tombados da Prefeitura de São Paulo (dados de dd/mm/aaaa)", pelo `dt_carga`) e apaga a carga anterior.
 
 Na primeira leitura (camada de 14/12/2026, 6.410 registros), 135 prédios da base casaram, 123 tombados, em 8 bairros. No MCP, `tombamento.ts` monta o campo `tombamento` (situação "tombado" ou "em processo de tombamento", órgãos com esfera, resolução e ano, link e fonte) e a frase no fim da história do prédio, antes do entorno. Sem linha na carga ativa, nada: a resposta nunca diz que o prédio não é tombado.
+
+**Tombados por bairro (8.36).** A `m2_bairro` chama `neighborhoodHeritage` (`dados.ts`): lê as linhas da carga ativa do bairro (filtro pelo slug no `m2_predios!inner` → `m2_bairros!inner`, paginado) e, em lotes de `LOTE_IN_IDS`, os nomes conferidos, os anúncios (nome por `buildingName`) e as vendas da janela (`meses` da consulta). `heritageByBuilding` (`tombamento.ts`) junta um item por prédio, com `nome`, `endereco`, `situacao`, `orgaos`, `link`, `vendas` e `ultima_venda`, tombados antes, depois mais vendas, depois o endereço, e o aviso de que a camada pode não ter todos os bens. Sem carga, sem registro no bairro ou com a leitura fora do ar, o campo `tombados` não vem.
 
 ## 6. Divergências em relação ao spec, decisões e interpretações
 

@@ -50,3 +50,35 @@ export function heritage(linhas: readonly TombamentoLinha[], referencia: string 
 }
 
 export type Tombamento = NonNullable<ReturnType<typeof heritage>>;
+
+/** Uma linha de m2_tombamentos_predio com o prédio, para a lista do bairro (8.36). */
+export type TombamentoBairroLinha = TombamentoLinha & { predio_id: string; endereco: string };
+
+/**
+ * Campo `tombados` da m2_bairro (regra 11.33; épico 8.36): um item por prédio do bairro com registro na carga
+ * ativa, com o nome (conferido, ou de 2+ anúncios que concordam), a situação, os órgãos, o link e as vendas da
+ * janela da consulta. Ordem: tombados antes dos em processo, depois mais vendas na janela, depois o endereço.
+ * Recebe: as linhas do bairro, a referência da carga e os nomes e vendas por prédio. Devolve: o campo, ou nulo
+ * sem linha (a resposta nunca diz que o bairro não tem prédio tombado: a camada pode não ter todos os bens).
+ */
+export function heritageByBuilding(
+  linhas: readonly TombamentoBairroLinha[], referencia: string | null,
+  { nomes, vendas }: { nomes: ReadonlyMap<string, string>; vendas: ReadonlyMap<string, { vendas: number; ultima_venda: string | null }> },
+) {
+  const porPredio = new Map<string, TombamentoBairroLinha[]>();
+  for (const l of linhas) porPredio.set(l.predio_id, [...(porPredio.get(l.predio_id) ?? []), l]);
+  const predios = [...porPredio.entries()].map(([predio_id, ls]) => {
+    const t = heritage(ls, referencia)!;
+    const v = vendas.get(predio_id);
+    return { predio_id, nome: nomes.get(predio_id) ?? null, endereco: ls[0]?.endereco ?? "", situacao: t.situacao, orgaos: t.orgaos, link: t.link, vendas: v?.vendas ?? 0, ultima_venda: v?.ultima_venda ?? null };
+  });
+  if (!predios.length) return null;
+  predios.sort((a, b) => Number(b.situacao === "tombado") - Number(a.situacao === "tombado") || b.vendas - a.vendas || a.endereco.localeCompare(b.endereco, "pt-BR"));
+  return {
+    fonte: referencia,
+    aviso: "Prédios da base com registro na camada de bens tombados do GeoSampa. Um prédio fora da lista pode ser tombado mesmo assim: a camada pode não ter todos os bens. \"vendas\" são as registradas no ITBI na janela da consulta.",
+    predios,
+  };
+}
+
+export type TombadosBairro = NonNullable<ReturnType<typeof heritageByBuilding>>;
