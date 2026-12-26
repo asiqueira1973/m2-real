@@ -1,6 +1,6 @@
 # Fechou por Quanto: conector MCP
 
-O Fechou por Quanto mostra por quanto os apartamentos foram realmente vendidos em 16 bairros de São Paulo, prédio a prédio, a partir do ITBI da Prefeitura. O m² é calculado sobre a área privativa, e cada valor vem com um selo que diz de onde veio essa área.
+O Fechou por Quanto mostra por quanto os apartamentos foram realmente vendidos em 18 bairros de São Paulo, prédio a prédio, a partir do ITBI da Prefeitura. O m² é calculado sobre a área privativa, e cada valor vem com um selo que diz de onde veio essa área.
 
 ## Endereço
 
@@ -44,7 +44,7 @@ Todas só leem a base do Fechou por Quanto. Nenhuma grava dados nem acessa outro
 
 ## Bairros cobertos
 
-Perdizes, Pompeia, Pinheiros, Vila Madalena, Alto de Pinheiros, Alto da Lapa, Higienópolis, Jardins, Cerqueira César, Itaim Bibi, Moema, Vila Nova Conceição, Brooklin, Campo Belo, República (com Vila Buarque) e Santa Cecília (com Campos Elíseos). Endereço fora desses bairros recebe uma mensagem dizendo que não está na base.
+Perdizes, Pompeia, Pinheiros, Vila Madalena, Alto de Pinheiros, Alto da Lapa, Higienópolis, Jardins, Cerqueira César, Itaim Bibi, Moema, Vila Nova Conceição, Brooklin, Campo Belo, República (com Vila Buarque), Santa Cecília (com Campos Elíseos), Vila Mariana (com Chácara Klabin) e Paraíso. Endereço fora desses bairros recebe uma mensagem dizendo que não está na base.
 
 ## Limites de uso
 
