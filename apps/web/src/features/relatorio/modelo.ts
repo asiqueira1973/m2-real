@@ -28,7 +28,7 @@ type Vizinhanca = Texto & {
 /** O JSON de m2_relatorios.dados (versão 1). */
 export type DadosRelatorio = {
   gerado_em: string;
-  imovel: { endereco: string; bairro: string | null; nome: string | null; ano_construcao: number | null; pavimentos: number | null; unidades: number | null };
+  imovel: { endereco: string; bairro: string | null; nome: string | null; ano_construcao: number | null; pavimentos: number | null; unidades: number | null; autoria?: string; anos?: string };
   avaliacao: {
     planta?: { area_privativa: number; selo: string; quartos: number | null; origem: string };
     avaliacao: Avaliacao;
@@ -307,8 +307,10 @@ export function paginaRelatorio(r: LinhaRelatorio) {
   const a = d.avaliacao.avaliacao;
   const planta = d.avaliacao.planta;
   const imovel = d.imovel;
+  // 11.32: prédio conferido mostra a autoria ("projeto de", nunca "arquiteto") e os anos da obra.
   const fichas = [
-    imovel.ano_construcao ? `Construído em ${imovel.ano_construcao}` : null,
+    imovel.autoria ? `Projeto de ${imovel.autoria}` : null,
+    imovel.anos ? `Construído ${imovel.anos.includes(" a ") ? `de ${imovel.anos}` : `em ${imovel.anos}`}` : imovel.ano_construcao ? `Construído em ${imovel.ano_construcao}` : null,
     imovel.pavimentos ? `${imovel.pavimentos} andares` : null,
     imovel.unidades ? `${numero(imovel.unidades)} apartamentos` : null,
   ].filter((x): x is string => !!x);

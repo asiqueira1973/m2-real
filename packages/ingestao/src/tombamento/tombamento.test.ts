@@ -1,4 +1,4 @@
-// Épico 8.35 (regra 11.32): leitura da camada de bens tombados do GeoSampa e casamento com os prédios.
+// Épico 8.35 (regra 11.33): leitura da camada de bens tombados do GeoSampa e casamento com os prédios.
 import { describe, expect, it } from "vitest";
 import { baseCondominium, layerDate, matchBuildings, readLayer } from "./rotina.js";
 
@@ -26,7 +26,7 @@ const CAMADA = {
   ],
 };
 
-describe("11.32: leitura da camada", () => {
+describe("11.33: leitura da camada", () => {
   it("normaliza: 'não consta', ano 0 e branco viram nulo; situação em branco sai", () => {
     const r = readLayer(CAMADA);
     expect(r.registros.map((x) => x.identificador)).toEqual([101, 102, 103, 104]);
@@ -48,10 +48,12 @@ describe("11.32: leitura da camada", () => {
   it("camada sem feições ou fora do formato: erro antes de mexer no banco", () => {
     expect(() => readLayer({ type: "FeatureCollection", features: [] })).toThrow(/vazia/);
     expect(() => readLayer({ erro: "x" })).toThrow(/formato/);
+    // O WFS corta no limite de feições do servidor: cortada, a carga apagaria tombamentos que existem.
+    expect(() => readLayer({ ...CAMADA, numberMatched: 6410 })).toThrow(/cortada \(5 de 6410/);
   });
 });
 
-describe("11.32: casamento com os prédios", () => {
+describe("11.33: casamento com os prédios", () => {
   it("condomínio da base sem o dígito ('07-8' → '07')", () => {
     expect(baseCondominium("07-8")).toBe("07");
     expect(baseCondominium("01")).toBe("01");

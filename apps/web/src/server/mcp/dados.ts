@@ -3,12 +3,13 @@
  * Leituras paginadas em 1.000 (max_rows do PostgREST corta em silêncio) e sempre por índice.
  */
 import type { M2Client } from "@m2-real/db";
-import { CENSO_RAIO_ENTORNO_M, LOTE_IN_IDS, VIZINHANCA_COMERCIOS_LISTADOS, VIZINHANCA_ESCOLAS_LISTADAS, VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_ESCOLAS_M, VIZINHANCA_RAIO_MERCADOS_M } from "@m2-real/ingestao/regras";
+import { CENSO_RAIO_ENTORNO_M, LOTE_IN_IDS, NOME_PREDIO_MIN_ANUNCIOS, VIZINHANCA_COMERCIOS_LISTADOS, VIZINHANCA_ESCOLAS_LISTADAS, VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_ESCOLAS_M, VIZINHANCA_RAIO_MERCADOS_M } from "@m2-real/ingestao/regras";
 import { monthsBefore } from "@/lib/estatistica";
-import type { Indice } from "./avaliacao";
+import { titleCase, type Indice } from "./avaliacao";
 import type { Candidata, VendaMcp } from "./calculos";
 import type { SomaCenso } from "./entorno";
 import type { OcorrenciasRpc } from "./ocorrencias";
+import type { TombamentoLinha } from "./tombamento";
 import type { VizinhancaRpc } from "./vizinhanca";
 
 const PAGINA = 1000;
@@ -293,8 +294,9 @@ export async function buildingListings(db: M2Client, predioId: string): Promise<
 }
 
 /**
- * Nome do prédio (história, 8.21): o nome de condomínio mais frequente nos anúncios casados com ele.
- * Recebe: os anúncios. Devolve: o nome ou nulo.
+ * Nome do prédio pelos anúncios (história, 8.21; regra 11.32): o nome de condomínio mais frequente nos anúncios
+ * casados com ele, se aparecer em pelo menos NOME_PREDIO_MIN_ANUNCIOS e nenhum outro nome empatar.
+ * Recebe: os anúncios. Devolve: o nome ou nulo (na dúvida, sem nome). O nome conferido vale antes deste.
  */
 export function buildingName(anuncios: readonly Pick<Anuncio, "nome_condominio">[]): string | null {
   const contagem = new Map<string, number>();
@@ -302,7 +304,57 @@ export function buildingName(anuncios: readonly Pick<Anuncio, "nome_condominio">
     const nome = a.nome_condominio?.trim();
     if (nome) contagem.set(nome, (contagem.get(nome) ?? 0) + 1);
   }
-  return [...contagem.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  const [primeiro, segundo] = [...contagem.entries()].sort((a, b) => b[1] - a[1]);
+  // 11.32: um anúncio só já trouxe o nome de outro prédio; empate não diz qual é o certo.
+  if (!primeiro || primeiro[1] < NOME_PREDIO_MIN_ANUNCIOS || (segundo && segundo[1] === primeiro[1])) return null;
+  return primeiro[0];
+}
+
+/** Prédio conferido (regra 11.32): nome, autoria e anos da obra, com a fonte. */
+export type Conferido = { nome: string; autoria: string; ano_inicio: number; ano_fim: number | null; fonte: string };
+
+/** Registro conferido do prédio (11.32). Recebe: cliente e prédio. Devolve: o registro ou nulo. */
+export async function verifiedBuilding(db: M2Client, predioId: string): Promise<Conferido | null> {
+  const { data, error } = await db.from("m2_predios_conferidos").select("nome, autoria, ano_inicio, ano_fim, fonte").eq("predio_id", predioId).maybeSingle();
+  if (error) throw falha("prédio conferido", error);
+  return data && data.nome && data.autoria ? (data as Conferido) : null;
+}
+
+/**
+ * Prédios conferidos com endereço e bairro, para a `sobre` (11.32: buscar por autoria sem ferramenta nova).
+ * Recebe: cliente. Devolve: a lista em ordem de nome (são poucos: bem abaixo do max_rows).
+ */
+export async function verifiedBuildings(db: M2Client) {
+  const { data, error } = await db.from("m2_predios_conferidos")
+    .select("predio_id, nome, autoria, ano_inicio, ano_fim, predio:m2_predios(logradouro, numero, bairro:m2_bairros(nome))").order("nome");
+  if (error) throw falha("prédios conferidos", error);
+  return ((data ?? []) as unknown as (Conferido & { predio_id: string; predio: { logradouro: string; numero: number | null; bairro: { nome: string } | null } | null })[])
+    .filter((c) => c.predio_id && c.nome && c.autoria)
+    .map((c) => ({
+      predio_id: c.predio_id, nome: c.nome,
+      endereco: c.predio ? titleCase(`${c.predio.logradouro}${c.predio.numero ? `, ${c.predio.numero}` : ""}`) : null,
+      bairro: c.predio?.bairro?.nome ?? null, autoria: c.autoria, anos: yearsLabel(c),
+    }));
+}
+
+/** Anos da obra por extenso curto: "1952 a 1959" ou "1957". */
+export function yearsLabel(c: Pick<Conferido, "ano_inicio" | "ano_fim">): string {
+  return c.ano_fim && c.ano_fim !== c.ano_inicio ? `${c.ano_inicio} a ${c.ano_fim}` : String(c.ano_inicio);
+}
+
+/**
+ * Registros de tombamento do prédio na carga ativa (regra 11.33). Recebe: cliente e prédio.
+ * Devolve: { referencia, linhas } ou nulo sem carga ativa.
+ */
+export async function buildingHeritage(db: M2Client, predioId: string): Promise<{ referencia: string | null; linhas: TombamentoLinha[] } | null> {
+  const ativa = await db.from("m2_cargas_vizinhanca").select("carga, referencia").eq("fonte", "tombamento" as never).maybeSingle();
+  if (ativa.error) throw falha("carga do tombamento", ativa.error);
+  if (!ativa.data?.carga) return null;
+  const { data, error } = await db.from("m2_tombamentos_predio")
+    .select("situacao, conpresp_resolucao, conpresp_ano, condephaat_resolucao, condephaat_ano, iphan_resolucao, iphan_ano, link")
+    .eq("carga", ativa.data.carga).eq("predio_id", predioId).order("identificador");
+  if (error) throw falha("tombamento do prédio", error);
+  return { referencia: ativa.data.referencia ?? null, linhas: (data ?? []) as TombamentoLinha[] };
 }
 
 /**

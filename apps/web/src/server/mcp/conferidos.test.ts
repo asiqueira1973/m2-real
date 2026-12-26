@@ -1,4 +1,4 @@
-// Épico 8.35 (regras 11.31 e 11.32): nome, ano e autoria conferidos, tombamento e texto da cobertura.
+// Épico 8.35 (regras 11.32 e 11.33): nome, ano e autoria conferidos, tombamento e texto da cobertura.
 // Reproduz os erros relatados em 26/12/2026: o nome do prédio vinha de um anúncio só (Av. Higienópolis, 938
 // aparecia como "Edifício Califórnia Gardens") e o ano era o do IPTU (Rua Piauí, 428 aparecia com 1970).
 import { describe, expect, it } from "vitest";
@@ -11,7 +11,7 @@ import { heritage, type TombamentoLinha } from "./tombamento";
 const BRETAGNE = { nome: "Edifício Bretagne", autoria: "João Artacho Jurado", ano_inicio: 1952, ano_fim: 1959, fonte: "Prédios de São Paulo (livros)" };
 const agora = new Date("2026-12-26T12:00:00Z");
 
-describe("11.31: nome automático só com anúncios que concordam", () => {
+describe("11.32: nome automático só com anúncios que concordam", () => {
   it("um anúncio só não dá nome ao prédio", () => {
     expect(buildingName([{ nome_condominio: "Edifício Califórnia Gardens" }])).toBeNull();
   });
@@ -24,7 +24,7 @@ describe("11.31: nome automático só com anúncios que concordam", () => {
   });
 });
 
-describe("11.31: história com nome, ano e autoria conferidos", () => {
+describe("11.32: história com nome, ano e autoria conferidos", () => {
   const predio = { nome: "Edifício Califórnia Gardens", endereco: "AVENIDA HIGIENOPOLIS, 938", bairro: "Higienópolis", ano_construcao: 1958, qtd_pavimentos: 9, total_unidades: 37 };
 
   it("o conferido manda no nome, no ano e traz a autoria, sem dizer arquiteto", () => {
@@ -56,7 +56,7 @@ const ESTADUAL_E_MUNICIPAL: TombamentoLinha[] = [{
 }];
 const REFERENCIA = "GeoSampa, camada de bens tombados (dados de 14/12/2026)";
 
-describe("11.32: tombamento", () => {
+describe("11.33: tombamento", () => {
   it("tombado: órgãos, resolução, ano, link, fonte e a frase", () => {
     const t = heritage(ESTADUAL_E_MUNICIPAL, REFERENCIA)!;
     expect(t).toMatchObject({

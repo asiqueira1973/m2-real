@@ -39,12 +39,15 @@ export const SELOS_EXPLICADOS = [
 
 export type CoberturaBairro = { bairro_nome: string; vendas_24m: number; pct_cobertura: number; calculado_em: string };
 
+/** Prédio conferido como a `sobre` lista (11.32; épico 8.35). */
+export type PredioConferido = { predio_id: string; nome: string; endereco: string | null; bairro: string | null; autoria: string; anos: string };
+
 /**
- * Conteúdo da ferramenta `sobre`. Recebe: a última foto de cobertura de cada bairro, a data da venda mais recente e se o
- * assistente não pode divulgar o Premium (ChatGPT, 11.30).
+ * Conteúdo da ferramenta `sobre`. Recebe: a última foto de cobertura de cada bairro, a data da venda mais recente, se o
+ * assistente não pode divulgar o Premium (ChatGPT, 11.30) e os prédios conferidos (11.32).
  * Devolve: o texto estruturado (o envelope da 13.2 é acrescentado por runTool).
  */
-export function aboutPayload(cobertura: readonly CoberturaBairro[], vendaMaisRecente: string | null, semVenda = false) {
+export function aboutPayload(cobertura: readonly CoberturaBairro[], vendaMaisRecente: string | null, semVenda = false, conferidos: readonly PredioConferido[] = []) {
   return {
     o_que_e: "O Fechou por Quanto mostra por quanto os apartamentos foram realmente vendidos, prédio a prédio, com o m² calculado sobre a área privativa (a do anúncio), e não sobre a área do IPTU.",
     atualizacao: {
@@ -75,6 +78,10 @@ export function aboutPayload(cobertura: readonly CoberturaBairro[], vendaMaisRec
       { fonte: "CNPJ da Receita Federal", uso: `Mercados a até ${VIZINHANCA_RAIO_MERCADOS_M} m e, a até ${VIZINHANCA_RAIO_COMERCIO_M} m do prédio, padarias, farmácias, restaurantes e bares, academias, papelarias, bancas de jornal, açougues, pet shops, veterinários, lavanderias, salões de beleza, chaveiros, clínicas, laboratórios, postos de combustível e agências bancárias, com empresa ativa, pelo CNAE principal, com o nome fantasia dos mais próximos (MEI e firma de uma pessoa só entram só na contagem). Atualizado todo mês. Empresa ativa não quer dizer loja aberta hoje.` },
       // 8.24 (11.28): só contagens, período e fonte, com a mediana do bairro para comparar.
       { fonte: "Boletins de ocorrência da SSP-SP", uso: `Roubos, furtos, roubos e furtos de veículo e de celular registrados a até ${OCORRENCIAS_RAIO_M} m do prédio nos últimos ${OCORRENCIAS_JANELA_MESES} meses publicados, com a mediana dos prédios do mesmo bairro para comparar. Atualizado todo mês. São ocorrências registradas, não todas as que aconteceram.` },
+      // 8.35 (11.33): tombamento pela camada do GeoSampa; sem registro, a resposta não diz nada.
+      { fonte: "Bens tombados (GeoSampa)", uso: "Se o prédio é tombado ou tem processo de tombamento aberto, com o órgão (Conpresp, Condephaat ou Iphan), a resolução, o ano e o link. Atualizado todo mês. A camada pode não ter todos os bens: sem registro, não quer dizer que o prédio não seja tombado." },
+      // 8.35 (11.32): nome, autoria e anos da obra de prédios conhecidos.
+      { fonte: "Prédios de São Paulo (livros)", uso: "Nome, autoria do projeto e anos da obra de prédios conhecidos, no lugar do nome dos anúncios e do ano do IPTU (que registra reformas e regularizações)." },
     ],
     metodo: [
       "As unidades do IPTU com o mesmo setor, quadra e condomínio formam o prédio; unidades de área parecida formam uma planta.",
@@ -86,7 +93,11 @@ export function aboutPayload(cobertura: readonly CoberturaBairro[], vendaMaisRec
     ],
     selos: SELOS_EXPLICADOS,
     cobertura_atual: cobertura.map((c) => ({ bairro: c.bairro_nome, vendas_24m: c.vendas_24m, pct_cobertura: Number(c.pct_cobertura), calculado_em: c.calculado_em })),
-    cobertura_explicada: "pct_cobertura = parte das vendas dos últimos 24 meses do bairro com selo Estimada ou melhor (ou seja, com m² privativo calculado).",
+    // 8.35: a conta (calibracao/cobertura.ts) soma só Confirmada e Calibrada; o texto antigo dizia "Estimada ou melhor".
+    cobertura_explicada: "pct_cobertura = parte das vendas dos últimos 24 meses com área conferida (selo Confirmada ou Calibrada). As vendas com selo Indicativa ou Estimada também têm m², mas não entram nesta conta.",
+    // 8.35 (11.32): prédios com nome, autoria e anos conferidos, para perguntas por autor sem ferramenta nova.
+    predios_conferidos: conferidos,
+    predios_conferidos_explicado: "Prédios com nome, autoria do projeto e anos da obra conferidos em livros (fonte em cada ficha). As vendas de cada um saem da vendas_predio, pelo predio_id.",
     ferramentas: {
       buscar_predio: "Acha o prédio pelo endereço; o predio_id dele é a entrada das outras ferramentas.",
       ficha_predio: "Plantas, áreas e selos de um prédio, com a história, o entorno (Censo 2022), as escolas e o comércio e as ocorrências registradas por perto.",

@@ -71,7 +71,8 @@ ALTER TYPE "public"."m2_fonte_dado" OWNER TO "postgres";
 CREATE TYPE "public"."m2_fonte_vizinhanca" AS ENUM (
     'escolas',
     'comercios',
-    'ocorrencias'
+    'ocorrencias',
+    'tombamento'
 );
 
 
@@ -259,9 +260,15 @@ begin
   elsif p_fonte::text = 'comercios' then
     with alvo as (select id from public.m2_comercios where carga <> v_ativa limit p_limite)
     delete from public.m2_comercios c using alvo where c.id = alvo.id;
-  else
+  elsif p_fonte::text = 'ocorrencias' then
     with alvo as (select carga, predio_id from public.m2_ocorrencias_predio where carga <> v_ativa limit p_limite)
     delete from public.m2_ocorrencias_predio o using alvo where o.carga = alvo.carga and o.predio_id = alvo.predio_id;
+  elsif p_fonte::text = 'tombamento' then
+    with alvo as (select carga, predio_id, identificador from public.m2_tombamentos_predio where carga <> v_ativa limit p_limite)
+    delete from public.m2_tombamentos_predio t using alvo
+     where t.carga = alvo.carga and t.predio_id = alvo.predio_id and t.identificador = alvo.identificador;
+  else
+    raise exception 'Fonte % sem tabela de carga.', p_fonte;
   end if;
   get diagnostics v_apagadas = row_count;
   return v_apagadas;
@@ -425,13 +432,17 @@ CREATE OR REPLACE FUNCTION "public"."m2_ativar_carga_vizinhanca"("p_fonte" "publ
 declare
   v_linhas integer;
 begin
-  -- Comparação pelo texto: o valor 'ocorrencias' nasce nesta migration (11.28).
+  -- Comparação pelo texto: o valor 'tombamento' nasce nesta migration (11.32).
   if p_fonte::text = 'escolas' then
     select count(*) into v_linhas from public.m2_escolas where carga = p_carga;
   elsif p_fonte::text = 'comercios' then
     select count(*) into v_linhas from public.m2_comercios where carga = p_carga;
-  else
+  elsif p_fonte::text = 'ocorrencias' then
     select count(*) into v_linhas from public.m2_ocorrencias_predio where carga = p_carga;
+  elsif p_fonte::text = 'tombamento' then
+    select count(*) into v_linhas from public.m2_tombamentos_predio where carga = p_carga;
+  else
+    raise exception 'Fonte % sem tabela de carga.', p_fonte;
   end if;
   if v_linhas = 0 then
     raise exception 'Carga % de % sem linhas: a carga ativa não foi trocada.', p_carga, p_fonte;
@@ -2460,6 +2471,30 @@ COMMENT ON COLUMN "public"."m2_predios"."censo_metodo" IS 'Épico 8.22 / regra 1
 
 
 
+CREATE TABLE IF NOT EXISTS "public"."m2_predios_conferidos" (
+    "predio_id" "uuid" NOT NULL,
+    "nome" "text" NOT NULL,
+    "autoria" "text" NOT NULL,
+    "ano_inicio" integer NOT NULL,
+    "ano_fim" integer,
+    "fonte" "text" NOT NULL,
+    "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "atualizado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "m2_predios_conferidos_ano_inicio_check" CHECK ((("ano_inicio" >= 1800) AND ("ano_inicio" <= 2100))),
+    CONSTRAINT "m2_predios_conferidos_autoria_check" CHECK (("btrim"("autoria") <> ''::"text")),
+    CONSTRAINT "m2_predios_conferidos_check" CHECK (((("ano_fim" >= 1800) AND ("ano_fim" <= 2100)) AND ("ano_fim" >= "ano_inicio"))),
+    CONSTRAINT "m2_predios_conferidos_fonte_check" CHECK (("btrim"("fonte") <> ''::"text")),
+    CONSTRAINT "m2_predios_conferidos_nome_check" CHECK (("btrim"("nome") <> ''::"text"))
+);
+
+
+ALTER TABLE "public"."m2_predios_conferidos" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."m2_predios_conferidos" IS 'Nome, autoria e anos da obra conferidos em fonte citada; valem no lugar do nome dos anúncios e do ano do IPTU na ficha, na história e no relatório (regra 11.31; épico 8.35).';
+
+
+
 CREATE TABLE IF NOT EXISTS "public"."m2_relatorios" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "codigo" "text" NOT NULL,
@@ -2517,6 +2552,33 @@ ALTER TABLE "public"."m2_tokens_mcp" OWNER TO "postgres";
 
 
 COMMENT ON COLUMN "public"."m2_tokens_mcp"."ui_cliente" IS 'Se o assistente deste token mostra formulário (MCP Apps): sim, nao ou nulo (8.26).';
+
+
+
+CREATE TABLE IF NOT EXISTS "public"."m2_tombamentos_predio" (
+    "carga" "uuid" NOT NULL,
+    "predio_id" "uuid" NOT NULL,
+    "identificador" integer NOT NULL,
+    "situacao" "text" NOT NULL,
+    "conpresp_resolucao" "text",
+    "conpresp_ano" integer,
+    "condephaat_resolucao" "text",
+    "condephaat_ano" integer,
+    "iphan_resolucao" "text",
+    "iphan_ano" integer,
+    "link" "text",
+    "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "m2_tombamentos_predio_condephaat_ano_check" CHECK ((("condephaat_ano" >= 1900) AND ("condephaat_ano" <= 2100))),
+    CONSTRAINT "m2_tombamentos_predio_conpresp_ano_check" CHECK ((("conpresp_ano" >= 1900) AND ("conpresp_ano" <= 2100))),
+    CONSTRAINT "m2_tombamentos_predio_iphan_ano_check" CHECK ((("iphan_ano" >= 1900) AND ("iphan_ano" <= 2100))),
+    CONSTRAINT "m2_tombamentos_predio_situacao_check" CHECK (("situacao" = ANY (ARRAY['TOMBADO'::"text", 'APT'::"text", 'APT / ESTUDO'::"text"])))
+);
+
+
+ALTER TABLE "public"."m2_tombamentos_predio" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."m2_tombamentos_predio" IS 'Registros da camada de bens tombados do GeoSampa que casam com o prédio por setor, quadra e condomínio (regra 11.32; épico 8.35).';
 
 
 
@@ -2908,6 +2970,11 @@ ALTER TABLE ONLY "public"."m2_predios"
 
 
 
+ALTER TABLE ONLY "public"."m2_predios_conferidos"
+    ADD CONSTRAINT "m2_predios_conferidos_pkey" PRIMARY KEY ("predio_id");
+
+
+
 ALTER TABLE ONLY "public"."m2_predios"
     ADD CONSTRAINT "m2_predios_pkey" PRIMARY KEY ("id");
 
@@ -2935,6 +3002,11 @@ ALTER TABLE ONLY "public"."m2_tokens_mcp"
 
 ALTER TABLE ONLY "public"."m2_tokens_mcp"
     ADD CONSTRAINT "m2_tokens_mcp_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."m2_tombamentos_predio"
+    ADD CONSTRAINT "m2_tombamentos_predio_pkey" PRIMARY KEY ("carga", "predio_id", "identificador");
 
 
 
@@ -3134,6 +3206,10 @@ CREATE INDEX "m2_tokens_mcp_oauth_cliente_idx" ON "public"."m2_tokens_mcp" USING
 
 
 
+CREATE INDEX "m2_tombamentos_predio_predio" ON "public"."m2_tombamentos_predio" USING "btree" ("predio_id");
+
+
+
 CREATE INDEX "m2_transacoes_bairro_data_idx" ON "public"."m2_transacoes" USING "btree" ("bairro_id", "data_transacao");
 
 
@@ -3259,6 +3335,10 @@ CREATE OR REPLACE TRIGGER "m2_plantas_atualizado_em" BEFORE UPDATE ON "public"."
 
 
 CREATE OR REPLACE TRIGGER "m2_predios_atualizado_em" BEFORE UPDATE ON "public"."m2_predios" FOR EACH ROW EXECUTE FUNCTION "public"."m2_atualizar_atualizado_em"();
+
+
+
+CREATE OR REPLACE TRIGGER "m2_predios_conferidos_atualizado_em" BEFORE UPDATE ON "public"."m2_predios_conferidos" FOR EACH ROW EXECUTE FUNCTION "public"."m2_atualizar_atualizado_em"();
 
 
 
@@ -3394,6 +3474,11 @@ ALTER TABLE ONLY "public"."m2_predios"
 
 
 
+ALTER TABLE ONLY "public"."m2_predios_conferidos"
+    ADD CONSTRAINT "m2_predios_conferidos_predio_id_fkey" FOREIGN KEY ("predio_id") REFERENCES "public"."m2_predios"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."m2_relatorios"
     ADD CONSTRAINT "m2_relatorios_cliente_id_fkey" FOREIGN KEY ("cliente_id") REFERENCES "public"."m2_clientes"("id");
 
@@ -3421,6 +3506,11 @@ ALTER TABLE ONLY "public"."m2_tokens_mcp"
 
 ALTER TABLE ONLY "public"."m2_tokens_mcp"
     ADD CONSTRAINT "m2_tokens_mcp_oauth_cliente_id_fkey" FOREIGN KEY ("oauth_cliente_id") REFERENCES "public"."m2_oauth_clientes"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."m2_tombamentos_predio"
+    ADD CONSTRAINT "m2_tombamentos_predio_predio_id_fkey" FOREIGN KEY ("predio_id") REFERENCES "public"."m2_predios"("id") ON DELETE CASCADE;
 
 
 
@@ -3627,6 +3717,13 @@ CREATE POLICY "m2_plantas_leitura_admin" ON "public"."m2_plantas" FOR SELECT TO 
 ALTER TABLE "public"."m2_predios" ENABLE ROW LEVEL SECURITY;
 
 
+ALTER TABLE "public"."m2_predios_conferidos" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "m2_predios_conferidos_leitura_admin" ON "public"."m2_predios_conferidos" FOR SELECT TO "authenticated" USING (( SELECT "public"."m2_eh_admin"() AS "m2_eh_admin"));
+
+
+
 CREATE POLICY "m2_predios_leitura_admin" ON "public"."m2_predios" FOR SELECT TO "authenticated" USING (( SELECT "public"."m2_eh_admin"() AS "m2_eh_admin"));
 
 
@@ -3638,6 +3735,13 @@ ALTER TABLE "public"."m2_testes_site" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."m2_tokens_mcp" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."m2_tombamentos_predio" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "m2_tombamentos_predio_leitura_admin" ON "public"."m2_tombamentos_predio" FOR SELECT TO "authenticated" USING (( SELECT "public"."m2_eh_admin"() AS "m2_eh_admin"));
+
 
 
 ALTER TABLE "public"."m2_transacoes" ENABLE ROW LEVEL SECURITY;
@@ -4096,6 +4200,11 @@ GRANT SELECT ON TABLE "public"."m2_predios" TO "authenticated";
 
 
 
+GRANT ALL ON TABLE "public"."m2_predios_conferidos" TO "service_role";
+GRANT SELECT ON TABLE "public"."m2_predios_conferidos" TO "authenticated";
+
+
+
 GRANT ALL ON TABLE "public"."m2_relatorios" TO "service_role";
 
 
@@ -4105,6 +4214,11 @@ GRANT ALL ON TABLE "public"."m2_testes_site" TO "service_role";
 
 
 GRANT ALL ON TABLE "public"."m2_tokens_mcp" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."m2_tombamentos_predio" TO "service_role";
+GRANT SELECT ON TABLE "public"."m2_tombamentos_predio" TO "authenticated";
 
 
 

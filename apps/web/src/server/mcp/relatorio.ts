@@ -273,8 +273,9 @@ export async function fotoDosDados(db: M2Client, d: DadosRelatorio, ctx: Context
   const plantaUsada = d.planta_id ?? b.plantas.find((pl) => pl.area_privativa !== null && pl.area_privativa === areaUsada)?.id ?? null;
   // Regra 11.29: da mesma planta primeiro (quando conhecida), depois as outras do prédio; cada grupo da mais recente.
   const ordenadas = [...vendas].sort((x, y) => Number(y.planta_id === plantaUsada && !!plantaUsada) - Number(x.planta_id === plantaUsada && !!plantaUsada) || y.data.localeCompare(x.data));
-  const { resumo_whatsapp: _w, calibracao: _c, vendas_base: _v, historia, liquidez, entorno, vizinhanca, ocorrencias, ...nucleo } = aval as Record<string, unknown> & {
+  const { resumo_whatsapp: _w, calibracao: _c, vendas_base: _v, historia, liquidez, entorno, vizinhanca, ocorrencias, conferido, ...nucleo } = aval as Record<string, unknown> & {
     historia?: { texto?: string } & Record<string, unknown>; entorno?: { texto?: string }; vizinhanca?: { texto?: string }; ocorrencias?: { texto?: string };
+    conferido?: { autoria: string; anos: string };
   };
   // A história do MCP termina com os parágrafos do entorno, da vizinhança e das ocorrências; no relatório eles são
   // capítulos próprios, então saem da história aqui (e um capítulo desmarcado não sobra escondido nela).
@@ -291,7 +292,12 @@ export async function fotoDosDados(db: M2Client, d: DadosRelatorio, ctx: Context
   };
   return withSealLabels({
     gerado_em: agora.toISOString(),
-    imovel: { predio_id: b.predio.id, endereco: titleCase(b.predio.endereco), bairro: b.predio.bairro, nome: aval.nome ?? null, ano_construcao: b.predio.ano_construcao, pavimentos: b.predio.qtd_pavimentos, unidades: b.predio.total_unidades },
+    // 11.32: com o prédio conferido, o ano da obra e a autoria valem no lugar do ano do IPTU.
+    imovel: {
+      predio_id: b.predio.id, endereco: titleCase(b.predio.endereco), bairro: b.predio.bairro, nome: aval.nome ?? null,
+      ano_construcao: (aval.ano_construcao as number | undefined) ?? b.predio.ano_construcao, pavimentos: b.predio.qtd_pavimentos, unidades: b.predio.total_unidades,
+      ...(conferido ? { autoria: conferido.autoria, anos: conferido.anos } : {}),
+    },
     avaliacao,
     vendas_predio: !d.incluir_vendas ? null : {
       meses: MCP_VENDAS_MESES_PADRAO, total: vendas.length, mediana: (vendasPredio as { mediana?: unknown }).mediana ?? null,
