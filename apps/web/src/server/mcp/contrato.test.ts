@@ -19,6 +19,7 @@ vi.mock("@m2-real/db/server", () => ({
 }));
 
 const { mcpHandler } = await import("./handler");
+const { BAIRROS_COBERTOS } = await import("@m2-real/ingestao/bairros");
 
 const pedido = (id: number, method: string, params: Record<string, unknown> = {}) => new Request("http://localhost/api/mcp", {
   method: "POST",
@@ -59,5 +60,15 @@ describe("contrato do MCP (o que pede reconectar)", () => {
       chave_sem_conta: await foto({ id: "t", m2_clientes: { bloqueado_em: null }, cliente_id: null, ui_cliente: null }),
     };
     await expect(`${JSON.stringify(contrato, null, 2)}\n`).toMatchFileSnapshot("./__contrato__/mcp.json");
+  });
+
+  // 8.33 (decisão do usuário, 26/12/2026: "não tenho como avisar as pessoas" que precisam reconectar): bairro novo
+  // não pode mexer no contrato. A lista e a contagem ficam só nas respostas (sobre, m2_bairro, "fora da cobertura").
+  it("a lista de bairros e a contagem ficam fora do contrato (8.33)", async () => {
+    const texto = JSON.stringify(await foto({ id: "t", m2_clientes: { bloqueado_em: null, email: "a@exemplo.com" }, cliente_id: "c1", ui_cliente: "sim" }));
+    const exemplos = ["pinheiros", "vila-madalena"]; // os dois exemplos de slug da descrição do campo bairro
+    const presentes = BAIRROS_COBERTOS.filter((b) => !exemplos.includes(b.slug) && (texto.includes(`"${b.slug}"`) || texto.includes(b.nome)));
+    expect(presentes.map((b) => b.slug)).toEqual([]);
+    expect(texto).not.toMatch(new RegExp(`\\b${BAIRROS_COBERTOS.length} bairros`));
   });
 });

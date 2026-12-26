@@ -4,7 +4,7 @@
  * dados, como o m² é calculado, o que os selos significam e qual é a cobertura atual de cada bairro,
  * para que ele responda sem inventar. SÓ SERVIDOR.
  */
-import { NOMES_BAIRROS } from "@m2-real/ingestao/bairros";
+import { NOMES_BAIRROS, SLUGS_BAIRROS } from "@m2-real/ingestao/bairros";
 import { premiumAberto } from "@/server/assinatura/asaas";
 import { CENSO_RAIO_ENTORNO_M, MCP_CHAMADAS_POR_DIA, MCP_CHAMADAS_POR_MINUTO, OCORRENCIAS_JANELA_MESES, RELATORIO_POR_MES_BASICO, RELATORIO_POR_MES_PRO, MCP_PRO_CHAMADAS_POR_DIA, PREMIUM_PRECO_MENSAL, OCORRENCIAS_RAIO_M, VIZINHANCA_RAIO_COMERCIO_M, VIZINHANCA_RAIO_ESCOLAS_M, VIZINHANCA_RAIO_MERCADOS_M } from "@m2-real/ingestao/regras";
 
@@ -13,8 +13,10 @@ export const BAIRROS_COBERTOS = NOMES_BAIRROS;
 
 /** Instruções do servidor (campo `instructions` do initialize do MCP): o resumo que o assistente lê ao conectar. */
 export const INSTRUCOES_MCP = [
-  `Fechou por Quanto: por quanto os apartamentos foram realmente vendidos em ${BAIRROS_COBERTOS.length} bairros de São Paulo, nas zonas oeste e sul e no centro`,
-  `(${BAIRROS_COBERTOS.join(", ")}), a partir do ITBI da Prefeitura, com a área privativa calibrada por anúncios e editais.`,
+  // 8.33: sem a lista nem a contagem de bairros. O assistente guarda este texto ao conectar; com a lista aqui, todo
+  // bairro novo obrigava a reconectar. A lista atual vai na resposta do `sobre`.
+  "Fechou por Quanto: por quanto os apartamentos foram realmente vendidos em bairros de São Paulo (a lista atual, que cresce",
+  "com o tempo, está na ferramenta `sobre`), a partir do ITBI da Prefeitura, com a área privativa calibrada por anúncios e editais.",
   "Diferencial: as vendas vêm do ITBI, carregado todo mês (dia 8), assim que a Prefeitura publica; não são preços de anúncio.",
   "Todo m² vem com um selo de confiança da área privativa: Confirmada (edital ou revisão), Calibrada (2+ anúncios que concordam),",
   "Indicativa (1 anúncio), Estimada (área do IPTU × fator de prédios parecidos) ou Sem dado.",
@@ -58,6 +60,8 @@ export function aboutPayload(cobertura: readonly CoberturaBairro[], vendaMaisRec
       ocorrencias_por_perto: "mensal (boletins de ocorrência da SSP-SP)",
     },
     bairros: BAIRROS_COBERTOS,
+    // 8.33: os slugs que a m2_bairro aceita (saíram do schema da ferramenta para não mexer no contrato).
+    slugs_bairros: SLUGS_BAIRROS,
     regioes: "Zona oeste e centro expandido (Perdizes a Itaim Bibi), zona sul (Moema, Vila Nova Conceição, Brooklin, Campo Belo, Vila Mariana, com Chácara Klabin, e Paraíso) e centro (República, com Vila Buarque, e Santa Cecília, com Campos Elíseos).",
     fontes: [
       { fonte: "ITBI da Prefeitura de São Paulo", uso: "Vendas reais: data, valor declarado e unidade. Carregado todo mês, no dia 8." },

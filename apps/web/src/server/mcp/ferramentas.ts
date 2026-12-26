@@ -60,14 +60,18 @@ export { SLUGS_BAIRROS };
 /** Schemas de entrada (zod) da 13.2. */
 export const ESQUEMAS = {
   sobre: z.object({}),
-  buscar_predio: z.object({ endereco: z.string().min(MCP_ENDERECO_MIN).max(MCP_ENDERECO_MAX).describe("Endereço livre, ex.: 'Rua Caiubi, 324'") }),
+  buscar_predio: z.object({ endereco: z.string().min(MCP_ENDERECO_MIN).max(MCP_ENDERECO_MAX).describe("Endereço livre, ex.: 'Rua Oscar Freire, 1375'") }),
   ficha_predio: z.object({ predio_id: z.uuid().describe("id devolvido por buscar_predio") }),
   vendas_predio: z.object({
     predio_id: z.uuid().describe("id devolvido por buscar_predio"),
     meses: z.number().int().min(1).max(MCP_VENDAS_MESES_MAX).default(MCP_VENDAS_MESES_PADRAO).describe("Janela em meses (padrão 36)"),
   }),
   m2_bairro: z.object({
-    bairro: z.enum(SLUGS_BAIRROS).describe("Bairro coberto, em slug (ex.: pinheiros, vila-madalena)"),
+    // 8.33: texto livre conferido aqui, e não enum: com o enum, todo bairro novo mudava o schema guardado pelo
+    // assistente e obrigava a reconectar. O JSON Schema não leva o refine; a resposta de erro lista os slugs atuais.
+    bairro: z.string().refine((s) => (SLUGS_BAIRROS as readonly string[]).includes(s), {
+      error: () => `Bairro fora da cobertura. Os aceitos hoje são: ${SLUGS_BAIRROS.join(", ")}.`,
+    }).describe("Bairro coberto, em slug (ex.: pinheiros, vila-madalena); a lista atual está na ferramenta sobre"),
     meses: z.number().int().min(1).max(MCP_BAIRRO_MESES_MAX).default(MCP_BAIRRO_MESES_PADRAO).describe("Janela em meses (padrão 24)"),
     quartos: z.number().int().min(0).optional().describe("Só plantas com este número de quartos (quando conhecido)"),
   }),
