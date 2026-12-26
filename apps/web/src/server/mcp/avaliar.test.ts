@@ -40,7 +40,7 @@ const vendas = [venda(mesesAtras(2), 1_750_000), venda(mesesAtras(8), 1_720_000)
 const cobertura = [{ bairro_nome: "Alto da Lapa", vendas_24m: 919, pct_cobertura: 2.3, calculado_em: hoje.toISOString() }, { bairro_nome: "Perdizes", vendas_24m: 3135, pct_cobertura: 3.4, calculado_em: hoje.toISOString() }];
 const tabelas = {
   m2_execucoes_ingestao: execucoes, m2_predios: [predio], m2_plantas: [planta], m2_vendas_consolidadas: vendas,
-  m2_unidades: [{ complemento: "AP 94 E DEP 17", planta_id: "pl1" }], m2_anuncios: [ // 11.31 (8.35): o nome vem de dois anúncios que concordam
+  m2_unidades: [{ complemento: "AP 94 E DEP 17", planta_id: "pl1" }], m2_anuncios: [ // 11.32 (8.35): o nome vem de dois anúncios que concordam
     { nome_condominio: "Edifício 360º", planta_id: "pl1", preco_pedido: null, area_privativa: 133, predio: { bairro_id: 6 } },
     { nome_condominio: "Edifício 360º", planta_id: "pl1", preco_pedido: null, area_privativa: 133, predio: { bairro_id: 6 } },
   ],

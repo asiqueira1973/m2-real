@@ -292,11 +292,11 @@ export async function fotoDosDados(db: M2Client, d: DadosRelatorio, ctx: Context
   };
   return withSealLabels({
     gerado_em: agora.toISOString(),
-    // 11.32: com o prédio conferido, o ano da obra e a autoria valem no lugar do ano do IPTU.
+    // 11.32: com o prédio conferido, o ano da obra e a autoria valem no lugar do ano do IPTU, que vai ao lado.
     imovel: {
       predio_id: b.predio.id, endereco: titleCase(b.predio.endereco), bairro: b.predio.bairro, nome: aval.nome ?? null,
       ano_construcao: (aval.ano_construcao as number | undefined) ?? b.predio.ano_construcao, pavimentos: b.predio.qtd_pavimentos, unidades: b.predio.total_unidades,
-      ...(conferido ? { autoria: conferido.autoria, anos: conferido.anos } : {}),
+      ...(conferido ? { autoria: conferido.autoria, anos: conferido.anos, ano_iptu: b.predio.ano_construcao } : {}),
     },
     avaliacao,
     vendas_predio: !d.incluir_vendas ? null : {

@@ -347,7 +347,7 @@ export function yearsLabel(c: Pick<Conferido, "ano_inicio" | "ano_fim">): string
  * Devolve: { referencia, linhas } ou nulo sem carga ativa.
  */
 export async function buildingHeritage(db: M2Client, predioId: string): Promise<{ referencia: string | null; linhas: TombamentoLinha[] } | null> {
-  const ativa = await db.from("m2_cargas_vizinhanca").select("carga, referencia").eq("fonte", "tombamento" as never).maybeSingle();
+  const ativa = await db.from("m2_cargas_vizinhanca").select("carga, referencia").eq("fonte", "tombamento").maybeSingle();
   if (ativa.error) throw falha("carga do tombamento", ativa.error);
   if (!ativa.data?.carga) return null;
   const { data, error } = await db.from("m2_tombamentos_predio")
