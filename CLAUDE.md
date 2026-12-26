@@ -48,4 +48,5 @@ Os assistentes guardam, ao conectar, as instruções do servidor, a lista de fer
 - Chamadas ao banco e ao Storage em rotina: use `withRetry` / `downloadIfExists` (shared/), porque o limite de 8 s do PostgREST derruba carga sob contenção. Só em operação idempotente.
 - ITBI: leia o .xlsx com `shared/xlsx.ts`, não com o streaming do exceljs (2024 tem workbook.xml no fim do zip). Há abas sem cabeçalho (JAN/OUT-2024) e cabeçalhos deslocados (2021/2022: "ACC" repetido). SQL e CEP vêm como número, sem zeros.
 - Critério de contagem do ITBI (13.289 / 11.355) é de guias de **apartamento** dos 10 bairros originais (antes do 8.14); o banco guarda todas as guias dos 18 bairros.
+- O portal da SSP-SP recusa o GitHub Actions (26/12/2026): a carga de ocorrências baixa pela função `m2-ssp-espelho` do Supabase quando o portal não conecta (8.34). A função está em `supabase/functions/` e se publica com `deploy_edge_function`, não com migration.
 - TypeScript fixado em `~6.0.3`: o `next build` usa a API JS do compilador, que mudou no TS 7 (port nativo).

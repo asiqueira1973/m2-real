@@ -1,7 +1,8 @@
 # Ocorrências registradas perto do prédio (épico 8.24; regra 11.28): TODO MÊS, dia 28, e manual.
 # A SSP-SP atualiza as planilhas do ano corrente por volta do dia 26 (medido: arquivos de 2026 modificados
 # em 26/11/2026, com dados até outubro). Baixa SPDadosCriminais e CelularesSubtraidos do ano corrente e do
-# anterior (a janela de 12 meses cruza a virada do ano) e roda `npm run ingestao -- ocorrencias <pasta>`.
+# anterior (a janela de 12 meses cruza a virada do ano) — direto da SSP ou, se o portal recusar o GitHub, pela
+# função m2-ssp-espelho do Supabase (épico 8.34) — e roda `npm run ingestao -- ocorrencias <pasta>`.
 # A carga nova só vira a ativa no fim (m2_ativar_carga_vizinhanca): se algo falhar, fica a do mês anterior.
 name: ingestao-ocorrencias
 on:
@@ -30,7 +31,21 @@ jobs:
       - name: Baixar as planilhas da SSP-SP
         run: |
           D="$RUNNER_TEMP/ssp"; mkdir -p "$D"
-          baixa() { curl -fsS --retry 4 --retry-delay 20 -o "$D/$2" "$SSP_URL/$1/$2"; }
+          K="$SUPABASE_SERVICE_ROLE_KEY"; SB="$NEXT_PUBLIC_SUPABASE_URL"
+          # 8.34: desde 26/12/2026 o portal recusa os servidores do GitHub. Tenta direto (30 s para conectar) e,
+          # se não der, pede à função m2-ssp-espelho do Supabase, que alcança o portal, uma cópia em partes no
+          # Storage (m2_brutos/ssp/) e junta as partes aqui. Ausente na SSP (404) devolve erro, como o curl direto.
+          espelho() {
+            r=$(curl -sS --max-time 600 -X POST -H "Authorization: Bearer $K" "$SB/functions/v1/m2-ssp-espelho?arquivo=$1/$2") || return 1
+            n=$(jq -r '.partes // empty' <<<"$r"); [ -n "$n" ] || { echo "espelho: $r"; return 1; }
+            rm -f "$D/$2"
+            for i in $(seq 0 $((n - 1))); do
+              curl -fsS --retry 3 -H "apikey: $K" -H "Authorization: Bearer $K" \
+                "$SB/storage/v1/object/m2_brutos/ssp/$2.parte-$(printf %03d "$i")" >> "$D/$2" || { rm -f "$D/$2"; return 1; }
+            done
+            echo "espelho: $2 ($n partes)"
+          }
+          baixa() { curl -fsS --connect-timeout 30 -o "$D/$2" "$SSP_URL/$1/$2" || espelho "$1" "$2"; }
           ANO=$(date -u +%Y)
           # Em janeiro, o arquivo do ano novo pode ainda não existir: aí valem o ano anterior e o de antes dele.
           if baixa spDados "SPDadosCriminais_${ANO}.xlsx"; then
