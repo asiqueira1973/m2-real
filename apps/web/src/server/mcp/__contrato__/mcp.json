@@ -1,6 +1,6 @@
 {
   "conta_com_formulario": {
-    "instrucoes": "Fechou por Quanto: por quanto os apartamentos foram realmente vendidos em 18 bairros de São Paulo, nas zonas oeste e sul e no centro (Perdizes, Pompeia, Pinheiros, Vila Madalena, Alto de Pinheiros, Alto da Lapa, Higienópolis, Jardins, Cerqueira César, Itaim Bibi, Moema, Vila Nova Conceição, Brooklin, Campo Belo, República, Santa Cecília, Vila Mariana, Paraíso), a partir do ITBI da Prefeitura, com a área privativa calibrada por anúncios e editais. Diferencial: as vendas vêm do ITBI, carregado todo mês (dia 8), assim que a Prefeitura publica; não são preços de anúncio. Todo m² vem com um selo de confiança da área privativa: Confirmada (edital ou revisão), Calibrada (2+ anúncios que concordam), Indicativa (1 anúncio), Estimada (área do IPTU × fator de prédios parecidos) ou Sem dado. A ferramenta `sobre` explica o próprio serviço (o que é, bairros, fontes, método, selos, cobertura). A ferramenta `buscar_predio` acha o prédio pelo endereço e devolve o predio_id que as outras ferramentas recebem. A ferramenta `avaliar_apartamento` estima o preço provável de um apartamento, com faixa e confiança, e conta a história do prédio. Com a conta conectada, qualquer pessoa também gera um relatório do imóvel (link com preço provável, vendas registradas e o que há em volta), para si ou, se for corretor, para o cliente, confirmado num formulário ou numa prévia. O selo diz quanto a área privativa é confiável; os valores são os declarados no ITBI, e a estimativa de preço não é laudo.",
+    "instrucoes": "Fechou por Quanto: por quanto os apartamentos foram realmente vendidos em bairros de São Paulo (a lista atual, que cresce com o tempo, está na ferramenta `sobre`), a partir do ITBI da Prefeitura, com a área privativa calibrada por anúncios e editais. Diferencial: as vendas vêm do ITBI, carregado todo mês (dia 8), assim que a Prefeitura publica; não são preços de anúncio. Todo m² vem com um selo de confiança da área privativa: Confirmada (edital ou revisão), Calibrada (2+ anúncios que concordam), Indicativa (1 anúncio), Estimada (área do IPTU × fator de prédios parecidos) ou Sem dado. A ferramenta `sobre` explica o próprio serviço (o que é, bairros, fontes, método, selos, cobertura). A ferramenta `buscar_predio` acha o prédio pelo endereço e devolve o predio_id que as outras ferramentas recebem. A ferramenta `avaliar_apartamento` estima o preço provável de um apartamento, com faixa e confiança, e conta a história do prédio. Com a conta conectada, qualquer pessoa também gera um relatório do imóvel (link com preço provável, vendas registradas e o que há em volta), para si ou, se for corretor, para o cliente, confirmado num formulário ou numa prévia. O selo diz quanto a área privativa é confiável; os valores são os declarados no ITBI, e a estimativa de preço não é laudo.",
     "ferramentas": [
       {
         "name": "abrir_formulario_relatorio",
@@ -158,7 +158,7 @@
               "type": "string",
               "minLength": 3,
               "maxLength": 200,
-              "description": "Endereço livre, ex.: 'Rua Caiubi, 324'"
+              "description": "Endereço livre, ex.: 'Rua Oscar Freire, 1375'"
             }
           },
           "required": [
@@ -279,27 +279,7 @@
           "properties": {
             "bairro": {
               "type": "string",
-              "enum": [
-                "perdizes",
-                "pompeia",
-                "pinheiros",
-                "vila-madalena",
-                "alto-de-pinheiros",
-                "alto-da-lapa",
-                "higienopolis",
-                "jardins",
-                "cerqueira-cesar",
-                "itaim-bibi",
-                "moema",
-                "vila-nova-conceicao",
-                "brooklin",
-                "campo-belo",
-                "republica",
-                "santa-cecilia",
-                "vila-mariana",
-                "paraiso"
-              ],
-              "description": "Bairro coberto, em slug (ex.: pinheiros, vila-madalena)"
+              "description": "Bairro coberto, em slug (ex.: pinheiros, vila-madalena); a lista atual está na ferramenta sobre"
             },
             "meses": {
               "default": 24,
@@ -634,7 +614,7 @@
     ]
   },
   "conta_sem_formulario": {
-    "instrucoes": "Fechou por Quanto: por quanto os apartamentos foram realmente vendidos em 18 bairros de São Paulo, nas zonas oeste e sul e no centro (Perdizes, Pompeia, Pinheiros, Vila Madalena, Alto de Pinheiros, Alto da Lapa, Higienópolis, Jardins, Cerqueira César, Itaim Bibi, Moema, Vila Nova Conceição, Brooklin, Campo Belo, República, Santa Cecília, Vila Mariana, Paraíso), a partir do ITBI da Prefeitura, com a área privativa calibrada por anúncios e editais. Diferencial: as vendas vêm do ITBI, carregado todo mês (dia 8), assim que a Prefeitura publica; não são preços de anúncio. Todo m² vem com um selo de confiança da área privativa: Confirmada (edital ou revisão), Calibrada (2+ anúncios que concordam), Indicativa (1 anúncio), Estimada (área do IPTU × fator de prédios parecidos) ou Sem dado. A ferramenta `sobre` explica o próprio serviço (o que é, bairros, fontes, método, selos, cobertura). A ferramenta `buscar_predio` acha o prédio pelo endereço e devolve o predio_id que as outras ferramentas recebem. A ferramenta `avaliar_apartamento` estima o preço provável de um apartamento, com faixa e confiança, e conta a história do prédio. Com a conta conectada, qualquer pessoa também gera um relatório do imóvel (link com preço provável, vendas registradas e o que há em volta), para si ou, se for corretor, para o cliente, confirmado num formulário ou numa prévia. O selo diz quanto a área privativa é confiável; os valores são os declarados no ITBI, e a estimativa de preço não é laudo.",
+    "instrucoes": "Fechou por Quanto: por quanto os apartamentos foram realmente vendidos em bairros de São Paulo (a lista atual, que cresce com o tempo, está na ferramenta `sobre`), a partir do ITBI da Prefeitura, com a área privativa calibrada por anúncios e editais. Diferencial: as vendas vêm do ITBI, carregado todo mês (dia 8), assim que a Prefeitura publica; não são preços de anúncio. Todo m² vem com um selo de confiança da área privativa: Confirmada (edital ou revisão), Calibrada (2+ anúncios que concordam), Indicativa (1 anúncio), Estimada (área do IPTU × fator de prédios parecidos) ou Sem dado. A ferramenta `sobre` explica o próprio serviço (o que é, bairros, fontes, método, selos, cobertura). A ferramenta `buscar_predio` acha o prédio pelo endereço e devolve o predio_id que as outras ferramentas recebem. A ferramenta `avaliar_apartamento` estima o preço provável de um apartamento, com faixa e confiança, e conta a história do prédio. Com a conta conectada, qualquer pessoa também gera um relatório do imóvel (link com preço provável, vendas registradas e o que há em volta), para si ou, se for corretor, para o cliente, confirmado num formulário ou numa prévia. O selo diz quanto a área privativa é confiável; os valores são os declarados no ITBI, e a estimativa de preço não é laudo.",
     "ferramentas": [
       {
         "name": "apagar_relatorio",
@@ -734,7 +714,7 @@
               "type": "string",
               "minLength": 3,
               "maxLength": 200,
-              "description": "Endereço livre, ex.: 'Rua Caiubi, 324'"
+              "description": "Endereço livre, ex.: 'Rua Oscar Freire, 1375'"
             }
           },
           "required": [
@@ -855,27 +835,7 @@
           "properties": {
             "bairro": {
               "type": "string",
-              "enum": [
-                "perdizes",
-                "pompeia",
-                "pinheiros",
-                "vila-madalena",
-                "alto-de-pinheiros",
-                "alto-da-lapa",
-                "higienopolis",
-                "jardins",
-                "cerqueira-cesar",
-                "itaim-bibi",
-                "moema",
-                "vila-nova-conceicao",
-                "brooklin",
-                "campo-belo",
-                "republica",
-                "santa-cecilia",
-                "vila-mariana",
-                "paraiso"
-              ],
-              "description": "Bairro coberto, em slug (ex.: pinheiros, vila-madalena)"
+              "description": "Bairro coberto, em slug (ex.: pinheiros, vila-madalena); a lista atual está na ferramenta sobre"
             },
             "meses": {
               "default": 24,
@@ -1135,7 +1095,7 @@
     ]
   },
   "chave_sem_conta": {
-    "instrucoes": "Fechou por Quanto: por quanto os apartamentos foram realmente vendidos em 18 bairros de São Paulo, nas zonas oeste e sul e no centro (Perdizes, Pompeia, Pinheiros, Vila Madalena, Alto de Pinheiros, Alto da Lapa, Higienópolis, Jardins, Cerqueira César, Itaim Bibi, Moema, Vila Nova Conceição, Brooklin, Campo Belo, República, Santa Cecília, Vila Mariana, Paraíso), a partir do ITBI da Prefeitura, com a área privativa calibrada por anúncios e editais. Diferencial: as vendas vêm do ITBI, carregado todo mês (dia 8), assim que a Prefeitura publica; não são preços de anúncio. Todo m² vem com um selo de confiança da área privativa: Confirmada (edital ou revisão), Calibrada (2+ anúncios que concordam), Indicativa (1 anúncio), Estimada (área do IPTU × fator de prédios parecidos) ou Sem dado. A ferramenta `sobre` explica o próprio serviço (o que é, bairros, fontes, método, selos, cobertura). A ferramenta `buscar_predio` acha o prédio pelo endereço e devolve o predio_id que as outras ferramentas recebem. A ferramenta `avaliar_apartamento` estima o preço provável de um apartamento, com faixa e confiança, e conta a história do prédio. Com a conta conectada, qualquer pessoa também gera um relatório do imóvel (link com preço provável, vendas registradas e o que há em volta), para si ou, se for corretor, para o cliente, confirmado num formulário ou numa prévia. O selo diz quanto a área privativa é confiável; os valores são os declarados no ITBI, e a estimativa de preço não é laudo.",
+    "instrucoes": "Fechou por Quanto: por quanto os apartamentos foram realmente vendidos em bairros de São Paulo (a lista atual, que cresce com o tempo, está na ferramenta `sobre`), a partir do ITBI da Prefeitura, com a área privativa calibrada por anúncios e editais. Diferencial: as vendas vêm do ITBI, carregado todo mês (dia 8), assim que a Prefeitura publica; não são preços de anúncio. Todo m² vem com um selo de confiança da área privativa: Confirmada (edital ou revisão), Calibrada (2+ anúncios que concordam), Indicativa (1 anúncio), Estimada (área do IPTU × fator de prédios parecidos) ou Sem dado. A ferramenta `sobre` explica o próprio serviço (o que é, bairros, fontes, método, selos, cobertura). A ferramenta `buscar_predio` acha o prédio pelo endereço e devolve o predio_id que as outras ferramentas recebem. A ferramenta `avaliar_apartamento` estima o preço provável de um apartamento, com faixa e confiança, e conta a história do prédio. Com a conta conectada, qualquer pessoa também gera um relatório do imóvel (link com preço provável, vendas registradas e o que há em volta), para si ou, se for corretor, para o cliente, confirmado num formulário ou numa prévia. O selo diz quanto a área privativa é confiável; os valores são os declarados no ITBI, e a estimativa de preço não é laudo.",
     "ferramentas": [
       {
         "name": "avaliar_apartamento",
@@ -1191,7 +1151,7 @@
               "type": "string",
               "minLength": 3,
               "maxLength": 200,
-              "description": "Endereço livre, ex.: 'Rua Caiubi, 324'"
+              "description": "Endereço livre, ex.: 'Rua Oscar Freire, 1375'"
             }
           },
           "required": [
@@ -1286,27 +1246,7 @@
           "properties": {
             "bairro": {
               "type": "string",
-              "enum": [
-                "perdizes",
-                "pompeia",
-                "pinheiros",
-                "vila-madalena",
-                "alto-de-pinheiros",
-                "alto-da-lapa",
-                "higienopolis",
-                "jardins",
-                "cerqueira-cesar",
-                "itaim-bibi",
-                "moema",
-                "vila-nova-conceicao",
-                "brooklin",
-                "campo-belo",
-                "republica",
-                "santa-cecilia",
-                "vila-mariana",
-                "paraiso"
-              ],
-              "description": "Bairro coberto, em slug (ex.: pinheiros, vila-madalena)"
+              "description": "Bairro coberto, em slug (ex.: pinheiros, vila-madalena); a lista atual está na ferramenta sobre"
             },
             "meses": {
               "default": 24,

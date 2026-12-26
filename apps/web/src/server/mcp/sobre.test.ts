@@ -28,6 +28,7 @@ describe("ferramenta sobre", () => {
     resetHealthCache();
     const r = await runTool(banco(), "sobre", {});
     expect(r.bairros).toHaveLength(BAIRROS_COBERTOS.length);
+    expect(r.slugs_bairros).toContain("vila-mariana"); // 8.33: os slugs que a m2_bairro aceita
     expect(BAIRROS_COBERTOS).toHaveLength(18);
     expect(r.atualizacao).toMatchObject({ venda_mais_recente: "2026-10-06", itbi: "mensal (dia 8)" });
     expect((r.fontes as unknown[]).length).toBe(8);
@@ -48,8 +49,10 @@ describe("ferramenta sobre", () => {
     // Os rótulos da seção 15 não alteram os nomes já legíveis dos selos.
     expect((withSealLabels(r) as typeof r).selos).toEqual(r.selos);
   });
-  it("instruções do servidor citam os bairros cobertos e as ferramentas sobre e buscar_predio", () => {
-    for (const b of BAIRROS_COBERTOS) expect(INSTRUCOES_MCP).toContain(b);
+  // 8.33 (mudança de especificação, decisão do usuário de 26/12/2026): a lista de bairros saiu das instruções, que
+  // apontam para o `sobre`; antes, este teste exigia cada bairro no texto.
+  it("instruções do servidor apontam o sobre para a lista de bairros e citam as ferramentas sobre e buscar_predio", () => {
+    expect(INSTRUCOES_MCP).toMatch(/lista atual[^.]*`sobre`/);
     expect(INSTRUCOES_MCP).toMatch(/`sobre`/);
     expect(INSTRUCOES_MCP).toMatch(/`buscar_predio`/);
     expect(INSTRUCOES_MCP).toMatch(/todo mês/);
