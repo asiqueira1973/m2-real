@@ -1,5 +1,5 @@
 /**
- * Bairros cobertos (tabela 11.2; épicos 8.1, 8.14 e 8.19), numa fonte só: o enum da ferramenta m2_bairro,
+ * Bairros cobertos (tabela 11.2; épicos 8.1, 8.14, 8.19 e 8.32), numa fonte só: o enum da ferramenta m2_bairro,
  * a mensagem "fora da cobertura", a ferramenta sobre e o site leem daqui. Os prefixos de CEP e os
  * padrões de nome ficam no banco (m2_bairros, pelo seed.sql e pelas migrations); um teste confere
  * que os slugs daqui batem com os do seed.
@@ -21,6 +21,8 @@ export const BAIRROS_COBERTOS = [
   { slug: "campo-belo", nome: "Campo Belo" },
   { slug: "republica", nome: "República" },
   { slug: "santa-cecilia", nome: "Santa Cecília" },
+  { slug: "vila-mariana", nome: "Vila Mariana" },
+  { slug: "paraiso", nome: "Paraíso" },
 ] as const;
 
 export type SlugBairro = (typeof BAIRROS_COBERTOS)[number]["slug"];

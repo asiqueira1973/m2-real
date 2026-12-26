@@ -28,7 +28,7 @@ describe("ferramenta sobre", () => {
     resetHealthCache();
     const r = await runTool(banco(), "sobre", {});
     expect(r.bairros).toHaveLength(BAIRROS_COBERTOS.length);
-    expect(BAIRROS_COBERTOS).toHaveLength(16);
+    expect(BAIRROS_COBERTOS).toHaveLength(18);
     expect(r.atualizacao).toMatchObject({ venda_mais_recente: "2026-10-06", itbi: "mensal (dia 8)" });
     expect((r.fontes as unknown[]).length).toBe(8);
     // 8.22 (11.26): o Censo 2022 entra entre as fontes, com o uso no entorno.

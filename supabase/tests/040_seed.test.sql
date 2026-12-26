@@ -1,15 +1,15 @@
--- Épico 8.1, critério 5: seed dos bairros (spec 7.6; tabela 11.2). O 8.14 acrescentou 4 da zona sul e o 8.19 República e Santa Cecília (16 no total).
+-- Épico 8.1, critério 5: seed dos bairros (spec 7.6; tabela 11.2). O 8.14 acrescentou 4 da zona sul e o 8.19 República e Santa Cecília, o 8.32 Vila Mariana e Paraíso (18 no total).
 begin;
 select plan(6);
 
-select is((select count(*)::int from public.m2_bairros where ativo), 16, '16 bairros ativos (7.6; 8.14; 8.19)');
+select is((select count(*)::int from public.m2_bairros where ativo), 18, '18 bairros ativos (7.6; 8.14; 8.19; 8.32)');
 select set_eq(
   $$select slug from public.m2_bairros$$,
   array['perdizes','pompeia','pinheiros','vila-madalena','alto-de-pinheiros','alto-da-lapa',
-        'higienopolis','jardins','cerqueira-cesar','itaim-bibi','moema','vila-nova-conceicao','brooklin','campo-belo','republica','santa-cecilia'],
-  'slugs dos 16 bairros (seção 1, 8.14 e 8.19)');
+        'higienopolis','jardins','cerqueira-cesar','itaim-bibi','moema','vila-nova-conceicao','brooklin','campo-belo','republica','santa-cecilia','vila-mariana','paraiso'],
+  'slugs dos 18 bairros (seção 1, 8.14, 8.19 e 8.32)');
 select results_eq(
-  $$select prefixos_cep from public.m2_bairros where slug not in ('moema','vila-nova-conceicao','brooklin','campo-belo','republica','santa-cecilia') order by slug$$,
+  $$select prefixos_cep from public.m2_bairros where slug not in ('moema','vila-nova-conceicao','brooklin','campo-belo','republica','santa-cecilia','vila-mariana','paraiso') order by slug$$,
   $$values (array['050','054']), (array['054']), (array['013','014','0540']), (array['012','013']), (array['045']),
            (array['014']), (array['050','0125']), (array['054']), (array['050']), (array['054'])$$,
   'prefixos de CEP dos 10 bairros originais da tabela 11.2 (ordem alfabética de slug: alto-da-lapa … vila-madalena)');

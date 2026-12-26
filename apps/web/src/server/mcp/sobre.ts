@@ -58,7 +58,7 @@ export function aboutPayload(cobertura: readonly CoberturaBairro[], vendaMaisRec
       ocorrencias_por_perto: "mensal (boletins de ocorrência da SSP-SP)",
     },
     bairros: BAIRROS_COBERTOS,
-    regioes: "Zona oeste e centro expandido (Perdizes a Itaim Bibi), zona sul (Moema, Vila Nova Conceição, Brooklin e Campo Belo) e centro (República, com Vila Buarque, e Santa Cecília, com Campos Elíseos).",
+    regioes: "Zona oeste e centro expandido (Perdizes a Itaim Bibi), zona sul (Moema, Vila Nova Conceição, Brooklin, Campo Belo, Vila Mariana, com Chácara Klabin, e Paraíso) e centro (República, com Vila Buarque, e Santa Cecília, com Campos Elíseos).",
     fontes: [
       { fonte: "ITBI da Prefeitura de São Paulo", uso: "Vendas reais: data, valor declarado e unidade. Carregado todo mês, no dia 8." },
       { fonte: "IPTU (GeoSampa)", uso: "Prédios, unidades, área construída e ano de construção. Carga anual." },

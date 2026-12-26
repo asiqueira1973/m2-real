@@ -35,7 +35,7 @@ Canvas do tipo Design (Artifact, `intent: "design"`), uma artboard por formato n
    - **Card branco do assistente** (padrão do perfil): rótulo "SEU ASSISTENTE" / "EXEMPLO REAL · ITBI", a pergunta, "Consultando Fechou por Quanto", endereço + bairro + ano do prédio e a tabela mês/valor, com nota em letra pequena ("Valores declarados na transferência, com a vaga somada ao apartamento" quando for o caso).
    - **Celular com print** quando houver print real de app: moldura preta, `padding: 8px`, `border-radius: 42px`, sombra `0 24px 60px rgba(0,0,0,.35)`, sem rotação, saindo um pouco acima da foto. Suba o print como asset; nunca redesenhe a tela de outro app.
 
-**Variante "Bairros novos" / números**: sem foto; manchete grande, duas colunas separadas por linha fina com o número em Geist 56 px e a legenda pequena embaixo, rodapé com o domínio e "16 bairros de São Paulo".
+**Variante "Bairros novos" / números**: sem foto; manchete grande, duas colunas separadas por linha fina com o número em Geist 56 px e a legenda pequena embaixo, rodapé com o domínio e "18 bairros de São Paulo".
 
 **Variante escura ("Como usar", carrossel)**: fundo `#0a0a0a`, texto branco, segunda parte da manchete em `rgba(255,255,255,.55)`, mesmo cabeçalho em branco, indicador "1/4" no canto inferior direito.
 
@@ -49,7 +49,7 @@ Canvas do tipo Design (Artifact, `intent: "design"`), uma artboard por formato n
 - Fala com um público por vez (quem vai comprar, quem vai vender, quem investe, corretores) e diz isso no rótulo.
 - Manchete curta e afirmativa + contraponto em cinza. Exemplos aprovados: "O anúncio diz quanto o dono pede. / A Prefeitura sabe quanto foi pago."; "Por quanto o apartamento foi vendido. / De verdade."; "Pergunte ao Muse por quanto fechou. / Ele consulta o Fechou por Quanto."
 - Nome sempre "Fechou por Quanto" (nunca m2-real). "ITBI" e "Prefeitura" dão a credibilidade; diga "valor de venda registrado", não "avaliação".
-- **Números só reais**: endereço, vendas, m² e bairros saem do MCP do Fechou por Quanto (`buscar_predio` → `vendas_predio` / `m2_bairro`) ou de um print que o Alexandre mandou. Nunca invente valor, data ou contagem. Cobertura atual: 16 bairros.
+- **Números só reais**: endereço, vendas, m² e bairros saem do MCP do Fechou por Quanto (`buscar_predio` → `vendas_predio` / `m2_bairro`) ou de um print que o Alexandre mandou. Nunca invente valor, data ou contagem. Cobertura atual: 18 bairros.
 - Nada de emoji, hashtag, ou frase de marketing/IA ("muda o jogo", "revolucionário"). Escreva "inteligência artificial" por extenso quando couber.
 
 ## Entrega
