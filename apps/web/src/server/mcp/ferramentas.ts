@@ -20,9 +20,9 @@ import { decade, medianSummary, pickComparables } from "./calculos";
 import {
   appraisalBuilding, buildingFile, buildingListings, buildingName, buildingSales, buildingNeighborhood, buildingSurroundings, buildingUnits, comparableCandidates, currentCoverage, ipcaSeries,
   buildingOccurrences, lastCalibration, latestSaleDate, neighborhoodListings, neighborhoodStats, plantSales, searchBuilding,
-  buildingHeritage, verifiedBuilding, verifiedBuildings, yearsLabel, type Conferido,
+  buildingHeritage, neighborhoodHeritage, verifiedBuilding, verifiedBuildings, yearsLabel, type Conferido,
 } from "./dados";
-import { heritage, type Tombamento } from "./tombamento";
+import { heritage, heritageByBuilding, type TombadosBairro, type Tombamento } from "./tombamento";
 import { surroundings, type Entorno } from "./entorno";
 import { neighborhood, type Vizinhanca } from "./vizinhanca";
 import { occurrences, type Ocorrencias } from "./ocorrencias";
@@ -175,7 +175,8 @@ export async function runTool<K extends keyof typeof ESQUEMAS>(db: M2Client, nom
       const r = await neighborhoodStats(db, x.bairro, x.meses, x.quartos ?? null);
       if (!r) return { mensagem: MENSAGENS_MCP.foraDaCobertura, ...base };
       const { vendas_mes_bairro, posicao_bairro } = liquidity({ vendas12m: 0, unidades: null, cobertura: await currentCoverage(db), bairro: r.bairro });
-      return { ...r, meses: x.meses, quartos: x.quartos ?? null, liquidez: { vendas_mes_bairro, posicao_bairro }, ...base };
+      const tombados = await neighborhoodHeritageFor(db, x.bairro, x.meses);
+      return { ...r, meses: x.meses, quartos: x.quartos ?? null, liquidez: { vendas_mes_bairro, posicao_bairro }, ...(tombados ? { tombados } : {}), ...base };
     }
     case "comparaveis": {
       const x = e as Entrada<"comparaveis">;
@@ -325,6 +326,20 @@ async function heritageFor(db: M2Client, predioId: string): Promise<Tombamento |
     return r ? heritage(r.linhas, r.referencia) : null;
   } catch (erro) {
     console.error(`Tombamento do prédio ${predioId} indisponível: ${(erro as Error).message}`);
+    return null;
+  }
+}
+
+/**
+ * Tombados do bairro para a m2_bairro (regra 11.33; épico 8.36). Recebe: cliente, slug e meses. Devolve: o campo,
+ * ou nulo sem carga, sem registro no bairro ou se a leitura falhar (é acréscimo: a mediana vem do mesmo jeito).
+ */
+async function neighborhoodHeritageFor(db: M2Client, slug: string, meses: number): Promise<TombadosBairro | null> {
+  try {
+    const r = await neighborhoodHeritage(db, slug, meses);
+    return r ? heritageByBuilding(r.linhas, r.referencia, r) : null;
+  } catch (erro) {
+    console.error(`Tombados do bairro ${slug} indisponíveis: ${(erro as Error).message}`);
     return null;
   }
 }

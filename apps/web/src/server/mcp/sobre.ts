@@ -79,7 +79,7 @@ export function aboutPayload(cobertura: readonly CoberturaBairro[], vendaMaisRec
       // 8.24 (11.28): só contagens, período e fonte, com a mediana do bairro para comparar.
       { fonte: "Boletins de ocorrência da SSP-SP", uso: `Roubos, furtos, roubos e furtos de veículo e de celular registrados a até ${OCORRENCIAS_RAIO_M} m do prédio nos últimos ${OCORRENCIAS_JANELA_MESES} meses publicados, com a mediana dos prédios do mesmo bairro para comparar. Atualizado todo mês. São ocorrências registradas, não todas as que aconteceram.` },
       // 8.35 (11.33): tombamento pela camada do GeoSampa; sem registro, a resposta não diz nada.
-      { fonte: "Bens tombados (GeoSampa)", uso: "Se o prédio é tombado ou tem processo de tombamento aberto, com o órgão (Conpresp, Condephaat ou Iphan), a resolução, o ano e o link. Atualizado todo mês. A camada pode não ter todos os bens: sem registro, não quer dizer que o prédio não seja tombado." },
+      { fonte: "Bens tombados (GeoSampa)", uso: "Se o prédio é tombado ou tem processo de tombamento aberto, com o órgão (Conpresp, Condephaat ou Iphan), a resolução, o ano e o link. Atualizado todo mês. Na m2_bairro, a lista dos prédios tombados do bairro, com as vendas da janela. A camada pode não ter todos os bens: sem registro, não quer dizer que o prédio não seja tombado." },
       // 8.35 (11.32): nome, autoria e anos da obra de prédios conhecidos.
       { fonte: "Prédios de São Paulo (livros)", uso: "Nome, autoria do projeto e anos da obra de prédios conhecidos, no lugar do nome dos anúncios e do ano do IPTU (que registra reformas e regularizações)." },
     ],
