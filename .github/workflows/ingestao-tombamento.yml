@@ -1,0 +1,35 @@
+# Tombamento por prédio (épico 8.35; regra 11.33): TODO MÊS, dia 20, e manual.
+# Baixa do WFS do GeoSampa a camada de bens tombados (geoportal:patrimonio_cultural_bem_tombado), em GeoJSON,
+# só com as propriedades que a carga usa (sem a geometria, ~4 MB), e roda
+# `npm run ingestao -- tombamento <arquivo>`. A carga nova só vira a ativa no fim (m2_ativar_carga_vizinhanca):
+# se algo falhar, fica a do mês anterior. A camada trouxe dt_carga de 14/12/2026 na primeira leitura.
+name: ingestao-tombamento
+on:
+  schedule:
+    - cron: "41 8 20 * *"
+  workflow_dispatch:
+concurrency: { group: ingestao-tombamento, cancel-in-progress: false }
+# Token do GitHub só com leitura do código (a carga não escreve no repositório).
+permissions:
+  contents: read
+jobs:
+  tombamento:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      WFS: https://wfs.geosampa.prefeitura.sp.gov.br/geoserver/geoportal/wfs
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Baixar a camada de bens tombados do GeoSampa
+        run: |
+          CAMPOS=cd_identificador,cd_setor_fiscal,cd_quadra_fiscal,cd_lote,cd_condominio,tx_situacao_tombamento,tx_resolucao_conpresp,an_tombamento_municipio,tx_resolucao_condephaat,an_tombamento_estado,tx_resolucao_iphan,an_tombamento_uniao,tx_link_resolucao,dt_carga
+          curl -fsS --retry 3 --connect-timeout 30 --max-time 600 -o "$RUNNER_TEMP/tombamento.json" \
+            "$WFS?service=WFS&version=2.0.0&request=GetFeature&typeNames=geoportal:patrimonio_cultural_bem_tombado&outputFormat=application/json&propertyName=$CAMPOS&sortBy=cd_identificador&count=100000"
+          ls -la "$RUNNER_TEMP/tombamento.json"
+          jq '.features | length' "$RUNNER_TEMP/tombamento.json"
+      - run: npm run ingestao -- tombamento "$RUNNER_TEMP/tombamento.json"

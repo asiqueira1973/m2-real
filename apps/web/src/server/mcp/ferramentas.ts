@@ -20,7 +20,9 @@ import { decade, medianSummary, pickComparables } from "./calculos";
 import {
   appraisalBuilding, buildingFile, buildingListings, buildingName, buildingSales, buildingNeighborhood, buildingSurroundings, buildingUnits, comparableCandidates, currentCoverage, ipcaSeries,
   buildingOccurrences, lastCalibration, latestSaleDate, neighborhoodListings, neighborhoodStats, plantSales, searchBuilding,
+  buildingHeritage, verifiedBuilding, verifiedBuildings, yearsLabel, type Conferido,
 } from "./dados";
+import { heritage, type Tombamento } from "./tombamento";
 import { surroundings, type Entorno } from "./entorno";
 import { neighborhood, type Vizinhanca } from "./vizinhanca";
 import { occurrences, type Ocorrencias } from "./ocorrencias";
@@ -144,18 +146,19 @@ export async function runTool<K extends keyof typeof ESQUEMAS>(db: M2Client, nom
   const base = await envelope(db);
   switch (nome) {
     case "sobre":
-      const [cobertura, vendaMaisRecente] = await Promise.all([currentCoverage(db), latestSaleDate(db)]);
-      return { ...aboutPayload(cobertura, vendaMaisRecente, ctx.semVenda), ...base };
+      const [cobertura, vendaMaisRecente, conferidos] = await Promise.all([currentCoverage(db), latestSaleDate(db), verifiedListFor(db)]);
+      return { ...aboutPayload(cobertura, vendaMaisRecente, ctx.semVenda, conferidos), ...base };
     case "buscar_predio": {
       const predios = await searchBuilding(db, (e as Entrada<"buscar_predio">).endereco);
       return predios.length ? { predios, ...base } : { predios, mensagem: notFoundMessage((e as Entrada<"buscar_predio">).endereco), ...base };
     }
     case "ficha_predio": {
       const predioId = (e as Entrada<"ficha_predio">).predio_id;
-      const ficha = await buildingFile(db, predioId);
+      const [ficha, conferido] = await Promise.all([buildingFile(db, predioId), verifiedFor(db, predioId)]);
       if (!ficha) return { mensagem: MENSAGENS_MCP.predioNaoEncontrado, ...base };
-      const extras = await storyFields(db, { id: predioId, endereco: ficha.endereco, bairro: ficha.bairro, ano_construcao: ficha.ano_construcao, qtd_pavimentos: ficha.qtd_pavimentos, total_unidades: ficha.total_unidades });
-      return { ...ficha, ...extras, ...(await calibrationField(db, predioId, ctx)), ...base };
+      const extras = await storyFields(db, { id: predioId, endereco: ficha.endereco, bairro: ficha.bairro, ano_construcao: ficha.ano_construcao, qtd_pavimentos: ficha.qtd_pavimentos, total_unidades: ficha.total_unidades }, conferido);
+      const nome = (extras.historia as { nome?: string | null } | undefined)?.nome ?? conferido?.nome ?? null;
+      return { ...ficha, nome, ...verifiedFields(conferido, ficha.ano_construcao), ...extras, ...(await calibrationField(db, predioId, ctx)), ...base };
     }
     case "vendas_predio": {
       const x = e as Entrada<"vendas_predio">;
@@ -223,15 +226,17 @@ function correctedMedian(vendas: readonly (Parameters<typeof medianSummary>[0][n
 type PredioHistoria = { id: string; endereco: string; bairro: string | null; ano_construcao: number | null; qtd_pavimentos: number | null; total_unidades: number | null };
 
 /**
- * História e liquidez do prédio (8.21; pedido do usuário de contar a história dos prédios). Recebe: cliente e
- * o prédio. Devolve: { historia, liquidez } ou {} se a leitura falhar (são acréscimos: não derrubam a ficha).
+ * História e liquidez do prédio (8.21; pedido do usuário de contar a história dos prédios), com o tombamento
+ * (11.33). Recebe: cliente, o prédio e o registro conferido (11.32), se houver. Devolve: { historia, liquidez, … }
+ * ou {} se a leitura falhar (são acréscimos: não derrubam a ficha).
  */
-async function storyFields(db: M2Client, p: PredioHistoria, agora = new Date()): Promise<Record<string, unknown>> {
+async function storyFields(db: M2Client, p: PredioHistoria, conferido: Conferido | null = null, agora = new Date()): Promise<Record<string, unknown>> {
   try {
-    const [vendas, ipca, anuncios, cobertura, entorno, vizinhanca, ocorrencias] = await Promise.all([
+    const [vendas, ipca, anuncios, cobertura, entorno, vizinhanca, ocorrencias, tombamento] = await Promise.all([
       buildingSales(db, p.id, null, agora), ipcaSeries(db), buildingListings(db, p.id), currentCoverage(db), surroundingsFor(db, p.id), neighborhoodFor(db, p.id), occurrencesFor(db, p.id),
+      heritageFor(db, p.id),
     ]);
-    return storyFrom(p, withInflation(vendas, ipca), buildingName(anuncios), cobertura, agora, entorno, vizinhanca, ocorrencias);
+    return storyFrom(p, withInflation(vendas, ipca), conferido?.nome ?? buildingName(anuncios), cobertura, agora, entorno, vizinhanca, ocorrencias, { conferido, tombamento });
   } catch (erro) {
     console.error(`História do prédio ${p.id} indisponível: ${(erro as Error).message}`);
     return {};
@@ -278,16 +283,69 @@ async function occurrencesFor(db: M2Client, predioId: string): Promise<Ocorrenci
 }
 
 /**
+ * Registro conferido do prédio (regra 11.32; épico 8.35). Recebe: cliente e prédio. Devolve: o registro, ou nulo
+ * sem registro ou se a leitura falhar (é acréscimo: sem ele valem o nome dos anúncios e o ano do IPTU).
+ */
+async function verifiedFor(db: M2Client, predioId: string): Promise<Conferido | null> {
+  try {
+    return await verifiedBuilding(db, predioId);
+  } catch (erro) {
+    console.error(`Prédio conferido ${predioId} indisponível: ${(erro as Error).message}`);
+    return null;
+  }
+}
+
+/** Lista dos prédios conferidos para a `sobre` (11.32), ou vazia se a leitura falhar (é acréscimo). */
+async function verifiedListFor(db: M2Client) {
+  try {
+    return await verifiedBuildings(db);
+  } catch (erro) {
+    console.error(`Prédios conferidos indisponíveis: ${(erro as Error).message}`);
+    return [];
+  }
+}
+
+/**
+ * Campos do conferido na ficha e na avaliação (11.32): o ano da obra no lugar do ano do IPTU, o do IPTU ao
+ * lado (`ano_iptu`) e o campo `conferido` com nome, autoria, anos e fonte. Recebe: o registro e o ano do IPTU.
+ * Devolve: os campos, ou {} sem registro.
+ */
+function verifiedFields(c: Conferido | null, anoIptu: number | null) {
+  if (!c) return {};
+  return { ano_construcao: c.ano_fim ?? c.ano_inicio, ano_iptu: anoIptu, conferido: { nome: c.nome, autoria: c.autoria, anos: yearsLabel(c), fonte: c.fonte } };
+}
+
+/**
+ * Tombamento do prédio (regra 11.33; épico 8.35). Recebe: cliente e prédio. Devolve: o campo, ou nulo sem carga,
+ * sem registro do prédio ou se a leitura falhar (é acréscimo; sem registro, a resposta não diz nada).
+ */
+async function heritageFor(db: M2Client, predioId: string): Promise<Tombamento | null> {
+  try {
+    const r = await buildingHeritage(db, predioId);
+    return r ? heritage(r.linhas, r.referencia) : null;
+  } catch (erro) {
+    console.error(`Tombamento do prédio ${predioId} indisponível: ${(erro as Error).message}`);
+    return null;
+  }
+}
+
+/**
  * Monta historia, liquidez, entorno, vizinhança e ocorrências a partir das leituras já feitas. Os parágrafos do entorno
  * (11.26), da vizinhança (11.27) e das ocorrências (11.28) fecham o texto da história; os campos `entorno`,
  * `vizinhanca` e `ocorrencias` trazem os números e as fontes.
  */
-function storyFrom(p: PredioHistoria, vendas: readonly VendaAval[], nome: string | null, cobertura: readonly { bairro_nome: string; vendas_24m: number }[], agora: Date, entorno: Entorno | null, vizinhanca: Vizinhanca | null, ocorrencias: Ocorrencias | null = null) {
+function storyFrom(
+  p: PredioHistoria, vendas: readonly VendaAval[], nome: string | null, cobertura: readonly { bairro_nome: string; vendas_24m: number }[], agora: Date,
+  entorno: Entorno | null, vizinhanca: Vizinhanca | null, ocorrencias: Ocorrencias | null = null,
+  { conferido = null, tombamento = null }: { conferido?: Conferido | null; tombamento?: Tombamento | null } = {},
+) {
   const desde12 = monthsBefore(agora, LIQUIDEZ_MESES);
-  const historia = buildingStory({ nome, endereco: p.endereco, bairro: p.bairro, ano_construcao: p.ano_construcao, qtd_pavimentos: p.qtd_pavimentos, total_unidades: p.total_unidades }, vendas, agora);
-  const texto = [historia.texto, entorno?.texto, vizinhanca?.texto, ocorrencias?.texto].filter(Boolean).join(" ");
+  const historia = buildingStory({ nome, endereco: p.endereco, bairro: p.bairro, ano_construcao: p.ano_construcao, qtd_pavimentos: p.qtd_pavimentos, total_unidades: p.total_unidades, conferido }, vendas, agora);
+  // 11.33: a frase do tombamento fica junto da história do prédio, antes do entorno.
+  const texto = [historia.texto, tombamento?.texto, entorno?.texto, vizinhanca?.texto, ocorrencias?.texto].filter(Boolean).join(" ");
   return {
     historia: { ...historia, texto },
+    ...(tombamento ? { tombamento } : {}),
     liquidez: liquidity({ vendas12m: vendas.filter((v) => v.data >= desde12).length, unidades: p.total_unidades, cobertura, bairro: p.bairro }),
     ...(entorno ? { entorno } : {}),
     ...(vizinhanca ? { vizinhanca } : {}),
@@ -348,16 +406,18 @@ async function askingMarginFor(db: M2Client, bairroId: number, anuncios: readonl
 async function appraisalResponse(db: M2Client, x: Entrada<"avaliar_apartamento">, ctx: ContextoMcp, agora = new Date()): Promise<Record<string, unknown>> {
   const b = await appraisalBuilding(db, x.predio_id);
   if (!b) return { mensagem: MENSAGENS_MCP.predioNaoEncontrado };
-  const [todas, ipca, anuncios, cobertura, unidades, entorno, vizinhanca, ocorrencias] = await Promise.all([
+  const [todas, ipca, anuncios, cobertura, unidades, entorno, vizinhanca, ocorrencias, conferido, tombamento] = await Promise.all([
     buildingSales(db, x.predio_id, null, agora), ipcaSeries(db), buildingListings(db, x.predio_id), currentCoverage(db),
     x.unidade ? buildingUnits(db, x.predio_id) : Promise.resolve([]), surroundingsFor(db, x.predio_id), neighborhoodFor(db, x.predio_id), occurrencesFor(db, x.predio_id),
+    verifiedFor(db, x.predio_id), heritageFor(db, x.predio_id),
   ]);
   const vendas = withInflation(todas, ipca);
   const p = b.predio;
-  const nome = buildingName(anuncios);
-  const extras = storyFrom(p, vendas, nome, cobertura, agora, entorno, vizinhanca, ocorrencias);
+  // 11.32: o nome conferido vale antes do nome dos anúncios. O ano do IPTU (p.ano_construcao) segue nos comparáveis.
+  const nome = conferido?.nome ?? buildingName(anuncios);
+  const extras = storyFrom(p, vendas, nome, cobertura, agora, entorno, vizinhanca, ocorrencias, { conferido, tombamento });
   const calibracao = await calibrationField(db, x.predio_id, ctx);
-  const cabecalho = { predio_id: p.id, endereco: p.endereco, bairro: p.bairro, nome };
+  const cabecalho = { predio_id: p.id, endereco: p.endereco, bairro: p.bairro, nome, ...verifiedFields(conferido, p.ano_construcao) };
 
   // Planta: pela unidade informada; senão pela área informada; senão a planta com mais unidades.
   const daUnidade = x.unidade ? b.plantas.find((pl) => pl.id === findUnitPlant(unidades, x.unidade!)) ?? null : null;

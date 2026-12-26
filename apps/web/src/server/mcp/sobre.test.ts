@@ -31,7 +31,9 @@ describe("ferramenta sobre", () => {
     expect(r.slugs_bairros).toContain("vila-mariana"); // 8.33: os slugs que a m2_bairro aceita
     expect(BAIRROS_COBERTOS).toHaveLength(18);
     expect(r.atualizacao).toMatchObject({ venda_mais_recente: "2026-10-06", itbi: "mensal (dia 8)" });
-    expect((r.fontes as unknown[]).length).toBe(8);
+    expect((r.fontes as unknown[]).length).toBe(10);
+    // 8.35 (11.32 e 11.33): camada de bens tombados do GeoSampa e os livros dos prédios conferidos.
+    expect((r.fontes as { fonte: string }[]).map((f) => f.fonte)).toEqual(expect.arrayContaining(["Bens tombados (GeoSampa)", "Prédios de São Paulo (livros)"]));
     // 8.22 (11.26): o Censo 2022 entra entre as fontes, com o uso no entorno.
     expect((r.fontes as { fonte: string }[]).map((f) => f.fonte)).toContain("Censo 2022 (IBGE)");
     // 8.23 (11.27): Censo Escolar e CNPJ da Receita, para escolas e comércio por perto.

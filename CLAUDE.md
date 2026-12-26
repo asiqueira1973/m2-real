@@ -50,3 +50,5 @@ Os assistentes guardam, ao conectar, as instruções do servidor, a lista de fer
 - Critério de contagem do ITBI (13.289 / 11.355) é de guias de **apartamento** dos 10 bairros originais (antes do 8.14); o banco guarda todas as guias dos 18 bairros.
 - O portal da SSP-SP recusa o GitHub Actions (26/12/2026): a carga de ocorrências baixa pela função `m2-ssp-espelho` do Supabase quando o portal não conecta (8.34). A função está em `supabase/functions/` e se publica com `deploy_edge_function`, não com migration.
 - TypeScript fixado em `~6.0.3`: o `next build` usa a API JS do compilador, que mudou no TS 7 (port nativo).
+- Nome e ano do prédio (8.35, regra 11.32): o registro de `m2_predios_conferidos` vale primeiro; sem ele, o nome dos anúncios só com 2+ que concordam. O ano do IPTU registra reformas: com conferido, ele vai em `ano_iptu`, mas os comparáveis seguem por ele. Escreva "projeto de", nunca "arquiteto".
+- Tombamento (8.35, regra 11.33): a camada do GeoSampa casa por setor, quadra e os dois dígitos do condomínio ("07-8" → "07"); "00" e vazio nunca casam. Sem registro, a resposta não fala em tombamento (nunca "não é tombado").

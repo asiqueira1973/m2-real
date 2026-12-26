@@ -20,6 +20,13 @@ describe("paginaRelatorio (11.29)", () => {
     expect(p.pedido).toBeNull();
     expect(p.emVolta.map((e) => e.titulo)).toEqual(["Quem mora perto", "Escolas e comércio", "Ocorrências registradas"]);
   });
+  it("prédio conferido (11.32): autoria, anos da obra e o ano do IPTU ao lado, sem \"arquiteto\"", () => {
+    const r = structuredClone(RELATORIO_EXEMPLO);
+    Object.assign(r.dados.imovel, { nome: "Edifício Piauí", ano_construcao: 1952, autoria: "João Artacho Jurado", anos: "1952", ano_iptu: 1970 });
+    const p = paginaRelatorio(r);
+    expect(p.fichas).toEqual(expect.arrayContaining(["Projeto de João Artacho Jurado", "Construído em 1952 (no IPTU, 1970)"]));
+    expect(p.fichas.join(" ")).not.toMatch(/arquitet/i);
+  });
   it("relatório antigo, sem a faixa de tamanho: a nota diz só quantas de quantas", () => {
     const r = structuredClone(RELATORIO_EXEMPLO);
     r.dados.vendas_predio = { meses: 36, total: 20, lista: r.dados.vendas_predio!.lista };

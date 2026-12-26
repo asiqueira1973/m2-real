@@ -247,13 +247,20 @@ const medianaDe = (xs: readonly number[]) => (xs.length ? percentil([...xs].sort
 /**
  * História do prédio (pedido do usuário, 11/12/2026: "contar a história dos prédios"). Fatos que o
  * assistente pode narrar e um texto corrido com eles. Recebe: o prédio (nome vindo dos anúncios, quando
- * houver), todas as vendas registradas (corrigidas) e o instante. Devolve: os fatos e o texto.
+ * houver, e o registro conferido da 11.32, que vale antes do nome dos anúncios e do ano do IPTU), todas as
+ * vendas registradas (corrigidas) e o instante. Devolve: os fatos (com a autoria, se conferida) e o texto.
  */
 export function buildingStory(
-  p: { nome: string | null; endereco: string; bairro: string | null; ano_construcao: number | null; qtd_pavimentos: number | null; total_unidades: number | null },
+  predio: {
+    nome: string | null; endereco: string; bairro: string | null; ano_construcao: number | null; qtd_pavimentos: number | null; total_unidades: number | null;
+    conferido?: { nome: string; autoria: string; ano_inicio: number; ano_fim: number | null; fonte: string } | null;
+  },
   vendas: readonly VendaAval[],
   agora: Date,
 ) {
+  // 11.32: o conferido vale no lugar do nome dos anúncios e do ano do IPTU; a idade conta do fim da obra.
+  const c = predio.conferido ?? null;
+  const p = c ? { ...predio, nome: c.nome, ano_construcao: c.ano_fim ?? c.ano_inicio } : predio;
   const ordem = [...vendas].sort((a, b) => a.data.localeCompare(b.data));
   const idade = p.ano_construcao ? agora.getUTCFullYear() - p.ano_construcao : null;
   const naMediana = ordem.filter(entersMedian);
@@ -284,6 +291,7 @@ export function buildingStory(
 
   const fatos = {
     nome: p.nome,
+    autoria: c?.autoria ?? null,
     idade_anos: idade,
     vendas_registradas: ordem.length,
     primeira_venda: ordem[0]?.data ?? null,
@@ -300,7 +308,12 @@ export function buildingStory(
   const corpo: string[] = [];
   if (p.qtd_pavimentos) corpo.push(`${p.qtd_pavimentos} andares`);
   if (p.total_unidades) corpo.push(`${p.total_unidades} apartamentos`);
-  if (corpo.length || p.ano_construcao) {
+  if (c) {
+    // 11.32: "projeto de", nunca "arquiteto" (nem todo autor era arquiteto formado).
+    if (corpo.length) frases.push(`Tem ${corpo.join(" e ")}.`);
+    const obra = c.ano_fim && c.ano_fim !== c.ano_inicio ? `de ${c.ano_inicio} a ${c.ano_fim}` : `em ${c.ano_inicio}`;
+    frases.push(`É um projeto de ${c.autoria}, construído ${obra}, há ${idade} anos (fonte: ${c.fonte}).`);
+  } else if (corpo.length || p.ano_construcao) {
     const tem = corpo.length ? `Tem ${corpo.join(" e ")}` : "Foi construído";
     frases.push(p.ano_construcao ? `${tem}${corpo.length ? " e foi construído" : ""} em ${p.ano_construcao}, há ${idade} anos.` : `${tem}.`);
   }

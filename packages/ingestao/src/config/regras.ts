@@ -748,3 +748,6 @@ export const PREMIUM_CHECKOUT_MINUTOS = 60;
 
 /** Regra 11.30: dias em que a conta continua Pro depois do fim do mês pago, enquanto o Asaas tenta cobrar o cartão de novo (decisão do usuário, 19/12/2026). Cancelada não tem carência. */
 export const PREMIUM_CARENCIA_DIAS = 3;
+
+/** Regra 11.32 e épico 8.35: anúncios que precisam concordar no nome do condomínio para ele virar o nome do prédio (um anúncio só já trouxe o nome de outro prédio, 26/12/2026). Nome conferido (m2_predios_conferidos) vale antes. */
+export const NOME_PREDIO_MIN_ANUNCIOS = 2;

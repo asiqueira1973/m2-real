@@ -45,7 +45,7 @@ Convenções que valem para todas as tabelas, e por isso não se repetem abaixo:
 | `m2_censo_metodo` | `endereco`, `numero_vizinho`, `logradouro`, `cep` | Como o prédio foi ligado ao setor censitário (regra 11.26; épico 8.22); também como a escola e a empresa foram localizadas (11.27; 8.23) |
 | `m2_rede_escola` | `federal`, `estadual`, `municipal`, `particular` | Rede da escola, pelo `TP_DEPENDENCIA` (1 a 4) do INEP (regra 11.27) |
 | `m2_grupo_comercio` | `mercado`, `padaria`, `farmacia`, `restaurante_bar`, `academia`; no 8.31, `papelaria`, `banca_jornal`, `acougue`, `pet_shop`, `veterinario`, `lavanderia`, `salao_beleza`, `chaveiro`, `hospital` (sem uso desde 25/12/2026), `clinica`, `laboratorio`, `posto_combustivel`, `banco` | Grupo do comércio pelo CNAE principal (`VIZINHANCA_CNAES`) |
-| `m2_fonte_vizinhanca` | `escolas`, `comercios`, `ocorrencias` | Fonte de uma carga da vizinhança (8.23; `ocorrencias` no 8.24) |
+| `m2_fonte_vizinhanca` | `escolas`, `comercios`, `ocorrencias`, `tombamento` | Fonte de uma carga da vizinhança (8.23; `ocorrencias` no 8.24; `tombamento` no 8.35) |
 
 ### 1.2 Tabelas
 
@@ -375,6 +375,33 @@ Uma linha por fonte. As linhas de `m2_escolas` e `m2_comercios` levam o id da ca
 | `registros` | integer, nulo, check ≥ 0 | Registros da fonte por trás da carga (8.24: ocorrências na janela perto dos prédios da base, somando crimes e celulares; o mesmo boletim pode contar nos dois); o quadro de fontes do site mostra este número |
 | `criado_em`, `atualizado_em` | timestamptz | |
 
+#### `m2_predios_conferidos` — nome, autoria e anos da obra conferidos (épico 8.35; regra 11.32)
+Um registro por prédio (pk `predio_id`, fk para `m2_predios`, cascade), escrito por migration de dados (`20261226120100_m2_predios_conferidos_dados`, pela chave do IPTU). Vale no lugar do nome dos anúncios e do ano do IPTU na ficha, na história, na avaliação e no relatório; os comparáveis seguem com o ano do IPTU. Leitura admin; o MCP lê com a service role.
+
+| Coluna | Tipo | Significado |
+|---|---|---|
+| `predio_id` | uuid | Prédio |
+| `nome` | text | Nome conferido ("Edifício Bretagne") |
+| `autoria` | text | Autoria do projeto, em texto livre; a resposta diz "projeto de", nunca "arquiteto" |
+| `ano_inicio`, `ano_fim` | integer | Anos da obra; `ano_fim` nulo é obra de um ano só (check: fim ≥ início) |
+| `fonte` | text | De onde veio ("Prédios de São Paulo (livros)") |
+| `criado_em`, `atualizado_em` | timestamptz | |
+
+#### `m2_tombamentos_predio` — tombamento por prédio (épico 8.35; regra 11.33)
+Carga pelo comando `tombamento` (seção 5.26). Uma linha por registro da camada de bens tombados do GeoSampa que casou com o prédio. Pk `(carga, predio_id, identificador)`, índice em `predio_id`, fk para `m2_predios` (cascade). Troca de carga por `m2_cargas_vizinhanca` (fonte `tombamento`). Leitura admin.
+
+| Coluna | Tipo | Significado |
+|---|---|---|
+| `carga` | uuid | Carga a que a linha pertence |
+| `predio_id` | uuid | Prédio |
+| `identificador` | integer | `cd_identificador` da camada |
+| `situacao` | text | `TOMBADO`, `APT` ou `APT / ESTUDO` (processo aberto) |
+| `conpresp_resolucao`, `conpresp_ano` | text, integer | Tombamento municipal (nulo: não consta) |
+| `condephaat_resolucao`, `condephaat_ano` | text, integer | Tombamento estadual |
+| `iphan_resolucao`, `iphan_ano` | text, integer | Tombamento federal |
+| `link` | text | Resolução ou publicação no Diário Oficial |
+| `criado_em` | timestamptz | |
+
 #### `m2_ocorrencias_predio` — ocorrências registradas perto do prédio (épico 8.24; regra 11.28)
 Carga pelo comando `ocorrencias` (seção 5.20). Uma linha por prédio com coordenadas em cada carga; só contagens, nenhum boletim nem endereço. Pk `(carga, predio_id)`, índice em `predio_id`, `predio_id` com fk para `m2_predios` (cascade).
 
@@ -510,8 +537,8 @@ Todas com `search_path = ''` e nomes qualificados. "Quem executa": `authenticate
 
 | Função | Quem executa | Tabelas | O que faz |
 |---|---|---|---|
-| `m2_ativar_carga_vizinhanca(fonte, carga, referencia, registros)` | só service_role | `m2_cargas_vizinhanca`, lê `m2_escolas`, `m2_comercios` ou `m2_ocorrencias_predio` (8.24) | Conta as linhas da carga; com zero, lança exceção (carga vazia nunca vira a ativa). Senão grava a carga ativa e a referência e devolve as linhas |
-| `m2_apagar_cargas_inativas(fonte, limite)` | só service_role | `m2_escolas`, `m2_comercios` ou `m2_ocorrencias_predio` (8.24) | Apaga até `limite` linhas que não são da carga ativa e devolve quantas; sem carga ativa, não apaga nada. A rotina chama em laço, de 5.000 em 5.000 |
+| `m2_ativar_carga_vizinhanca(fonte, carga, referencia, registros)` | só service_role | `m2_cargas_vizinhanca`, lê `m2_escolas`, `m2_comercios`, `m2_ocorrencias_predio` (8.24) ou `m2_tombamentos_predio` (8.35) | Conta as linhas da carga; com zero, lança exceção (carga vazia nunca vira a ativa). Senão grava a carga ativa e a referência e devolve as linhas |
+| `m2_apagar_cargas_inativas(fonte, limite)` | só service_role | `m2_escolas`, `m2_comercios`, `m2_ocorrencias_predio` (8.24) ou `m2_tombamentos_predio` (8.35) | Apaga até `limite` linhas que não são da carga ativa e devolve quantas; sem carga ativa, não apaga nada. A rotina chama em laço, de 5.000 em 5.000 |
 | `m2_vizinhanca_predio(predio_id, raio_escolas_m, raio_comercio_m, escolas_listadas, comercios_listados = 0)` | só service_role | `m2_predios`, `m2_cargas_vizinhanca`, `m2_escolas`, `m2_comercios` | jsonb com `escolas_referencia`, `escolas_total`, `escolas_publicas`, `escolas_particulares`, `escolas` (as `escolas_listadas` mais próximas, com nome, rede, etapas e `distancia_m`), `comercio_referencia`, `comercio` (grupo → quantidade) e `comercio_proximos` (8.25: grupo → os `comercios_listados` mais próximos com nome, com `distancia_m`). Só a carga ativa; caixa de latitude e longitude pelo índice, depois haversine. Prédio sem coordenadas: nulo |
 | `m2_salva_corretor(cliente_id, nome, creci, creci_uf, telefone, quer_premium)` (8.26) | só service_role | `m2_clientes` | nada. `quer_premium_em` guarda a primeira vez que marcou; desmarcar zera |
 | `m2_cota_relatorio(cliente_id, limite_basico, limite_pro)` (8.26; regra 11.29) | só service_role | `m2_clientes`, `m2_relatorios` | `usados` no mês de São Paulo (com os apagados) e `limite` pela categoria; Admin: nulo |
@@ -539,7 +566,7 @@ Exclusões físicas que existem: guias e vendas em `m2_itbi_substituir_ano`; esc
 
 | Política | Tabela | Comando / papel | Regra |
 |---|---|---|---|
-| `m2_<tabela>_leitura_admin` (17 políticas: `m2_bairros`, `m2_execucoes_ingestao`, `m2_predios`, `m2_plantas`, `m2_unidades`, `m2_transacoes`, `m2_vendas_consolidadas`, `m2_anuncios`, `m2_editais_leilao`, `m2_calibracoes`, `m2_fatores_referencia`, `m2_cobertura_bairros`, `m2_censo_setores`, `m2_cargas_vizinhanca`, `m2_escolas`, `m2_comercios`, `m2_ocorrencias_predio`) | a do nome | SELECT, authenticated | `(select m2_eh_admin())` |
+| `m2_<tabela>_leitura_admin` (19 políticas: `m2_bairros`, `m2_execucoes_ingestao`, `m2_predios`, `m2_plantas`, `m2_unidades`, `m2_transacoes`, `m2_vendas_consolidadas`, `m2_anuncios`, `m2_editais_leilao`, `m2_calibracoes`, `m2_fatores_referencia`, `m2_cobertura_bairros`, `m2_censo_setores`, `m2_cargas_vizinhanca`, `m2_escolas`, `m2_comercios`, `m2_ocorrencias_predio`, `m2_predios_conferidos`, `m2_tombamentos_predio`) | a do nome | SELECT, authenticated | `(select m2_eh_admin())` |
 | `m2_perfis_leitura_propria` | `m2_perfis` | SELECT, authenticated | `id = (select auth.uid())`: cada um lê só a própria linha |
 | `m2_chaves_api_leitura_admin` | `m2_chaves_api` | SELECT, authenticated | admin |
 | `m2_chaves_api_insercao_admin` | `m2_chaves_api` | INSERT, authenticated | admin e `criada_por = auth.uid()` |
@@ -608,7 +635,7 @@ O MCP usa a **service role** (só em `src/server/`). Toda chamada lê também a 
 | Ferramenta | Tabelas / funções |
 |---|---|
 | `buscar_predio` | `m2_buscar_predio_por_endereco()` (`m2_predios`, `m2_bairros`, `m2_transacoes`) |
-| `ficha_predio` | `m2_predios` + `m2_bairros`, `m2_plantas`; entorno por `m2_entorno_predio()` (`m2_predios`, `m2_censo_setores`); vizinhança por `m2_vizinhanca_predio()` (`m2_cargas_vizinhanca`, `m2_escolas`, `m2_comercios`); ocorrências por `m2_ocorrencias_predio()` (`m2_cargas_vizinhanca`, `m2_ocorrencias_predio`) |
+| `ficha_predio` | `m2_predios` + `m2_bairros`, `m2_plantas`; entorno por `m2_entorno_predio()` (`m2_predios`, `m2_censo_setores`); vizinhança por `m2_vizinhanca_predio()` (`m2_cargas_vizinhanca`, `m2_escolas`, `m2_comercios`); ocorrências por `m2_ocorrencias_predio()` (`m2_cargas_vizinhanca`, `m2_ocorrencias_predio`); conferido em `m2_predios_conferidos` e tombamento em `m2_tombamentos_predio` pela carga ativa de `m2_cargas_vizinhanca` (8.35) |
 | `vendas_predio` | `m2_vendas_consolidadas` + `m2_unidades` |
 | `m2_bairro` | `m2_mediana_bairro()` (`m2_vendas_consolidadas`, `m2_predios`, `m2_bairros`, `m2_plantas`), `m2_bairros`, `m2_cobertura_bairros` |
 | `comparaveis` | `m2_predios`, `m2_plantas`, `m2_vendas_consolidadas` + `m2_predios` + `m2_unidades` |
@@ -813,6 +840,7 @@ Todos com Node 22, `npm ci`, `concurrency` por rotina, `permissions: contents: r
 | `ingestao-censo.yml` | **só manual** | Baixa do FTP do IBGE os 3 zips dos Agregados por setor (`basico`, `domicilio1`, `demografia`) e o CNEFE de São Paulo (~186 MB); `ingestao -- censo <pasta>`. Rodar de novo quando entrarem prédios novos |
 | `ingestao-vizinhanca.yml` | dia 20, 06:47 UTC (03:47 BRT), e manual | Baixa o Censo Escolar mais recente do INEP (com o intermediário da GlobalSign tirado do AIA, porque o servidor não o envia; a verificação TLS fica ligada), os 10 `Estabelecimentos*.zip` e, desde o 8.25, os 10 `Empresas*.zip` (~1,3 GB) do mês mais recente completo da Receita (WebDAV público do SERPRO, ~6,8 GB, 4 downloads ao mesmo tempo porque o servidor limita cada conexão a ~0,7 MB/s, com `curl -C -` e novas tentativas; a listagem dos meses também tenta 6 vezes, ~7 min, e, se o servidor seguir fora do ar, falha com "Servidor da Receita fora do ar") e o CNEFE; `ingestao -- vizinhanca <pasta> <AAAA-MM>`. `NODE_OPTIONS=--max-old-space-size=6144`; limite de 300 min (a primeira carga, com o download em série, levou 2h24) |
 | `ingestao-ocorrencias.yml` | dia 28, 07:13 UTC (04:13 BRT), e manual | Baixa `SPDadosCriminais_<ano>.xlsx` e `CelularesSubtraidos_<ano>.xlsx` do ano corrente e do anterior no portal da SSP-SP (em janeiro, sem o arquivo do ano novo, o anterior e o de antes dele); `ingestao -- ocorrencias <pasta>`. A SSP atualiza o ano corrente por volta do dia 26. Se o portal não conectar em 30 s (ele recusa o GitHub desde 26/12/2026), cada planilha vem pela função `m2-ssp-espelho` do Supabase (`supabase/functions/`), que a copia em partes para `m2_brutos/ssp/` (8.34). `NODE_OPTIONS=--max-old-space-size=6144`; limite de 90 min |
+| `ingestao-tombamento.yml` | dia 20, 08:41 UTC (05:41 BRT), e manual | Baixa do WFS do GeoSampa a camada `geoportal:patrimonio_cultural_bem_tombado` em GeoJSON, só com as propriedades que a carga usa, e roda `ingestao -- tombamento <arquivo>` (8.35). Limite de 20 min |
 | `ci.yml` | push no `main` e PR | typecheck, test, build; job à parte com `supabase start` e `supabase test db` |
 
 
@@ -892,6 +920,17 @@ A oferta (página `/vitrine-ia`, formulário de interesse com Turnstile e limite
 ### 5.25 Formatos de endereço na busca (24/12/2026; regra 11.5)
 
 `m2_buscar_predio_por_endereco` (migration `20261224110000_m2_busca_formatos`) tira o CEP e o complemento (apartamento, bloco, conjunto, sala, unidade e o que vem depois), usa o primeiro número do texto como número do prédio e, sem número, procura também pelo nome do condomínio dos anúncios casados (711 dos 8.256 prédios têm nome em dezembro de 2026). Sem resultado, `notFoundMessage` (MCP) e o teste do site escolhem entre "falta o número" (texto sem dígito) e "fora da cobertura". O "Teste aqui" mostra embaixo do campo um exemplo fixo de como digitar (`TESTE.dica`). Testes: `supabase/tests/300_busca_formatos.test.sql`, `mcp.test.ts` e `teste.test.ts`.
+
+### 5.26 Prédios conferidos e tombamento (épico 8.35; regras 11.32 e 11.33)
+
+**Nome, autoria e ano.** `ficha_predio`, `avaliar_apartamento` e o relatório leem `m2_predios_conferidos`. Com registro, o nome, a autoria e os anos dele valem: `nome` conferido, `ano_construcao` = ano de fim da obra (ou o único), `ano_iptu` = o do IPTU e `conferido` = `{nome, autoria, anos, fonte}`; a história diz "É um projeto de <autoria>, construído de <início> a <fim>, há N anos (fonte: …)" e nunca "arquiteto"; o relatório mostra "Projeto de …" e "Construído de … a …", com o ano do IPTU entre parênteses quando é outro. Sem registro, o nome sai de `buildingName` (`dados.ts`): o nome de condomínio que aparece em pelo menos `NOME_PREDIO_MIN_ANUNCIOS` (2) anúncios, sem empate; senão, nenhum. Os comparáveis continuam pela década do ano do IPTU. A `sobre` devolve `predios_conferidos` (predio_id, nome, endereço, bairro, autoria, anos) para perguntas por autor, com as vendas pela `vendas_predio`. Leitura que falha não derruba a resposta: o conferido e o tombamento são acréscimos.
+
+**Tombamento.** `npm run ingestao -- tombamento <arquivo.json>` (`tombamento/rotina.ts`) lê o GeoJSON da camada:
+1. Só feições com situação `TOMBADO`, `APT` ou `APT / ESTUDO`; camada vazia, em outro formato ou cortada (`numberMatched` maior que as feições lidas) para a carga antes de mexer no banco.
+2. Casa cada registro com os prédios pela chave setor, quadra e os dois primeiros dígitos do `numero_condominio` (a base tem "07-8"; a camada, "07"). Condomínio "00" e registro sem condomínio nunca casam; nenhum prédio casado é erro.
+3. Insere em lotes de 500 com `withRetry`, ativa com `m2_ativar_carga_vizinhanca` (fonte `tombamento`, `registros` = feições lidas, referência "GeoSampa, camada de bens tombados da Prefeitura de São Paulo (dados de dd/mm/aaaa)", pelo `dt_carga`) e apaga a carga anterior.
+
+Na primeira leitura (camada de 14/12/2026, 6.410 registros), 135 prédios da base casaram, 123 tombados, em 8 bairros. No MCP, `tombamento.ts` monta o campo `tombamento` (situação "tombado" ou "em processo de tombamento", órgãos com esfera, resolução e ano, link e fonte) e a frase no fim da história do prédio, antes do entorno. Sem linha na carga ativa, nada: a resposta nunca diz que o prédio não é tombado.
 
 ## 6. Divergências em relação ao spec, decisões e interpretações
 
@@ -1082,6 +1121,15 @@ Junta tudo o que os planos registraram como decisão do usuário, divergência o
 | Enum na mesma migration | As funções comparam `fonte::text` | O valor novo do enum não pode ser usado na transação que o cria |
 | Contagem pré-calculada | Uma linha por prédio, não uma tabela de boletins | 7 ms por consulta e nenhum boletim guardado; a mediana do bairro sai das mesmas linhas |
 | Celular à parte | Frase separada no texto | A planilha de celulares é outra; o mesmo boletim pode estar nos roubos e furtos |
+
+### 8.35 Prédios conferidos e tombamento
+| Ponto | O que foi feito | Por quê |
+|---|---|---|
+| Números das regras | 11.32 (nome, autoria e ano) e 11.33 (tombamento) | O plano dizia 11.31 e 11.32, mas a 11.31 já é a Vitrine IA |
+| Esther | Entra no seed pela chave 006-006-01 | A camada de tombamento dá a esse condomínio o endereço da lista do usuário (Praça da República, 64, 76 e 80) |
+| Louvre | Fora do seed | Não está na base (fora dos bairros cobertos) |
+| Nome por um anúncio só | Deixa de valer | Um anúncio só pôs "Califórnia Gardens" no Bretagne; a amostra do teste da avaliação ganhou um segundo anúncio que concorda (mudança de regra declarada) |
+| Fontes da `sobre` | De 8 para 10 | Entram a camada de bens tombados e os livros dos prédios conferidos |
 
 ### 8.26 Relatório do imóvel
 | Ponto | O que foi feito | Por quê |
