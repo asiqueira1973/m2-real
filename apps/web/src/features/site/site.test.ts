@@ -2,7 +2,7 @@
 import { SITE_REVALIDAR_S } from "@m2-real/ingestao/regras";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ASSISTENTES, CONVERSA, ENDERECO_MCP, FONTES, PERGUNTAS } from "./conteudo";
+import { ASSISTENTES, CONVERSA, ENDERECO_MCP, FONTES, IMPRENSA, PERGUNTAS, RODAPE } from "./conteudo";
 
 
 describe("site (8.11)", () => {
@@ -54,5 +54,20 @@ describe("quadro de fontes (seção 10)", () => {
     expect(c.vendas).toBe("m2_vendas_consolidadas".length);
     expect(c.ocorrencias).toBe(1234);
     expect(Object.keys(c).sort()).toEqual([...FONTES.itens.map((f) => f.chave), "predios"].sort());
+  });
+});
+
+describe("imprensa (27/12/2026)", () => {
+  it("página no menu, no rodapé e no sitemap, com contato e as datas conferidas do MCP", () => {
+    const layout = readFileSync(new URL("../../app/(site)/layout.tsx", import.meta.url), "utf8");
+    const sitemap = readFileSync(new URL("../../app/sitemap.ts", import.meta.url), "utf8");
+    expect(layout).toContain('href="/imprensa"');
+    expect(sitemap).toContain('"/imprensa"');
+    expect(RODAPE.links.map((l) => l.href)).toContain("/imprensa");
+    expect(IMPRENSA.contato.email).toMatch(/^[^@\s]+@[^@\s]+$/);
+    const texto = IMPRENSA.secoes.flatMap((x) => x.paragrafos).join(" ");
+    expect(texto).toContain("22 de novembro de 2026");
+    expect(texto).toContain("14 de dezembro");
+    expect(texto).not.toMatch(/caiubi|joaquim antunes/i);
   });
 });
