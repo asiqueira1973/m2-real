@@ -19,6 +19,10 @@ describe("proxy.matcher (8.11)", () => {
     expect(passa("/relatorio-exemplo/pdf")).toBe(false);
     expect(passa("/r/abcdefghijklmnopqrstu_/outra")).toBe(true);
   });
+  it("imprensa (27/12/2026): /imprensa fica fora do proxy; /imprensax não", () => {
+    expect(passa("/imprensa")).toBe(false);
+    expect(passa("/imprensax")).toBe(true);
+  });
   it("8.27: /premium e o webhook do Asaas ficam fora do proxy; /premiumx não", () => {
     for (const u of ["/premium", "/api/asaas/webhook"]) expect(passa(u), u).toBe(false);
     expect(passa("/premiumx")).toBe(true);

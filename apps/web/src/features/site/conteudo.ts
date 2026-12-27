@@ -229,6 +229,7 @@ export const RODAPE = {
   links: [
     { rotulo: "Privacidade", href: "/privacidade" },
     { rotulo: "Termos", href: "/termos" },
+    { rotulo: "Imprensa", href: "/imprensa" },
     { rotulo: "Código aberto no GitHub", href: "https://github.com/asiqueira1973/m2-real" },
   ],
   dablab: { rotulo: "Um produto DabLab", href: "https://dablab.com.br" },
@@ -299,3 +300,51 @@ export const TESTE = {
   limite: "O teste no site é de um prédio por pessoa. Para consultar outros, conecte o Fechou por Quanto no seu assistente: é grátis e leva três minutos.",
   conectar: "Conectar ao meu assistente",
 };
+
+/**
+ * Página de imprensa (/imprensa; pedido do usuário, 27/12/2026). Datas conferidas: a primeira chave do MCP é de
+ * 22/11/2026 (m2_chaves_api) e BTG Pactual e Nubank lançaram os seus em 14/12/2026 (Valor, Exame, Tecnoblog e
+ * nu-mcp.nubank.com.br). Os números da operação são os do post do Instagram de 23/12/2026, aprovados pelo usuário.
+ * Contato e fundador informados pelo usuário para publicação.
+ */
+export const IMPRENSA = {
+  rotulo: "Imprensa",
+  titulo: ["Por quanto os apartamentos de São Paulo foram vendidos.", "Dentro do seu assistente de inteligência artificial."],
+  texto:
+    "O Fechou por Quanto mostra o valor de venda registrado de cada apartamento em 18 bairros de São Paulo, a partir do ITBI da Prefeitura, atualizado todo dia 8. Funciona dentro do ChatGPT, do Claude, do Grok, do Muse e de qualquer assistente compatível com MCP: a pessoa pergunta em português e recebe as vendas reais do prédio. É para quem está comprando, para quem investe e para corretores.",
+  secoes: [
+    {
+      titulo: "Pioneiro no Brasil",
+      paragrafos: [
+        "O Fechou por Quanto está no ar via MCP desde 22 de novembro de 2026, três semanas antes de BTG Pactual e Nubank lançarem os seus, em 14 de dezembro. No Claude, está no diretório oficial de conectores.",
+      ],
+    },
+    {
+      titulo: "A tecnologia",
+      paragrafos: [
+        "Não é uma planilha. É um banco de dados com rotinas próprias que leem, conferem e cruzam dez fontes públicas: ITBI, IPTU, anúncios, editais de leilão, IPCA, Censo, INEP, Receita Federal, SSP-SP e o tombamento da Prefeitura. São 31 tabelas, 51 funções, 442 mil apartamentos mapeados e 79 mil vendas.",
+        "Cada m² vem com um selo de confiança da área privativa (Confirmada, Calibrada, Indicativa ou Estimada), conforme a fonte. A plataforma foi construída com engenharia de software e inteligência artificial: cada regra tem teste automático antes de ir ao ar e o banco evolui por migrações versionadas. O código é aberto, com licença MIT.",
+      ],
+    },
+    {
+      titulo: "A paixão por arquitetura",
+      paragrafos: [
+        "Os dados cobrem todos os prédios, mas o Fechou por Quanto tem um carinho especial pelos clássicos e pela arquitetura do século passado. O fundador, Alexandre Siqueira, conhece os prédios, fotografa cada um e vai atrás da história deles. Em volta dos dados há curadoria: padarias tradicionais, livrarias e, em breve, mais lugares.",
+      ],
+    },
+    {
+      titulo: "Para jornalistas",
+      paragrafos: [
+        "Os números são novos todo dia 8, quando a Prefeitura publica o ITBI, e o método está explicado no próprio assistente. Os valores são os declarados na transferência do imóvel; a estimativa de preço não é laudo de avaliação.",
+        "O plano gratuito basta para reportagens: conecte o Fechou por Quanto ao seu assistente e pergunte. Ao usar os dados, cite “segundo o Fechou por Quanto”.",
+      ],
+    },
+  ],
+  contato: {
+    rotulo: "Contato",
+    nome: "Alexandre Siqueira, fundador",
+    email: "alexandre@dablab.com.br",
+    telefone: { rotulo: "+55 21 97214-4606", href: "tel:+5521972144606" },
+  },
+  conectar: "Conectar ao meu assistente",
+} as const;
