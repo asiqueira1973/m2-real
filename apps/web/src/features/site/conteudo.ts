@@ -304,7 +304,8 @@ export const TESTE = {
 /**
  * Página de imprensa (/imprensa; pedido do usuário, 27/12/2026). Datas conferidas: a primeira chave do MCP é de
  * 22/11/2026 (m2_chaves_api) e BTG Pactual e Nubank lançaram os seus em 14/12/2026 (Valor, Exame, Tecnoblog e
- * nu-mcp.nubank.com.br). Os números da operação são os do post do Instagram de 23/12/2026, aprovados pelo usuário.
+ * nu-mcp.nubank.com.br). Os números da operação saem do banco (28/12/2026, 18 bairros), com o critério da página
+ * inicial (loadSourceCounts): 409.753 unidades do tipo apartamento, sem vagas, e 90.825 vendas desde 2021.
  * Contato e fundador informados pelo usuário para publicação.
  */
 export const IMPRENSA = {
@@ -314,7 +315,7 @@ export const IMPRENSA = {
     "O Fechou por Quanto mostra o valor de venda registrado de cada apartamento em 18 bairros de São Paulo, a partir do ITBI da Prefeitura, atualizado todo dia 8. Funciona dentro do ChatGPT, do Claude, do Grok, do Muse e de qualquer assistente compatível com MCP: a pessoa pergunta em português e recebe as vendas reais do prédio. É para quem está comprando, para quem investe e para corretores.",
   secoes: [
     {
-      titulo: "Pioneiro no Brasil",
+      titulo: "No ar antes de BTG Pactual e Nubank",
       paragrafos: [
         "O Fechou por Quanto está no ar via MCP desde 22 de novembro de 2026, três semanas antes de BTG Pactual e Nubank lançarem os seus, em 14 de dezembro. No Claude, está no diretório oficial de conectores.",
       ],
@@ -322,7 +323,7 @@ export const IMPRENSA = {
     {
       titulo: "A tecnologia",
       paragrafos: [
-        "Não é uma planilha. É um banco de dados com rotinas próprias que leem, conferem e cruzam dez fontes públicas: ITBI, IPTU, anúncios, editais de leilão, IPCA, Censo, INEP, Receita Federal, SSP-SP e o tombamento da Prefeitura. São 31 tabelas, 51 funções, 442 mil apartamentos mapeados e 79 mil vendas.",
+        "Não é uma planilha. É um banco de dados com rotinas próprias que leem, conferem e cruzam dez fontes públicas: ITBI, IPTU, anúncios, editais de leilão, IPCA, Censo, INEP, Receita Federal, SSP-SP e o tombamento da Prefeitura. São 34 tabelas, 51 funções, 410 mil apartamentos mapeados e 91 mil vendas desde 2021.",
         "Cada m² vem com um selo de confiança da área privativa (Confirmada, Calibrada, Indicativa ou Estimada), conforme a fonte. A plataforma foi construída com engenharia de software e inteligência artificial: cada regra tem teste automático antes de ir ao ar e o banco evolui por migrações versionadas. O código é aberto, com licença MIT.",
       ],
     },
