@@ -10,10 +10,10 @@ import { MCP_CHAMADAS_POR_DIA, MCP_CHAMADAS_POR_MINUTO } from "@m2-real/ingestao
 export const ENDERECO_MCP = "https://fechouporquanto.com.br/mcp";
 
 export const HERO = {
-  selo: "A primeira plataforma de imóveis que roda na sua IA, via MCP",
+  selo: "Preço real de venda, na conversa com a sua IA, via MCP",
   titulo: ["Por quanto o apartamento foi vendido.", "De verdade."],
   subtitulo:
-    "Tem site que mostra o preço do anúncio. Tem site que mostra a média do bairro. O Fechou por Quanto é o primeiro que funciona dentro do seu assistente de IA: você pergunta do seu jeito e recebe as vendas reais, prédio a prédio, com a área certa e o grau de confiança de cada número. E ele responde também o que há em volta do apartamento: escolas, comércio, padarias e restaurantes por perto, e as ocorrências registradas pela SSP-SP.",
+    "Tem site que mostra o preço do anúncio. Tem site que mostra a média do bairro. O Fechou por Quanto funciona dentro do seu assistente de IA: você pergunta do seu jeito e recebe as vendas reais, prédio a prédio, com a área certa e o grau de confiança de cada número. E ele responde também o que há em volta do apartamento: escolas, comércio, padarias e restaurantes por perto, e as ocorrências registradas pela SSP-SP.",
   acaoPrincipal: "Conectar ao meu assistente",
   acaoSecundaria: "Ver perguntas de exemplo",
   assistentes: "Funciona no Claude, no ChatGPT, no Grok e no Muse. No Claude, já está no diretório oficial de conectores.",
@@ -38,7 +38,7 @@ export const DIFERENCIAL = {
   rotulo: "Por que é diferente",
   titulo: ["Os outros te dão uma tela.", "A gente te dá uma resposta."],
   texto:
-    "Há vários sites e apps de preço de imóvel. Todos pedem que você entre, filtre, compare e tire a conclusão sozinho. O Fechou por Quanto é o primeiro a funcionar por MCP, o padrão que liga o seu assistente de IA a dados de verdade. Você pergunta; o assistente consulta, cruza e explica.",
+    "Há vários sites e apps de preço de imóvel. Em geral, eles pedem que você entre, filtre, compare e tire a conclusão sozinho. O Fechou por Quanto funciona por MCP, o padrão que liga o seu assistente de IA a dados de verdade. Você pergunta; o assistente consulta, cruza e explica.",
   colunas: { aspecto: "", outros: "Sites e apps de preço", nos: "Fechou por Quanto" },
   linhas: [
     { aspecto: "Onde você consulta", outros: "Num site ou app a mais, com filtros e mapas", nos: "No assistente que você já usa: Claude, ChatGPT, Grok ou Muse" },
@@ -225,7 +225,7 @@ export const FAQ = {
 
 export const RODAPE = {
   produto: "Fechou por Quanto",
-  frase: "Preço real de apartamentos em São Paulo, direto no seu assistente. O primeiro com MCP.",
+  frase: "Preço real de apartamentos em São Paulo, direto no seu assistente.",
   links: [
     { rotulo: "Privacidade", href: "/privacidade" },
     { rotulo: "Termos", href: "/termos" },
