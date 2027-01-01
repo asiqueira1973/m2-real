@@ -4,7 +4,7 @@
 // ocorrências (épico 8.24, regra 11.28) roda lá. Os servidores do Supabase alcançam o portal; o workflow
 // ingestao-ocorrencias chama esta função quando não consegue baixar direto e monta a planilha com as partes.
 // Recebe: POST ?arquivo=<pasta>/<nome>.xlsx (só as duas pastas e os dois nomes que a carga usa), com
-// Authorization: Bearer <chave de serviço> — a mesma do workflow. Qualquer outra chave recebe 401.
+// Authorization: Bearer <chave de serviço> — a legada ou uma sb_secret_. Qualquer outra chave recebe 401.
 // Devolve: { arquivo, partes, bytes } com status 200; { arquivo, ausente: true } com 404 quando a SSP ainda não
 // publicou o arquivo (janeiro, ano novo); 502 se o download ou a gravação falhar.
 // Grava: ssp/<nome>.parte-000, -001… (40 MB cada, abaixo do limite de arquivo do Storage) e ssp/<nome>.partes com
@@ -16,14 +16,33 @@ const PARTE = 40 * 1024 * 1024;
 const URL_SB = Deno.env.get("SUPABASE_URL")!;
 const CHAVE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-// Aceita a chave de serviço legada (JWT) e as chaves secretas novas (sb_secret_…), as duas que o workflow pode ter.
-function autorizado(req: Request): boolean {
+// Diz se quem chamou tem a chave de serviço do projeto (8.34). Recebe a requisição; devolve true ou false.
+// O workflow pode ter a chave nova (sb_secret_…) ou a legada (JWT), e as duas valem ao mesmo tempo. A nova se compara
+// com o ambiente. A legada não: o Supabase injeta a chave nova também em SUPABASE_SERVICE_ROLE_KEY (visto em
+// 01/01/2027), então não há com o que comparar, e quem confere a assinatura é o próprio Supabase.
+async function autorizado(req: Request): Promise<boolean> {
   const t = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!t) return false;
   if (t === CHAVE) return true;
   try {
     const novas = Object.values(JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}")) as string[];
-    return novas.includes(t);
+    if (novas.includes(t)) return true;
+  } catch { /* lista ilegível: segue para a chave legada */ }
+  return await legadaValida(t);
+}
+
+// Confere a chave de serviço legada. Recebe o token; devolve true só se o papel for service_role E o Storage aceitar o
+// token em uma leitura do bucket. O papel sozinho não prova nada (qualquer um escreve um JWT); a leitura prova a assinatura.
+async function legadaValida(t: string): Promise<boolean> {
+  try {
+    const carga = t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    if (JSON.parse(atob(carga)).role !== "service_role") return false;
+    const r = await fetch(`${URL_SB}/storage/v1/bucket/m2_brutos`, {
+      headers: { Authorization: `Bearer ${t}`, apikey: t },
+      signal: AbortSignal.timeout(10_000),
+    });
+    await r.body?.cancel();
+    return r.ok;
   } catch {
     return false;
   }
@@ -43,7 +62,7 @@ const json = (status: number, dado: unknown) =>
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json(405, { erro: "use POST" });
-  if (!autorizado(req)) return json(401, { erro: "chave inválida" });
+  if (!(await autorizado(req))) return json(401, { erro: "chave inválida" });
   const arquivo = new URL(req.url).searchParams.get("arquivo") ?? "";
   if (!PERMITIDO.test(arquivo)) return json(400, { erro: "arquivo fora da lista" });
   const nome = arquivo.split("/").pop()!;
