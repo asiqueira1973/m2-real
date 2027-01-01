@@ -79,7 +79,7 @@ export async function runIptu(db: M2Client, opts: IptuOptions) {
 }
 
 /** Obtém o arquivo: local → URL → Storage, nesta ordem. Lança erro com orientação se nada servir. */
-async function obtainSource(db: M2Client, opts: IptuOptions): Promise<Source> {
+export async function obtainSource(db: M2Client, opts: IptuOptions): Promise<Source> {
   if (opts.arquivo) {
     return { buffer: await readFile(opts.arquivo), nome: basename(opts.arquivo), url: null };
   }

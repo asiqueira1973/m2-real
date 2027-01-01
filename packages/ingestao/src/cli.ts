@@ -130,6 +130,23 @@ export async function main(argv: readonly string[]): Promise<number> {
       console.log(`Prédios: ${r.predios}; ${r.linhas} registros casaram, ${r.predios_tombados} prédios tombados e ${r.predios_em_processo} com processo aberto.`);
       return 0;
     }
+    // 8.37: medição de bairro novo no IPTU, sem gravar nada (workflow medicao-iptu). Uso: medir-iptu <ano> <prefixos,separados> <padrão do nome>.
+    if (argv[0] === "medir-iptu") {
+      const ano = Number(argv[1]);
+      const prefixos = (argv[2] ?? "").split(",").map((p) => p.replace(/\D/g, "")).filter(Boolean);
+      if (!Number.isInteger(ano) || !prefixos.length || !argv[3]) throw new Error("Uso: npm run ingestao -- medir-iptu 2026 012,050 '^PACAEMBU$'");
+      const padrao = new RegExp(argv[3]);
+      const { obtainSource } = await import("./iptu/rotina.js");
+      const { openIptuFile, readIptuRows } = await import("./iptu/leitor.js");
+      const { formatMeasure, measurePrefixes, toAnnotations } = await import("./iptu/medicao.js");
+      const db = createServiceClient();
+      const fonte = await obtainSource(db, { ano });
+      const lidas = await readIptuRows(await openIptuFile(fonte.buffer, fonte.nome), prefixos);
+      const linhas = [`${fonte.nome}: ${lidas.linhasLidas} linhas, ${lidas.rows.length} nos prefixos ${prefixos.join(", ")}; padrão ${padrao.source}.`, ...measurePrefixes(lidas.rows, padrao).map(formatMeasure)];
+      for (const l of linhas) console.log(l);
+      for (const a of toAnnotations(linhas, `Medicao IPTU ${ano}`)) console.log(a);
+      return 0;
+    }
     const { rotina, args } = parseArgs(argv);
     switch (rotina) {
       case "ingestao-iptu": {

@@ -1,0 +1,45 @@
+# Medição de bairro novo no IPTU (épico 8.37; critério do 8.19 e do 8.32). SÓ MANUAL e SÓ LEITURA:
+# lê o bruto iptu/<ano>.zip do armazém (R2) e conta, por prefixo de CEP, os imóveis com o nome do
+# bairro, os nomes vizinhos e as ruas com apartamentos. Não grava no banco. O resultado sai no log
+# e em anotações do job (lidas pela API de check-runs, porque o log fica num host fora do alcance
+# da sessão na nuvem).
+name: medicao-iptu
+on:
+  workflow_dispatch:
+    inputs:
+      ano:
+        description: "Exercício do IPTU (ex.: 2026)"
+        required: true
+        default: "2026"
+      prefixos:
+        description: "Prefixos de CEP a ler, separados por vírgula (ex.: 012,050)"
+        required: true
+      padrao:
+        description: "Padrão do nome do bairro no campo do IPTU, já normalizado (ex.: ^PACAEMBU$)"
+        required: true
+concurrency: { group: medicao-iptu, cancel-in-progress: false }
+permissions:
+  contents: read
+jobs:
+  medicao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      BRUTOS_ARMAZEM: r2
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET: ${{ vars.R2_BUCKET }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      # Entradas por env (não direto no run), contra injeção de comando.
+      - run: npm run ingestao -- medir-iptu "$ANO" "$PREFIXOS" "$PADRAO"
+        env:
+          ANO: ${{ inputs.ano }}
+          PREFIXOS: ${{ inputs.prefixos }}
+          PADRAO: ${{ inputs.padrao }}
