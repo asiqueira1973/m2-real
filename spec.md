@@ -958,7 +958,7 @@ As telas **[Admin]** ficam em `/painel` (épico 8.11; antes ficavam na raiz). A 
 
 | Bairro | Prefixos de CEP | Padrões aceitos no campo bairro |
 |---|---|---|
-| Perdizes | 050, 0125 | `^PERDIZES$` |
+| Perdizes (8.37: inclui R. Atibaia, R. Traipu, R. Cons. Fernandes Torres e R. Gustavo Teixeira, que os Correios dão como Pacaembu) | 050, 0125, 01235, 01236 | `^PERDIZES$`, `^PACAEMBU$` |
 | Pompeia | 050 | `^(VILA \|VL\.? \|V\. )?POMPEIA$` |
 | Pinheiros | 054 | `^PINHEIROS$` |
 | Vila Madalena | 054 | `^(VILA\|VL\.?) MADALENA$` |
@@ -1416,6 +1416,8 @@ O agente de código deve **perguntar em vez de assumir** quando cruzar com estes
 **Épico 8.17 (30/11/2026): ligação incremental e limite do MCP por conta.** A rodada de 29/11 (129 prédios pelo endereço, 19 buscas pelo nome, 799 créditos) levou as plantas a 61 calibradas, 116 indicativas e 22.933 estimadas, com 5 grupos de fator de referência. A calibração automática, porém, falhava toda vez no 1º passo: a ligação tardia cruzava as ~92 mil guias sem unidade com as ~403 mil unidades e passava dos 8 s. Ela passou a ser incremental (9.2). No mesmo épico, o limite do MCP (11.22) passou a ser por conta, com 60 chamadas por dia e 10 por minuto, para que ninguém multiplique o limite reconectando assistentes nem automatize cópias da base.
 
 **Épico 8.18 (30/11/2026): categorias de conta do MCP.** A pedido do usuário, as contas de cliente MCP ganharam categoria: Básico (padrão, 60 chamadas por dia), Pro (600 por dia, concedido pelo admin no painel, sem pagamento por enquanto) e Admin (sem limite, só a conta do responsável de produto). O limite por minuto é 30 nas duas categorias com teto. O Pro não é anunciado no site.
+
+**Épico 8.37 (01/01/2027): Rua Atibaia em Perdizes.** O usuário perguntou pela Rua Atibaia, que o mercado chama de Perdizes, e ela não estava na base: o CEP 01235-010 é Pacaembu para os Correios e não cabia em nenhum prefixo. A medição no IPTU 2026 passou a rodar na nuvem (comando `medir-iptu`, workflow manual `medicao-iptu`, só leitura) e mostrou que o Pacaembu é quase todo de casas: os prefixos com o nome têm zero apartamentos, menos o 01235 (205 apartamentos, campo PERDIZES 170, PACAEMBU 66) e o 01236 (R. Gustavo Teixeira). Decisão do usuário: em vez de um bairro Pacaembu, os prefixos 01235 e 01236 entram em Perdizes, e o nome PACAEMBU casa com Perdizes dentro dos prefixos dele. Continuam 18 bairros; o contrato do MCP não muda. Plano em `plans/8.37-pacaembu.md`.
 
 **Épico 8.36 (26/12/2026): prédios tombados por bairro.** Depois da primeira carga de tombamento, o usuário pediu a lista dos prédios tombados de cada bairro. Ela entra na resposta da `m2_bairro` (campo `tombados`), com as vendas de cada prédio na janela da consulta, sem ferramenta nova e sem mudar o contrato do MCP. Na carga de 14/12/2026: República 29 prédios com registro, Pinheiros 28, Santa Cecília 26, Vila Mariana 18, Higienópolis 16, Cerqueira César 14, Perdizes 3 e Jardins 1. Plano em `plans/8.36-tombados-por-bairro.md`.
 

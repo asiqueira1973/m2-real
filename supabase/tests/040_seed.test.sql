@@ -11,7 +11,7 @@ select set_eq(
 select results_eq(
   $$select prefixos_cep from public.m2_bairros where slug not in ('moema','vila-nova-conceicao','brooklin','campo-belo','republica','santa-cecilia','vila-mariana','paraiso') order by slug$$,
   $$values (array['050','054']), (array['054']), (array['013','014','0540']), (array['012','013']), (array['045']),
-           (array['014']), (array['050','0125']), (array['054']), (array['050']), (array['054'])$$,
+           (array['014']), (array['050','0125','01235','01236']), (array['054']), (array['050']), (array['054'])$$,
   'prefixos de CEP dos 10 bairros originais da tabela 11.2 (ordem alfabética de slug: alto-da-lapa … vila-madalena)');
 -- As regex aceitam as grafias do exemplo da 11.2.
 select ok(
