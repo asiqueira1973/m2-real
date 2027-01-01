@@ -1,12 +1,12 @@
 -- =============================================================================
 -- Seed dos 18 bairros do Fechou por Quanto (spec seção 7.6; tabela 11.2; regra 11.2; zona sul no 8.14;
--- República e Santa Cecília no 8.19; Vila Mariana e Paraíso no 8.32).
+-- República e Santa Cecília no 8.19; Vila Mariana e Paraíso no 8.32; CEPs 01235 e 01236 em Perdizes no 8.37).
 -- prefixos_cep: CEPs aceitos para o bairro. padroes_nome: regex aplicadas ao campo
 -- bairro da guia já normalizado (maiúsculas, sem acento, espaços simples).
 -- Idempotente: rodar de novo só reafirma os valores.
 -- =============================================================================
 insert into public.m2_bairros (nome, slug, prefixos_cep, padroes_nome) values
-  ('Perdizes',          'perdizes',          array['050', '0125'],        array['^PERDIZES$']),
+  ('Perdizes',          'perdizes',          array['050', '0125', '01235', '01236'], array['^PERDIZES$', '^PACAEMBU$']),
   ('Pompeia',           'pompeia',           array['050'],                array['^(VILA |VL\.? |V\. )?POMPEIA$']),
   ('Pinheiros',         'pinheiros',         array['054'],                array['^PINHEIROS$']),
   ('Vila Madalena',     'vila-madalena',     array['054'],                array['^(VILA|VL\.?) MADALENA$']),
