@@ -12,7 +12,7 @@ vi.mock("./ferramentas", async (original) => ({ MENSAGENS_MCP: (await original<t
 const premiumAberto = vi.fn(() => true);
 vi.mock("@/server/assinatura/asaas", () => ({ premiumAberto: () => premiumAberto() }));
 
-const { abrirCalculadora, buscarLocal, calcularVenda, CAMPOS_BUSCA, CAMPOS_CALCULO, ENTRADA_ABRIR, MENSAGENS_CALCULADORA, validar } = await import("./calculadora");
+const { abrirCalculadora, buscarLocal, calcularVenda, CAMPOS_BUSCA, CAMPOS_CALCULO, ENTRADA_ABRIR, ENTRADA_ESTIMAR, estimarVenda, MENSAGENS_CALCULADORA, validar } = await import("./calculadora");
 
 const ctx = {} as ContextoMcp;
 const predio = {
@@ -170,5 +170,46 @@ describe("calcularVenda (11.34)", () => {
     await expect(calcularVenda(fakeDb(CALCULO_POR_MES_PRO, CALCULO_POR_MES_PRO).db, "c", d, ctx)).rejects.toThrow(/30/);
     expect(dados.areaSales).not.toHaveBeenCalled();
     await expect(calcularVenda(fakeDb(2, 3, false).db, "c", d, ctx)).rejects.toThrow(/3/);
+  });
+});
+
+describe("estimarVenda: a calculadora em texto (11.34)", () => {
+  const estimar = (f: ReturnType<typeof fakeDb>, o: object, c = ctx) => estimarVenda(f.db, "c", ENTRADA_ESTIMAR.parse(o), c);
+  it("rua, bairro e área: o mesmo preço da tela, com as notas, e conta 1", async () => {
+    dados.searchStreet.mockResolvedValue([rua()]);
+    dados.areaSales.mockResolvedValue(vendas(8));
+    const f = fakeDb();
+    const texto = await estimar(f, { endereco: "jauaperi", bairro: "Moema", area_privativa: 100 });
+    const tela = (await calcularVenda(fakeDb().db, "c", calculo({ logradouro: "ALAMEDA JAUAPERI", bairro: "moema", area_privativa: "100" }), ctx)).resultado;
+    expect(texto).toMatchObject({ preco_provavel: tela.preco_provavel, faixa_min: tela.faixa_min, faixa_max: tela.faixa_max, confianca: tela.confianca, vendas: tela.vendas, calculos_do_mes: { usados: 1 } });
+    expect("notas" in texto && texto.notas).toEqual([expect.stringContaining("Alameda Jauaperi, 185")]);
+    expect(f.registros()).toBe(1);
+  });
+  it("só o bairro: nota de estimativa geral; número sem prédio: avisa que usou a rua", async () => {
+    dados.areaSales.mockResolvedValue(vendas(8).map((v, i) => ({ ...v, endereco: `RUA ${i}, 1${i}` })));
+    expect(await estimar(fakeDb(), { bairro: "moema", area_privativa: 100 })).toMatchObject({ nivel: "mesmo_bairro", notas: [expect.stringContaining("Estimativa geral")] });
+    dados.searchStreet.mockResolvedValue([rua()]);
+    expect(await estimar(fakeDb(), { endereco: "Alameda Jauaperi, 9999", area_privativa: 100 })).toMatchObject({ notas: [MENSAGENS_CALCULADORA.numeroNaoAchado("Alameda Jauaperi"), expect.any(String)] });
+  });
+  it("mais de um lugar: devolve as opções prontas para chamar de novo, sem contar", async () => {
+    dados.searchStreet.mockResolvedValue([rua(), rua({ bairro: "Campo Belo", bairro_slug: "campo-belo" })]);
+    const f = fakeDb();
+    expect(await estimar(f, { endereco: "jauaperi", area_privativa: 100 })).toMatchObject({
+      mensagem: MENSAGENS_CALCULADORA.escolha, opcoes: [{ chamar_com: { endereco: "Alameda Jauaperi", bairro: "moema" } }, { chamar_com: { endereco: "Alameda Jauaperi", bairro: "campo-belo" } }],
+    });
+    dados.searchStreet.mockResolvedValue([]);
+    dados.searchBuilding.mockResolvedValue([achado({ similaridade: 0.9 })]);
+    expect(await estimar(f, { endereco: "Edifício Bretagne" })).toMatchObject({ opcoes: [{ chamar_com: { predio_id: PREDIO } }] });
+    expect(f.registros()).toBe(0);
+  });
+  it("sem área, sem lugar, bairro fora da lista e cota esgotada são recusas, sem contar; no ChatGPT não fala do Premium", async () => {
+    const f = fakeDb();
+    await expect(estimar(f, { bairro: "moema" })).rejects.toMatchObject({ campo: "area_privativa" });
+    await expect(estimar(f, { area_privativa: 100 })).rejects.toMatchObject({ campo: "endereco" });
+    await expect(estimar(f, { bairro: "Copacabana", area_privativa: 100 })).rejects.toThrow(/Copacabana/);
+    await expect(estimar(f, { bairro: "moema", area_privativa: 5 })).rejects.toMatchObject({ campo: "area_privativa" });
+    expect(f.registros()).toBe(0);
+    await expect(estimar(fakeDb(3), { bairro: "moema", area_privativa: 100 })).rejects.toThrow(/Premium/);
+    await expect(estimar(fakeDb(3), { bairro: "moema", area_privativa: 100 }, { semVenda: true } as ContextoMcp)).rejects.toThrow(/^(?!.*Premium)/);
   });
 });

@@ -1,7 +1,7 @@
 // Contrato do MCP (seção 13.2; decisão do usuário, 19/12/2026: "como vou ter controle" sobre reconectar o MCP).
 // Os assistentes guardam uma cópia das instruções do servidor, a lista de ferramentas
 // (nome, título, descrição, campos, dicas) e o HTML do formulário. O Claude
-// recarrega essa cópia sozinho, sem reconectar (testado em 02/01/2027, 8.38); no ChatGPT e no Muse falta testar. Este teste tira a foto do
+// recarrega essa cópia sozinho, sem reconectar (testado em 02/01/2027, 8.38); o Muse também; o ChatGPT só com o Refresh. Este teste tira a foto do
 // contrato em __contrato__/mcp.json: se ele falhar, a mudança mexeu no contrato. Aí, e só se a mudança é proposital,
 // atualize a foto com `npm test -- -u` e escreva "Muda o contrato do MCP" no PR (CLAUDE.md, "Contrato do MCP").
 import { beforeEach, describe, expect, it, vi } from "vitest";

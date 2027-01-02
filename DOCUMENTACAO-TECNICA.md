@@ -650,7 +650,7 @@ O MCP usa a **service role** (só em `src/server/`). Toda chamada lê também a 
 | `vendas_predio` | `m2_vendas_consolidadas` + `m2_unidades` |
 | `m2_bairro` | `m2_mediana_bairro()` (`m2_vendas_consolidadas`, `m2_predios`, `m2_bairros`, `m2_plantas`), `m2_bairros`, `m2_cobertura_bairros`; tombados por `m2_cargas_vizinhanca`, `m2_tombamentos_predio` + `m2_predios`, `m2_predios_conferidos`, `m2_anuncios` e `m2_vendas_consolidadas` (8.36) |
 | `comparaveis` | `m2_predios`, `m2_plantas`, `m2_vendas_consolidadas` + `m2_predios` + `m2_unidades` |
-| `abrir_calculadora_venda`, `calculadora_buscar_local`, `calcular_venda` (8.38) | `m2_clientes`, `m2_calculos`; busca por `m2_buscar_rua` e `m2_buscar_predio_por_endereco`; sem prédio, lê `m2_predios` e as vendas da rua ou do bairro e `m2_ipca`; com prédio, as leituras de `avaliar_apartamento`; grava por `m2_registra_calculo` |
+| `estimar_venda`, `abrir_calculadora_venda`, `calculadora_buscar_local`, `calcular_venda` (8.38) | `m2_clientes`, `m2_calculos`; busca por `m2_buscar_rua` e `m2_buscar_predio_por_endereco`; sem prédio, lê `m2_predios` e as vendas da rua ou do bairro e `m2_ipca`; com prédio, as leituras de `avaliar_apartamento`; grava por `m2_registra_calculo` |
 | `abrir_formulario_relatorio`, `salvar_relatorio`, `registrar_relatorio`, `meus_relatorios`, `apagar_relatorio` (8.26) | `m2_tokens_mcp` (`cliente_id`, `ui_cliente`), `m2_clientes`, `m2_plantas`; a foto usa as leituras de `avaliar_apartamento` e `vendas_predio`; grava por `m2_salva_corretor` e `m2_cria_relatorio`; lê e apaga por `m2_relatorios_do_cliente` e `m2_apaga_relatorio` |
 
 ### 4.4 Rotina → tabelas
@@ -918,7 +918,7 @@ No MCP, `ficha_predio` e `avaliar_apartamento` chamam `m2_ocorrencias_predio`. O
 
 **Pagamentos para as notas.** `src/server/assinatura/pagamentos.ts`: `pagamentosDoMes` lê `GET /payments?paymentDate[ge]&paymentDate[le]` (100 por página, até 50 páginas), fica só com as cobranças cujo `subscription` está em `m2_assinaturas.asaas_assinatura_id` (lidas em lotes de 500, abaixo do max_rows) e busca `GET /customers/{id}` uma vez por pagador. Situação: `CONFIRMED`, `RECEIVED` e `RECEIVED_IN_CASH` somam; estorno e contestação aparecem e não somam. `csvDosPagamentos` faz o CSV (";", vírgula decimal, BOM). Tela `/painel/pagamentos` (admin, menu Operação), com mês por `?mes=AAAA-MM`.
 
-**Contrato do MCP.** `src/server/mcp/contrato.test.ts` fotografa instruções, `tools/list` e `resources/list` em três situações (conta com formulário, conta sem formulário, chave sem conta), com o Premium aberto e a URL de produção fixos, em `src/server/mcp/__contrato__/mcp.json`. Mudou a foto, mudou o que o assistente guarda: o PR diz "Muda o contrato do MCP" (CLAUDE.md). O Claude recarrega a lista sozinho, sem reconectar (testado em 02/01/2027); ChatGPT e Muse ainda não foram testados.
+**Contrato do MCP.** `src/server/mcp/contrato.test.ts` fotografa instruções, `tools/list` e `resources/list` em três situações (conta com formulário, conta sem formulário, chave sem conta), com o Premium aberto e a URL de produção fixos, em `src/server/mcp/__contrato__/mcp.json`. Mudou a foto, mudou o que o assistente guarda: o PR diz "Muda o contrato do MCP" (CLAUDE.md). Teste de 02/01/2027: o Claude e o Muse buscam a lista nova sozinhos; o ChatGPT guarda a lista e só a troca com o Refresh da conexão, no computador (documentação da OpenAI), ou com uma versão nova do plugin revisada.
 
 **Configuração.** Na Vercel: `ASAAS_API_KEY`, `ASAAS_WEBHOOK_TOKEN`, `ASAAS_AMBIENTE` e, no teste, `ASAAS_EMAILS_TESTE`. No Asaas: webhook para `https://fechouporquanto.com.br/api/asaas/webhook` com o mesmo token e os eventos de checkout, assinatura e cobrança.
 
@@ -1142,7 +1142,8 @@ Junta tudo o que os planos registraram como decisão do usuário, divergência o
 | Andar | Não muda o preço; a tela pede o número do apartamento, que acha a planta | Medição em 43,7 mil vendas: do quarto mais baixo ao mais alto do prédio, a diferença é de cerca de 1,5% |
 | Cores | Claro e escuro seguem o assistente; as cores são as do post do Instagram | Decisão do usuário (02/01/2027); o MCP Apps deixa a tela ter cores próprias |
 | Endereço antigo do formulário | `ui.ts` responde também em `formulario-c0a18af1e258.html` | Quem conectou antes guardou esse endereço; sem ele, o formulário do relatório poderia quebrar enquanto o assistente não recarregasse a lista |
-| `avaliar_apartamento` | Continua só com o limite da 11.22 | Já existia; a cota da 11.34 limita a tela |
+| `avaliar_apartamento` | Continua só com o limite da 11.22 | Já existia; a cota da 11.34 limita a calculadora |
+| Versão em texto | `estimar_venda` (`estimarVenda`) acha o lugar e calcula numa chamada só; aparece em todo assistente com conta, com e sem tela | O Muse não mostra telas (teste do usuário, 02/01/2027) |
 
 ### 8.35 Prédios conferidos e tombamento
 | Ponto | O que foi feito | Por quê |

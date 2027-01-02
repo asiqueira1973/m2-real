@@ -122,10 +122,14 @@ describe("mcpHandler (6.3; 11.22)", () => {
     expect(semUi).toEqual(expect.arrayContaining(["registrar_relatorio", "meus_relatorios", "apagar_relatorio"]));
     expect(semUi).not.toContain("abrir_formulario_relatorio");
     expect(semUi).not.toContain("abrir_calculadora_venda");
+    // 8.38: a calculadora em texto aparece com e sem formulário (o Muse não mostra a tela).
+    expect(semUi).toContain("estimar_venda");
+    expect(comUi.map((f) => f.name)).toContain("estimar_venda");
 
     token = { id: "t", m2_clientes: { bloqueado_em: null }, cliente_id: null, ui_cliente: "sim" };
     expect((await nomes()).map((f) => f.name)).not.toContain("meus_relatorios");
     expect((await nomes()).map((f) => f.name)).not.toContain("assinar_premium");
+    expect((await nomes()).map((f) => f.name)).not.toContain("estimar_venda");
   });
   it("8.27: com a chave de teste do Asaas, o Premium só aparece para os e-mails de ASAAS_EMAILS_TESTE", async () => {
     const lerJson = async (r: Response) => { const t = await r.text(); return JSON.parse(t.trim().startsWith("{") ? t : t.split("\n").find((l) => l.startsWith("data: "))!.slice(6)); };

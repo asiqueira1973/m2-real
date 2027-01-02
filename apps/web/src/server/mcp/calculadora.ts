@@ -11,7 +11,7 @@ import {
 } from "@m2-real/ingestao/regras";
 import { BAIRROS_COBERTOS } from "@m2-real/ingestao/bairros";
 import { z } from "zod";
-import { area, type Abertura, type Cota, type Local, type Lugar, type Opcao, type PlantaCalculadora, type RespostaBusca, type RespostaCalculo, type Resultado, type VendaCalculadora } from "@/lib/calculadora";
+import { area, COPY_CALCULADORA, type Abertura, type Cota, type Local, type Lugar, type Opcao, type PlantaCalculadora, type RespostaBusca, type RespostaCalculo, type Resultado, type VendaCalculadora } from "@/lib/calculadora";
 import type { ErroDeCampo } from "@/lib/formularios";
 import { premiumAberto } from "@/server/assinatura/asaas";
 import { siteOrigin } from "@/server/oauth/server";
@@ -48,7 +48,9 @@ export const MENSAGENS_CALCULADORA = {
     if (semVenda || !aberto || limite >= CALCULO_POR_MES_PRO) return base;
     return `${base} Com o Premium (R$ ${PREMIUM_PRECO_MENSAL} por mês no cartão) são ${CALCULO_POR_MES_PRO} por mês: ${siteOrigin()}/premium.`;
   },
-  aberta: "Calculadora de venda aberta na conversa. A pessoa preenche e vê o resultado na própria tela; até lá, não há preço calculado. Se a tela não aparecer, buscar_predio e avaliar_apartamento dão a mesma estimativa em texto.",
+  escolha: "Há mais de um lugar com esse nome. Mostre as opções à pessoa e chame de novo com a escolhida. Nada foi contado na cota.",
+  bairroNaoCoberto: (bairro: string) => `${bairro} não está entre os bairros cobertos.`,
+  aberta: "Calculadora de venda aberta na conversa. A pessoa preenche e vê o resultado na própria tela; até lá, não há preço calculado. Se a tela não aparecer, estimar_venda dá a mesma estimativa em texto.",
 } as const;
 
 const MENSAGEM_CAMPO: Record<string, string> = {
@@ -72,6 +74,16 @@ export const ENTRADA_ABRIR = z.object({
   predio_id: z.uuid().optional().describe("id devolvido por buscar_predio, se o prédio já é conhecido"),
   unidade: z.string().max(20).optional().describe("Número do apartamento, se a pessoa disse"),
   area_privativa: z.number().positive().optional().describe("Área privativa em m², se a pessoa disse"),
+  preco_pedido: z.number().positive().optional().describe("Preço pedido, em reais, se a pessoa disse"),
+});
+
+/** Entrada de estimar_venda (a calculadora em texto): o lugar e o tamanho. */
+export const ENTRADA_ESTIMAR = z.object({
+  endereco: z.string().max(MCP_ENDERECO_MAX).optional().describe("Rua, com o número se a pessoa disse, ex.: 'Rua Oscar Freire'. Sem ela, a conta é do bairro todo"),
+  bairro: z.string().max(60).optional().describe("Bairro, ex.: 'Pinheiros'. Obrigatório sem a rua"),
+  predio_id: z.uuid().optional().describe("id do prédio escolhido nas opções ou devolvido por buscar_predio"),
+  unidade: z.string().max(20).optional().describe("Número do apartamento, se o prédio é conhecido"),
+  area_privativa: z.number().positive().optional().describe("Área privativa em m². Obrigatória sem o prédio; pergunte à pessoa, não suponha"),
   preco_pedido: z.number().positive().optional().describe("Preço pedido, em reais, se a pessoa disse"),
 });
 
@@ -196,7 +208,7 @@ export async function abrirCalculadora(db: M2Client, clienteId: string, args: z.
   const endereco = args.endereco?.trim() ?? "";
   const bairro = bairroCoberto(args.bairro);
   let busca: { local: Local | null; opcoes: Opcao[]; aviso: string | null } = { local: null, opcoes: [], aviso: null };
-  if (args.bairro && !bairro) busca.aviso = `${args.bairro.trim()} não está entre os bairros cobertos.`;
+  if (args.bairro && !bairro) busca.aviso = MENSAGENS_CALCULADORA.bairroNaoCoberto(args.bairro.trim());
   else if (args.predio_id || endereco || bairro) {
     const v = validar(CAMPOS_BUSCA, { predio_id: args.predio_id, endereco, bairro: bairro?.slug });
     if (!v.ok) busca.aviso = v.erros[0]!.mensagem;
@@ -318,4 +330,33 @@ export async function calcularVenda(db: M2Client, clienteId: string, d: z.output
       ipca_referencia: r.ipca_referencia ?? null, aviso: r.aviso ?? MENSAGENS_MCP.avisoAvaliacao, resumo: r.resumo_whatsapp ?? "",
     },
   };
+}
+
+/** Erros de `validar` → o primeiro, como recusa. */
+function exigirValido<T>(v: { ok: true; dados: T } | { ok: false; erros: ErroDeCampo[] }): T {
+  if (v.ok) return v.dados;
+  throw new ErroCalculadora(v.erros[0]!.mensagem, v.erros[0]!.campo);
+}
+
+/** Opção → os argumentos com que o assistente chama estimar_venda de novo. */
+const comoArgumentos = (l: Lugar) => ({
+  ...("predio_id" in l ? l : { ...("logradouro" in l ? { endereco: titleCase(l.logradouro) } : {}), bairro: l.bairro }),
+});
+
+/**
+ * Calculadora em texto (11.34), para o assistente que não mostra a tela: acha o lugar e calcula numa chamada só, com a
+ * mesma conta e a mesma cota. Recebe: cliente, conta, o que a pessoa disse e o contexto. Devolve: o resultado, com as
+ * notas, ou as opções quando há mais de um lugar (sem contar). Lança ErroCalculadora com a mensagem da pessoa.
+ */
+export async function estimarVenda(db: M2Client, clienteId: string, args: z.output<typeof ENTRADA_ESTIMAR>, ctx: ContextoMcp) {
+  exigirCota(await cotaDeCalculos(db, clienteId), ctx);
+  const bairro = bairroCoberto(args.bairro);
+  if (args.bairro?.trim() && !bairro) throw new ErroCalculadora(MENSAGENS_CALCULADORA.bairroNaoCoberto(args.bairro.trim()), "bairro");
+  const busca = await buscarLocal(db, exigirValido(validar(CAMPOS_BUSCA, { endereco: args.endereco, bairro: bairro?.slug, predio_id: args.predio_id })));
+  if (!busca.local) return { mensagem: MENSAGENS_CALCULADORA.escolha, opcoes: busca.opcoes.map((o) => ({ lugar: o.rotulo, detalhe: o.detalhe, chamar_com: comoArgumentos(o.lugar) })) };
+  const { local, aviso } = busca;
+  const dados = exigirValido(validar(CAMPOS_CALCULO, { ...local.lugar, unidade: local.tipo === "predio" ? args.unidade : undefined, area_privativa: args.area_privativa, preco_pedido: args.preco_pedido }));
+  const { resultado: { notas, predio_dominante, resumo, ...resultado }, cota } = await calcularVenda(db, clienteId, dados, ctx);
+  const geral = local.tipo === "predio" ? [] : [predio_dominante ? COPY_CALCULADORA.dominante(predio_dominante, resultado.n_vendas) : COPY_CALCULADORA.geral];
+  return { ...resultado, notas: [...(aviso ? [aviso] : []), ...geral, ...notas], resumo_whatsapp: resumo, calculos_do_mes: cota };
 }
