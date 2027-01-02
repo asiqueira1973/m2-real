@@ -8,7 +8,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createServiceClient } from "@m2-real/db/server";
-import { MCP_CHAMADAS_POR_DIA, MCP_PRO_CHAMADAS_POR_DIA, PREMIUM_PRECO_MENSAL, RELATORIO_POR_MES_BASICO, RELATORIO_POR_MES_PRO } from "@m2-real/ingestao/regras";
+import { CALCULO_POR_MES_BASICO, CALCULO_POR_MES_PRO, MCP_CHAMADAS_POR_DIA, MCP_PRO_CHAMADAS_POR_DIA, PREMIUM_PRECO_MENSAL, RELATORIO_POR_MES_BASICO, RELATORIO_POR_MES_PRO } from "@m2-real/ingestao/regras";
 import s from "@/features/site/site.module.css";
 import { configAsaasPara } from "@/server/assinatura/asaas";
 import { situacaoDaAssinatura, type SituacaoPremium } from "@/server/assinatura/premium";
@@ -55,6 +55,7 @@ export default async function PremiumPage({ searchParams }: { searchParams: Prom
         </p>
         <ul className={s.listaCorretor}>
           <li>{RELATORIO_POR_MES_PRO} relatórios do imóvel por mês (no Básico, grátis, são {RELATORIO_POR_MES_BASICO})</li>
+          <li>{CALCULO_POR_MES_PRO} cálculos por mês na calculadora de venda, dentro do assistente (no Básico, {CALCULO_POR_MES_BASICO})</li>
           <li>{MCP_PRO_CHAMADAS_POR_DIA} consultas por dia ao assistente (no Básico, {MCP_CHAMADAS_POR_DIA})</li>
           <li>Pagamento pelo Asaas: o Fechou por Quanto não vê nem guarda o seu cartão</li>
           <li>Cancelou, segue Premium até o fim do mês já pago</li>

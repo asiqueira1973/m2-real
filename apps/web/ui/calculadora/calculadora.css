@@ -1,0 +1,34 @@
+/* Calculadora de venda (épico 8.38). Só o que o formulário não tem; as cores são as de shared/marca.css. */
+#cabecalho { margin-bottom: 16px; }
+#cabecalho h1 { margin: 0; font-size: var(--font-heading-sm-size, 17px); font-weight: 600; }
+#cabecalho::after { content: ""; display: block; width: 44px; height: 4px; margin-top: 10px; background: var(--destaque); }
+#cabecalho p { margin: 2px 0 0; color: var(--texto-2); font-size: var(--tamanho-pequeno); }
+.pergunta { margin: 0 0 8px; font-weight: 600; }
+.lista { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+button.opcao { display: block; width: 100%; padding: 10px 14px; text-align: left; border: 1px solid var(--borda); background: var(--fundo-campo); color: var(--texto); }
+button.opcao small, .predio small { display: block; color: var(--texto-2); font-size: var(--tamanho-pequeno); font-weight: 400; }
+.predio { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--borda); font-weight: 600; }
+.trocas { flex: none; display: flex; gap: 12px; }
+.predio button { padding: 0; text-decoration: underline; }
+button.largo { width: 100%; }
+.preco { color: var(--destaque); margin: 2px 0 0; font-size: 32px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.rotulo { margin: 16px 0 0; color: var(--texto-2); font-size: var(--tamanho-pequeno); }
+.linha { margin: 4px 0 0; }
+/* Régua: a faixa provável, o preço provável (traço) e o pedido (círculo). */
+.regua { position: relative; height: 8px; margin: 20px 8px; border-radius: 4px; background: var(--borda); }
+.regua i { position: absolute; display: block; }
+.regua .faixa { top: 0; height: 8px; border-radius: 4px; background: var(--destaque); }
+.regua .provavel { top: -5px; width: 4px; height: 18px; margin-left: -2px; border-radius: 2px; background: var(--texto); }
+.regua .pedido { top: -4px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--fundo); border: 3px solid var(--texto); }
+.legenda { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 12px; color: var(--texto-2); font-size: var(--tamanho-pequeno); }
+.notas { margin: 12px 0 0; }
+.vendas { width: 100%; margin-top: 6px; border-collapse: collapse; font-size: var(--tamanho-pequeno); font-variant-numeric: tabular-nums; }
+.vendas th { padding: 6px 0; text-align: left; font-weight: 500; color: var(--texto-2); }
+.vendas td { padding: 8px 0; border-top: 1px solid var(--borda); }
+.vendas th:not(:first-child), .vendas td:not(:first-child) { padding-left: 8px; text-align: right; }
+.vendas small { display: block; color: var(--texto-2); font-size: inherit; }
+.miudo { margin: 10px 0 0; color: var(--texto-2); font-size: var(--tamanho-pequeno); }
+.fim { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+.fim button { flex: 1 1 160px; }
+button.secundario { border: 1px solid var(--borda); background: transparent; color: var(--texto); }
+.campo { min-width: 0; }

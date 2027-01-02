@@ -10,6 +10,7 @@ import { after } from "next/server";
 import { toolCalls, track } from "@/server/eventos/visao";
 import { bearerFrom, isToolCall, tooManyRequests, touchKey, unauthorized, verifyCredential, type Credencial } from "./auth";
 import { modoUi, suporteAUi } from "./capacidades";
+import { registrarFerramentasDaCalculadora } from "./calculadora-ferramentas";
 import { contextoMcp, currentContext, ehChatGpt, type ContextoMcp } from "./contexto";
 import { DESCRICOES, ESQUEMAS, runTool, TITULOS } from "./ferramentas";
 import { registrarFerramentasDoPremium } from "./premium-ferramentas";
@@ -32,6 +33,8 @@ const mcp = createMcpHandler(
     }
     // 8.26: o servidor é criado a cada requisição, dentro do contexto; as ferramentas do relatório dependem da conta e do formulário.
     registrarFerramentasDoRelatorio(server, currentContext());
+    // 8.38: calculadora de venda, só com conta e num assistente que mostra formulários.
+    registrarFerramentasDaCalculadora(server, currentContext());
     // 8.27: assinatura do Premium, também só com conta.
     registrarFerramentasDoPremium(server, currentContext());
   },

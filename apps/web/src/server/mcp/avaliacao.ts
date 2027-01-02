@@ -22,7 +22,8 @@ export interface VendaAval extends VendaMcp {
   m2_privativo_corrigido: number | null;
 }
 
-export type Nivel = "mesma_planta" | "mesmo_predio" | "comparaveis_bairro";
+/** Os dois últimos são da calculadora sem prédio informado (11.34). */
+export type Nivel = "mesma_planta" | "mesmo_predio" | "comparaveis_bairro" | "mesma_rua" | "mesmo_bairro";
 
 const ordenar = (indices: readonly Indice[]) => [...indices].sort((a, b) => a.mes.localeCompare(b.mes));
 
@@ -128,6 +129,8 @@ const DESCRICAO_NIVEL: Record<Nivel, string> = {
   mesma_planta: "da mesma planta",
   mesmo_predio: "do mesmo prédio, com área parecida",
   comparaveis_bairro: "de prédios parecidos do bairro",
+  mesma_rua: "da mesma rua e de área parecida",
+  mesmo_bairro: "do mesmo bairro e de área parecida",
 };
 
 /**

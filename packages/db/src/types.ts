@@ -71,6 +71,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"m2_calculos": {
+                  Row: {
+                    "cliente_id": string,"criado_em": string,"id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cliente_id": string,"criado_em"?: string,"id"?: string
+                  }
+                  Update: {
+                    "cliente_id"?: string,"criado_em"?: string,"id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "m2_calculos_cliente_id_fkey"
+      columns: ["cliente_id"]
+isOneToOne: false
+      referencedRelation: "m2_clientes"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"m2_calibracoes": {
                   Row: {
                     "anuncios_ids": (string)[],"area_privativa": number | null,"autor": string,"criado_em": string,"editais_ids": (string)[],"fator": number | null,"fonte": Database["public"]['Enums']["m2_fonte_dado"],"id": string,"observacao": string | null,"planta_id": string,"selo": Database["public"]['Enums']["m2_selo_area"],"vagas_inclusas": number | null
@@ -789,6 +809,11 @@ isOneToOne: false
               "ano_construcao": number,"bairro": string,"bairro_slug": string,"endereco": string,"endereco_vendas": string,"logradouro": string,"numero": number,"predio_id": string,"similaridade": number,"total_unidades": number
             }[]
                            },
+"m2_buscar_rua":
+{ Args: { "p_bairro_slug"?: string,"p_limiar"?: number,"p_limite"?: number,"p_texto": string }; Returns: {
+              "bairro": string,"bairro_slug": string,"logradouro": string,"predios": number,"similaridade": number
+            }[]
+                           },
 "m2_casar_anuncio":
 { Args: { "anuncio_id": string,"planta_id": string,"predio_id": string }; Returns: {
               "andar": number | null,
@@ -895,6 +920,11 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"m2_cota_calculo":
+{ Args: { "p_cliente_id": string,"p_limite_basico": number,"p_limite_pro": number }; Returns: {
+              "limite": number,"usados": number
+            }[]
+                           },
 "m2_cota_relatorio":
 { Args: { "p_cliente_id": string,"p_limite_basico": number,"p_limite_pro": number }; Returns: {
               "limite": number,"usados": number
@@ -1016,6 +1046,11 @@ isOneToOne: false
                            },
 "m2_ocorrencias_predio":
 { Args: { "p_predio_id": string }; Returns: Json
+                           },
+"m2_registra_calculo":
+{ Args: { "p_cliente_id": string,"p_limite_basico": number,"p_limite_pro": number }; Returns: {
+              "limite": number,"permitido": boolean,"usados": number
+            }[]
                            },
 "m2_registra_checkout":
 { Args: { "p_assinatura_id": string,"p_checkout_id": string }; Returns: undefined
