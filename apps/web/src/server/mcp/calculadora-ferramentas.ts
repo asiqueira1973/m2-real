@@ -1,6 +1,7 @@
 /**
- * Ferramentas da calculadora de venda no MCP (regra 11.34; épico 8.38; MCP Apps). SÓ SERVIDOR. Só com conta e num
- * assistente que mostra formulários (nos outros, avaliar_apartamento dá a mesma estimativa em texto):
+ * Ferramentas da calculadora de venda no MCP (regra 11.34; épico 8.38; MCP Apps). SÓ SERVIDOR. Só com conta:
+ * - estimar_venda (modelo, em todo assistente): a calculadora em texto, com a mesma conta e a mesma cota da tela;
+ * e, num assistente que mostra formulários:
  * - abrir_calculadora_venda (modelo): abre a tela na conversa; não calcula nem grava;
  * - calculadora_buscar_local e calcular_venda (só a tela): a pessoa digita e clica. A cota é conferida no servidor.
  */
@@ -10,7 +11,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { createServiceClient } from "@m2-real/db/server";
 import { z } from "zod";
 import { COPY_CALCULADORA, type Recusa } from "@/lib/calculadora";
-import { abrirCalculadora, buscarLocal, calcularVenda, CAMPOS_BUSCA, CAMPOS_CALCULO, ENTRADA_ABRIR, ErroCalculadora, MENSAGENS_CALCULADORA, validar } from "./calculadora";
+import { abrirCalculadora, buscarLocal, calcularVenda, CAMPOS_BUSCA, CAMPOS_CALCULO, ENTRADA_ABRIR, ENTRADA_ESTIMAR, estimarVenda, ErroCalculadora, MENSAGENS_CALCULADORA, validar } from "./calculadora";
 import type { ContextoMcp } from "./contexto";
 import { CALCULADORA_URI, registrarRecursoDaCalculadora } from "./ui";
 
@@ -39,13 +40,26 @@ const aberta = (campos: z.ZodObject) => z.object(Object.fromEntries(Object.entri
 
 /**
  * Registra a calculadora no servidor desta requisição. Recebe: o servidor e o contexto (conta e modo de tela).
- * Devolve: nada (sem conta ou sem formulários, só o HTML fica disponível, como no relatório).
+ * Devolve: nada (sem conta, só o HTML fica disponível, como no relatório; sem formulários, também a versão em texto).
  */
 export function registrarFerramentasDaCalculadora(server: McpServer, ctx: ContextoMcp): void {
   registrarRecursoDaCalculadora(server);
   const clienteId = ctx.clienteId;
-  if (!clienteId || ctx.ui !== "sim") return;
+  if (!clienteId) return;
   const leitura = (title: string) => ({ title, readOnlyHint: true, destructiveHint: false, openWorldHint: false });
+
+  // Em texto para todos (decisão do usuário, 02/01/2027): o Muse não mostra a tela. Só leitura: o que fica gravado é a
+  // contagem de uso da cota, como a do limite geral (11.22), que toda ferramenta tem.
+  server.registerTool("estimar_venda", {
+    title: "Estimar o preço de venda",
+    description: "Calculadora de venda em texto: o preço provável de um apartamento só com a rua ou o bairro e o tamanho, com a faixa, a confiança e as vendas registradas que sustentam a conta. Use quando a pessoa quer saber quanto vale um apartamento e só sabe a rua ou o bairro, ou pede a calculadora num assistente que não abre telas; se abrir_calculadora_venda estiver disponível e a pessoa pedir a calculadora, prefira abrir a tela. Se faltar a área, pergunte. Conta na cota mensal de cálculos. Com o prédio conhecido, avaliar_apartamento é mais específica e não usa essa cota. Ao responder, diga a faixa, a confiança e as notas, não só o preço. Só venda de apartamentos nos bairros cobertos; não calcula aluguel.",
+    inputSchema: ENTRADA_ESTIMAR,
+    annotations: leitura("Estimar o preço de venda"),
+  }, async (args: z.output<typeof ENTRADA_ESTIMAR>) => tratar(async () => {
+    const r = await estimarVenda(createServiceClient(), clienteId, args, ctx);
+    return resposta(r, JSON.stringify(r, null, 2));
+  }));
+  if (ctx.ui !== "sim") return;
 
   registerAppTool(server, "abrir_calculadora_venda", {
     title: "Calculadora de venda",

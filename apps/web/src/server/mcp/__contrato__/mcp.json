@@ -387,6 +387,54 @@
         }
       },
       {
+        "name": "estimar_venda",
+        "title": "Estimar o preço de venda",
+        "description": "Calculadora de venda em texto: o preço provável de um apartamento só com a rua ou o bairro e o tamanho, com a faixa, a confiança e as vendas registradas que sustentam a conta. Use quando a pessoa quer saber quanto vale um apartamento e só sabe a rua ou o bairro, ou pede a calculadora num assistente que não abre telas; se abrir_calculadora_venda estiver disponível e a pessoa pedir a calculadora, prefira abrir a tela. Se faltar a área, pergunte. Conta na cota mensal de cálculos. Com o prédio conhecido, avaliar_apartamento é mais específica e não usa essa cota. Ao responder, diga a faixa, a confiança e as notas, não só o preço. Só venda de apartamentos nos bairros cobertos; não calcula aluguel.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "endereco": {
+              "description": "Rua, com o número se a pessoa disse, ex.: 'Rua Oscar Freire'. Sem ela, a conta é do bairro todo",
+              "type": "string",
+              "maxLength": 200
+            },
+            "bairro": {
+              "description": "Bairro, ex.: 'Pinheiros'. Obrigatório sem a rua",
+              "type": "string",
+              "maxLength": 60
+            },
+            "predio_id": {
+              "description": "id do prédio escolhido nas opções ou devolvido por buscar_predio",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "unidade": {
+              "description": "Número do apartamento, se o prédio é conhecido",
+              "type": "string",
+              "maxLength": 20
+            },
+            "area_privativa": {
+              "description": "Área privativa em m². Obrigatória sem o prédio; pergunte à pessoa, não suponha",
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "preco_pedido": {
+              "description": "Preço pedido, em reais, se a pessoa disse",
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "annotations": {
+          "title": "Estimar o preço de venda",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
         "name": "ficha_predio",
         "title": "Ficha do prédio",
         "description": "Ficha do prédio: plantas com área IPTU, área privativa, fator e selo de confiança, se as vagas têm cadastro próprio, a história do prédio, o entorno pelo Censo 2022 (moradores, apartamentos e idades num raio de 500 m, com a cidade para comparar) e a vizinhança: escolas a até 1000 m (públicas e particulares, as mais próximas com nome) e comércio e serviços com empresa ativa na Receita, com os mais próximos pelo nome fantasia: mercados a até 500 m e, a até 300 m, padarias, farmácias, restaurantes e bares, academias, papelarias, bancas de jornal, açougues, pet shops, veterinários, lavanderias, salões de beleza, chaveiros, clínicas, laboratórios, postos de combustível e agências bancárias, além das ocorrências registradas pela SSP-SP a até 500 m (roubos, furtos, veículos e celulares nos últimos 12 meses publicados, com a mediana do bairro para comparar).",
@@ -940,6 +988,54 @@
         },
         "annotations": {
           "title": "Vendas comparáveis",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "estimar_venda",
+        "title": "Estimar o preço de venda",
+        "description": "Calculadora de venda em texto: o preço provável de um apartamento só com a rua ou o bairro e o tamanho, com a faixa, a confiança e as vendas registradas que sustentam a conta. Use quando a pessoa quer saber quanto vale um apartamento e só sabe a rua ou o bairro, ou pede a calculadora num assistente que não abre telas; se abrir_calculadora_venda estiver disponível e a pessoa pedir a calculadora, prefira abrir a tela. Se faltar a área, pergunte. Conta na cota mensal de cálculos. Com o prédio conhecido, avaliar_apartamento é mais específica e não usa essa cota. Ao responder, diga a faixa, a confiança e as notas, não só o preço. Só venda de apartamentos nos bairros cobertos; não calcula aluguel.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "endereco": {
+              "description": "Rua, com o número se a pessoa disse, ex.: 'Rua Oscar Freire'. Sem ela, a conta é do bairro todo",
+              "type": "string",
+              "maxLength": 200
+            },
+            "bairro": {
+              "description": "Bairro, ex.: 'Pinheiros'. Obrigatório sem a rua",
+              "type": "string",
+              "maxLength": 60
+            },
+            "predio_id": {
+              "description": "id do prédio escolhido nas opções ou devolvido por buscar_predio",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "unidade": {
+              "description": "Número do apartamento, se o prédio é conhecido",
+              "type": "string",
+              "maxLength": 20
+            },
+            "area_privativa": {
+              "description": "Área privativa em m². Obrigatória sem o prédio; pergunte à pessoa, não suponha",
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "preco_pedido": {
+              "description": "Preço pedido, em reais, se a pessoa disse",
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "annotations": {
+          "title": "Estimar o preço de venda",
           "readOnlyHint": true,
           "destructiveHint": false,
           "openWorldHint": false
