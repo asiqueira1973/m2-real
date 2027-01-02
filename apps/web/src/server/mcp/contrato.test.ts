@@ -1,9 +1,9 @@
 // Contrato do MCP (seção 13.2; decisão do usuário, 19/12/2026: "como vou ter controle" sobre reconectar o MCP).
-// O Claude, o Muse e os outros assistentes guardam, ao conectar, as instruções do servidor, a lista de ferramentas
-// (nome, título, descrição, campos, dicas) e o HTML do formulário. Mudou qualquer um desses, quem já está conectado
-// só vê a versão nova depois de reconectar (ou, em alguns assistentes, numa conversa nova). Este teste tira a foto do
+// Os assistentes guardam uma cópia das instruções do servidor, a lista de ferramentas
+// (nome, título, descrição, campos, dicas) e o HTML do formulário. O Claude
+// recarrega essa cópia sozinho, sem reconectar (testado em 02/01/2027, 8.38); no ChatGPT e no Muse falta testar. Este teste tira a foto do
 // contrato em __contrato__/mcp.json: se ele falhar, a mudança mexeu no contrato. Aí, e só se a mudança é proposital,
-// atualize a foto com `npm test -- -u` e escreva "precisa reconectar o MCP" no PR (CLAUDE.md, "Contrato do MCP").
+// atualize a foto com `npm test -- -u` e escreva "Muda o contrato do MCP" no PR (CLAUDE.md, "Contrato do MCP").
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 let token: unknown = null;
@@ -52,7 +52,7 @@ beforeEach(() => {
   vi.stubEnv("ASAAS_AMBIENTE", "producao");
 });
 
-describe("contrato do MCP (o que pede reconectar)", () => {
+describe("contrato do MCP (o que os assistentes guardam)", () => {
   it("instruções, ferramentas e formulário iguais à foto em __contrato__/mcp.json", async () => {
     const contrato = {
       conta_com_formulario: await foto({ id: "t", m2_clientes: { bloqueado_em: null, email: "a@exemplo.com" }, cliente_id: "c1", ui_cliente: "sim" }),
