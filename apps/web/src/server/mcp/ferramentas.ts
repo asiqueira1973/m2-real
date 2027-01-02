@@ -418,7 +418,7 @@ async function askingMarginFor(db: M2Client, bairroId: number, anuncios: readonl
  * avaliação (preço provável, faixa, confiança, comparação com o pedido), vendas da base, liquidez, história
  * do prédio, resumo para WhatsApp e aviso — ou a mensagem da seção 15 quando não dá para estimar.
  */
-async function appraisalResponse(db: M2Client, x: Entrada<"avaliar_apartamento">, ctx: ContextoMcp, agora = new Date()): Promise<Record<string, unknown>> {
+async function appraisalResponse(db: M2Client, x: Entrada<"avaliar_apartamento"> & { planta_id?: string }, ctx: ContextoMcp, agora = new Date()): Promise<Record<string, unknown>> {
   const b = await appraisalBuilding(db, x.predio_id);
   if (!b) return { mensagem: MENSAGENS_MCP.predioNaoEncontrado };
   const [todas, ipca, anuncios, cobertura, unidades, entorno, vizinhanca, ocorrencias, conferido, tombamento] = await Promise.all([
@@ -434,16 +434,18 @@ async function appraisalResponse(db: M2Client, x: Entrada<"avaliar_apartamento">
   const calibracao = await calibrationField(db, x.predio_id, ctx);
   const cabecalho = { predio_id: p.id, endereco: p.endereco, bairro: p.bairro, nome, ...verifiedFields(conferido, p.ano_construcao) };
 
-  // Planta: pela unidade informada; senão pela área informada; senão a planta com mais unidades.
+  // Planta: pela unidade informada; senão pela escolhida (só a calculadora, 8.38); senão pela área informada; senão a
+  // planta com mais unidades.
   const daUnidade = x.unidade ? b.plantas.find((pl) => pl.id === findUnitPlant(unidades, x.unidade!)) ?? null : null;
-  const planta = daUnidade ?? pickPlant(b.plantas, x.area_privativa ?? null);
-  const origem = daUnidade?.area_privativa != null ? "unidade" : x.area_privativa !== undefined ? "area_informada" : "planta_mais_comum";
-  // Com a unidade achada, valem a área e o selo da planta dela; a área informada só entra sem unidade
+  const conhecida = daUnidade ?? (x.planta_id ? b.plantas.find((pl) => pl.id === x.planta_id) ?? null : null);
+  const planta = conhecida ?? pickPlant(b.plantas, x.area_privativa ?? null);
+  const origem = conhecida?.area_privativa != null ? (daUnidade ? "unidade" : "planta_escolhida") : x.area_privativa !== undefined ? "area_informada" : "planta_mais_comum";
+  // Com a unidade achada (ou a planta escolhida), valem a área e o selo da planta dela; a área informada só entra sem unidade
   // (ou com a planta da unidade ainda sem área), com o selo "informada" (princípio 1: selo da área usada).
-  const areaDaUnidade = daUnidade?.area_privativa ?? null;
-  const area = areaDaUnidade ?? x.area_privativa ?? planta?.area_privativa ?? null;
+  const areaConhecida = conhecida?.area_privativa ?? null;
+  const area = areaConhecida ?? x.area_privativa ?? planta?.area_privativa ?? null;
   if (area === null) return { ...cabecalho, mensagem: MENSAGENS_MCP.semAreaParaAvaliar, ...extras, ...calibracao };
-  const seloPlanta = areaDaUnidade !== null ? daUnidade!.selo : x.area_privativa !== undefined ? "informada" : planta!.selo;
+  const seloPlanta = areaConhecida !== null ? conhecida!.selo : x.area_privativa !== undefined ? "informada" : planta!.selo;
 
   const desde = monthsBefore(agora, AVALIACAO_MESES);
   const janela = vendas.filter((v) => v.data >= desde);
@@ -467,4 +469,14 @@ async function appraisalResponse(db: M2Client, x: Entrada<"avaliar_apartamento">
     resumo_whatsapp: whatsappSummary({ nome, endereco: p.endereco, bairro: p.bairro, avaliacao, nivel: escolha.nivel }),
     aviso: MENSAGENS_MCP.avisoAvaliacao, ...calibracao,
   };
+}
+
+/**
+ * Avaliação da calculadora de venda (épico 8.38; regra 11.34): a mesma da avaliar_apartamento, aceitando também a
+ * planta escolhida na tela (planta_id), para valerem a área e o selo dela. Recebe: cliente, entrada e contexto.
+ * Devolve: a resposta da avaliação com o envelope da 13.2.
+ */
+export async function appraiseForCalculator(db: M2Client, x: Entrada<"avaliar_apartamento"> & { planta_id?: string }, ctx: ContextoMcp): Promise<Record<string, unknown>> {
+  const [resposta, base] = await Promise.all([appraisalResponse(db, x, ctx), envelope(db)]);
+  return { ...resposta, ...base };
 }

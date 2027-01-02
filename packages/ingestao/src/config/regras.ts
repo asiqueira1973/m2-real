@@ -751,3 +751,16 @@ export const PREMIUM_CARENCIA_DIAS = 3;
 
 /** Regra 11.32 e épico 8.35: anúncios que precisam concordar no nome do condomínio para ele virar o nome do prédio (um anúncio só já trouxe o nome de outro prédio, 26/12/2026). Nome conferido (m2_predios_conferidos) vale antes. */
 export const NOME_PREDIO_MIN_ANUNCIOS = 2;
+
+/** Regra 11.34 e épico 8.38: cálculos da calculadora de venda por mês (horário de São Paulo) numa conta Básico; o mesmo número do relatório (11.29). */
+export const CALCULO_POR_MES_BASICO = 3;
+
+/** Regra 11.34: cálculos da calculadora de venda por mês numa conta Pro (Premium). A conta Admin não tem cota. */
+export const CALCULO_POR_MES_PRO = 30;
+
+/** Regra 11.34: vendas registradas que a calculadora mostra embaixo do preço (a avaliação devolve até AVALIACAO_VENDAS_RESPOSTA). */
+export const CALCULADORA_VENDAS_LISTADAS = 5;
+
+/** Regra 11.34: menor e maior área privativa, em m², que a calculadora aceita digitada (pega erro de digitação, ex.: 72500). */
+export const CALCULADORA_AREA_MIN = 10;
+export const CALCULADORA_AREA_MAX = 2000;

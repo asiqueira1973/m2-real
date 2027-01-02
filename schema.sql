@@ -624,6 +624,35 @@ $_$;
 
 ALTER FUNCTION "public"."m2_buscar_predio_por_endereco"("texto" "text", "limiar_similaridade" real, "limite" integer, "minimo_guias_endereco" integer) OWNER TO "postgres";
 
+
+CREATE OR REPLACE FUNCTION "public"."m2_buscar_rua"("p_texto" "text", "p_bairro_slug" "text" DEFAULT NULL::"text", "p_limiar" real DEFAULT 0.4, "p_limite" integer DEFAULT 5) RETURNS TABLE("logradouro" "text", "bairro" "text", "bairro_slug" "text", "predios" integer, "similaridade" real)
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO ''
+    AS $$
+  with partes as (
+    select btrim(regexp_replace(regexp_replace(
+             public.m2_normalizar_endereco(regexp_replace(p_texto, '\d{5}-?\d{3}', ' ', 'g')),
+             '\m(APTO|APT|AP|APARTAMENTO|BLOCO|BL|CONJUNTO|CONJ|CJ|SALA|UNIDADE|UNID)\M.*$', ''), '\s+\d+\s*$', '')) as rua
+  ),
+  ruas as (
+    select p.logradouro, b.nome as bairro, b.slug as bairro_slug, count(*)::integer as predios,
+           greatest(extensions.similarity(p.logradouro, pt.rua), extensions.strict_word_similarity(pt.rua, p.logradouro)) as sim
+      from public.m2_predios p
+      join public.m2_bairros b on b.id = p.bairro_id
+      cross join partes pt
+     where pt.rua <> '' and (p_bairro_slug is null or b.slug = p_bairro_slug)
+     group by p.logradouro, b.nome, b.slug, pt.rua
+  )
+  select r.logradouro, r.bairro, r.bairro_slug, r.predios, r.sim::real
+    from ruas r
+   where r.sim >= p_limiar and (r.sim = 1 or not exists (select 1 from ruas x where x.sim = 1))
+   order by r.sim desc, r.predios desc, r.logradouro, r.bairro
+   limit p_limite;
+$$;
+
+
+ALTER FUNCTION "public"."m2_buscar_rua"("p_texto" "text", "p_bairro_slug" "text", "p_limiar" real, "p_limite" integer) OWNER TO "postgres";
+
 SET default_tablespace = '';
 
 SET default_table_access_method = "heap";
@@ -934,6 +963,22 @@ $$;
 
 
 ALTER FUNCTION "public"."m2_confirmar_area_planta"("planta_id" "uuid", "area_privativa" numeric, "vagas_inclusas" smallint, "observacao" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."m2_cota_calculo"("p_cliente_id" "uuid", "p_limite_basico" integer, "p_limite_pro" integer) RETURNS TABLE("usados" integer, "limite" integer)
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO ''
+    AS $$
+  select (select count(*)::integer from public.m2_calculos k
+           where k.cliente_id = c.id
+             and k.criado_em >= date_trunc('month', now() at time zone 'America/Sao_Paulo') at time zone 'America/Sao_Paulo'),
+         case public.m2_categoria_efetiva(c.id) when 'basico' then p_limite_basico when 'pro' then p_limite_pro else null end
+    from public.m2_clientes c
+   where c.id = p_cliente_id;
+$$;
+
+
+ALTER FUNCTION "public"."m2_cota_calculo"("p_cliente_id" "uuid", "p_limite_basico" integer, "p_limite_pro" integer) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."m2_cota_relatorio"("p_cliente_id" "uuid", "p_limite_basico" integer, "p_limite_pro" integer) RETURNS TABLE("usados" integer, "limite" integer)
@@ -1636,6 +1681,32 @@ $$;
 ALTER FUNCTION "public"."m2_ocorrencias_predio"("p_predio_id" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."m2_registra_calculo"("p_cliente_id" "uuid", "p_limite_basico" integer, "p_limite_pro" integer) RETURNS TABLE("permitido" boolean, "usados" integer, "limite" integer)
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_usados integer;
+  v_limite integer;
+begin
+  perform 1 from public.m2_clientes where id = p_cliente_id for update;
+  if not found then
+    raise exception 'conta_inexistente';
+  end if;
+  select q.usados, q.limite into v_usados, v_limite from public.m2_cota_calculo(p_cliente_id, p_limite_basico, p_limite_pro) q;
+  if v_limite is not null and v_usados >= v_limite then
+    return query select false, v_usados, v_limite;
+    return;
+  end if;
+  insert into public.m2_calculos (cliente_id) values (p_cliente_id);
+  return query select true, v_usados + 1, v_limite;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."m2_registra_calculo"("p_cliente_id" "uuid", "p_limite_basico" integer, "p_limite_pro" integer) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."m2_registra_checkout"("p_assinatura_id" "uuid", "p_checkout_id" "text") RETURNS "void"
     LANGUAGE "sql"
     SET "search_path" TO ''
@@ -2030,6 +2101,20 @@ ALTER TABLE "public"."m2_bairros" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDEN
     NO MAXVALUE
     CACHE 1
 );
+
+
+
+CREATE TABLE IF NOT EXISTS "public"."m2_calculos" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "cliente_id" "uuid" NOT NULL,
+    "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."m2_calculos" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."m2_calculos" IS 'Cálculos da calculadora de venda (8.38; regra 11.34), só para a cota do mês: a conta e a hora. Só o servidor lê e grava.';
 
 
 
@@ -2840,6 +2925,11 @@ ALTER TABLE ONLY "public"."m2_bairros"
 
 
 
+ALTER TABLE ONLY "public"."m2_calculos"
+    ADD CONSTRAINT "m2_calculos_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."m2_calibracoes"
     ADD CONSTRAINT "m2_calibracoes_pkey" PRIMARY KEY ("id");
 
@@ -3067,6 +3157,10 @@ CREATE INDEX "m2_assinaturas_cliente_asaas_idx" ON "public"."m2_assinaturas" USI
 
 
 CREATE INDEX "m2_assinaturas_cliente_idx" ON "public"."m2_assinaturas" USING "btree" ("cliente_id", "criado_em" DESC);
+
+
+
+CREATE INDEX "m2_calculos_cliente_criado_idx" ON "public"."m2_calculos" USING "btree" ("cliente_id", "criado_em" DESC);
 
 
 
@@ -3374,6 +3468,11 @@ ALTER TABLE ONLY "public"."m2_assinaturas"
 
 
 
+ALTER TABLE ONLY "public"."m2_calculos"
+    ADD CONSTRAINT "m2_calculos_cliente_id_fkey" FOREIGN KEY ("cliente_id") REFERENCES "public"."m2_clientes"("id");
+
+
+
 ALTER TABLE ONLY "public"."m2_calibracoes"
     ADD CONSTRAINT "m2_calibracoes_planta_id_fkey" FOREIGN KEY ("planta_id") REFERENCES "public"."m2_plantas"("id");
 
@@ -3584,6 +3683,9 @@ ALTER TABLE "public"."m2_bairros" ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "m2_bairros_leitura_admin" ON "public"."m2_bairros" FOR SELECT TO "authenticated" USING (( SELECT "public"."m2_eh_admin"() AS "m2_eh_admin"));
 
+
+
+ALTER TABLE "public"."m2_calculos" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."m2_calibracoes" ENABLE ROW LEVEL SECURITY;
@@ -3835,6 +3937,11 @@ GRANT ALL ON FUNCTION "public"."m2_buscar_predio_por_endereco"("texto" "text", "
 
 
 
+REVOKE ALL ON FUNCTION "public"."m2_buscar_rua"("p_texto" "text", "p_bairro_slug" "text", "p_limiar" real, "p_limite" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_buscar_rua"("p_texto" "text", "p_bairro_slug" "text", "p_limiar" real, "p_limite" integer) TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."m2_anuncios" TO "service_role";
 GRANT SELECT ON TABLE "public"."m2_anuncios" TO "anon";
 GRANT SELECT ON TABLE "public"."m2_anuncios" TO "authenticated";
@@ -3885,6 +3992,11 @@ GRANT SELECT ON TABLE "public"."m2_plantas" TO "authenticated";
 REVOKE ALL ON FUNCTION "public"."m2_confirmar_area_planta"("planta_id" "uuid", "area_privativa" numeric, "vagas_inclusas" smallint, "observacao" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."m2_confirmar_area_planta"("planta_id" "uuid", "area_privativa" numeric, "vagas_inclusas" smallint, "observacao" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."m2_confirmar_area_planta"("planta_id" "uuid", "area_privativa" numeric, "vagas_inclusas" smallint, "observacao" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."m2_cota_calculo"("p_cliente_id" "uuid", "p_limite_basico" integer, "p_limite_pro" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_cota_calculo"("p_cliente_id" "uuid", "p_limite_basico" integer, "p_limite_pro" integer) TO "service_role";
 
 
 
@@ -4001,6 +4113,11 @@ GRANT ALL ON FUNCTION "public"."m2_ocorrencias_predio"("p_predio_id" "uuid") TO 
 
 
 
+REVOKE ALL ON FUNCTION "public"."m2_registra_calculo"("p_cliente_id" "uuid", "p_limite_basico" integer, "p_limite_pro" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."m2_registra_calculo"("p_cliente_id" "uuid", "p_limite_basico" integer, "p_limite_pro" integer) TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."m2_registra_checkout"("p_assinatura_id" "uuid", "p_checkout_id" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."m2_registra_checkout"("p_assinatura_id" "uuid", "p_checkout_id" "text") TO "service_role";
 
@@ -4080,6 +4197,10 @@ GRANT SELECT ON TABLE "public"."m2_bairros" TO "authenticated";
 GRANT ALL ON SEQUENCE "public"."m2_bairros_id_seq" TO "anon";
 GRANT ALL ON SEQUENCE "public"."m2_bairros_id_seq" TO "authenticated";
 GRANT ALL ON SEQUENCE "public"."m2_bairros_id_seq" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."m2_calculos" TO "service_role";
 
 
 

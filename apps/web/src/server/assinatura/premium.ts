@@ -7,7 +7,7 @@
  * - aplicarEvento: grava o aviso do Asaas e atualiza a assinatura.
  */
 import type { M2Client } from "@m2-real/db";
-import { PREMIUM_CARENCIA_DIAS, PREMIUM_PRECO_MENSAL, RELATORIO_POR_MES_PRO, MCP_PRO_CHAMADAS_POR_DIA } from "@m2-real/ingestao/regras";
+import { CALCULO_POR_MES_PRO, PREMIUM_CARENCIA_DIAS, PREMIUM_PRECO_MENSAL, RELATORIO_POR_MES_PRO, MCP_PRO_CHAMADAS_POR_DIA } from "@m2-real/ingestao/regras";
 import { cancelarNoAsaas, criarCheckout, type ConfigAsaas, type EventoAsaas } from "./asaas";
 
 /** Erro que a pessoa pode ler (seção 15). */
@@ -20,7 +20,7 @@ const dataBr = (iso: string) => {
 };
 
 /** O que o Pro inclui, em uma frase (MCP, página e recusa da cota). */
-export const O_QUE_O_PRO_INCLUI = `${RELATORIO_POR_MES_PRO} relatórios do imóvel por mês e ${MCP_PRO_CHAMADAS_POR_DIA} consultas por dia ao assistente`;
+export const O_QUE_O_PRO_INCLUI = `${RELATORIO_POR_MES_PRO} relatórios do imóvel e ${CALCULO_POR_MES_PRO} cálculos na calculadora de venda por mês, e ${MCP_PRO_CHAMADAS_POR_DIA} consultas por dia ao assistente`;
 
 /** Mensagens da assinatura (seção 15). */
 export const MENSAGENS_PREMIUM = {
@@ -35,7 +35,7 @@ export const MENSAGENS_PREMIUM = {
   cancelada: (ate: string | null) =>
     `Assinatura cancelada. Não haverá novas cobranças${ate ? `, e a conta segue Pro até ${ate}` : ""}.`,
   previaCancelar: (ate: string | null) =>
-    `Cancelar a assinatura do Premium: as cobranças param${ate ? ` e a conta segue Pro até ${ate}, o fim do mês já pago` : ""}. Depois volta ao Básico (3 relatórios por mês). Confirme com a pessoa e chame de novo com confirmar=true e o token.`,
+    `Cancelar a assinatura do Premium: as cobranças param${ate ? ` e a conta segue Pro até ${ate}, o fim do mês já pago` : ""}. Depois volta ao Básico (3 relatórios e 3 cálculos por mês). Confirme com a pessoa e chame de novo com confirmar=true e o token.`,
   inesperado: "Não deu para falar com o sistema de pagamento agora. Tente de novo em alguns minutos.",
 } as const;
 

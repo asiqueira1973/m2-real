@@ -3,6 +3,63 @@
     "instrucoes": "Fechou por Quanto: por quanto os apartamentos foram realmente vendidos em bairros de São Paulo (a lista atual, que cresce com o tempo, está na ferramenta `sobre`), a partir do ITBI da Prefeitura, com a área privativa calibrada por anúncios e editais. Diferencial: as vendas vêm do ITBI, carregado todo mês (dia 8), assim que a Prefeitura publica; não são preços de anúncio. Todo m² vem com um selo de confiança da área privativa: Confirmada (edital ou revisão), Calibrada (2+ anúncios que concordam), Indicativa (1 anúncio), Estimada (área do IPTU × fator de prédios parecidos) ou Sem dado. A ferramenta `sobre` explica o próprio serviço (o que é, bairros, fontes, método, selos, cobertura). A ferramenta `buscar_predio` acha o prédio pelo endereço e devolve o predio_id que as outras ferramentas recebem. A ferramenta `avaliar_apartamento` estima o preço provável de um apartamento, com faixa e confiança, e conta a história do prédio. Com a conta conectada, qualquer pessoa também gera um relatório do imóvel (link com preço provável, vendas registradas e o que há em volta), para si ou, se for corretor, para o cliente, confirmado num formulário ou numa prévia. O selo diz quanto a área privativa é confiável; os valores são os declarados no ITBI, e a estimativa de preço não é laudo.",
     "ferramentas": [
       {
+        "name": "abrir_calculadora_venda",
+        "title": "Calculadora de venda",
+        "description": "Abre na conversa uma calculadora do preço provável de venda de um apartamento. Basta a rua ou o bairro e o tamanho; com o prédio e o número do apartamento, a estimativa fica mais específica. A tela mostra o preço, a faixa, a confiança e as vendas registradas que sustentam a conta. Serve para quem pede a calculadora, quer simular por conta própria ou só sabe a rua ou o bairro. Os campos levam o que a pessoa já disse; todos são opcionais. Para uma pergunta direta sobre um apartamento num prédio conhecido, avaliar_apartamento responde em texto. Só venda de apartamentos nos bairros cobertos; não calcula aluguel.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "endereco": {
+              "description": "Rua, com o número se a pessoa disse, ex.: 'Rua Oscar Freire' ou 'Rua Oscar Freire, 1375'",
+              "type": "string",
+              "maxLength": 200
+            },
+            "bairro": {
+              "description": "Bairro, se a pessoa disse, ex.: 'Pinheiros'",
+              "type": "string",
+              "maxLength": 60
+            },
+            "predio_id": {
+              "description": "id devolvido por buscar_predio, se o prédio já é conhecido",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "unidade": {
+              "description": "Número do apartamento, se a pessoa disse",
+              "type": "string",
+              "maxLength": 20
+            },
+            "area_privativa": {
+              "description": "Área privativa em m², se a pessoa disse",
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "preco_pedido": {
+              "description": "Preço pedido, em reais, se a pessoa disse",
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "annotations": {
+          "title": "Calculadora de venda",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "_meta": {
+          "ui": {
+            "resourceUri": "ui://fechouporquanto/calculadora-107fab36e653.html",
+            "visibility": [
+              "model"
+            ]
+          },
+          "ui/resourceUri": "ui://fechouporquanto/calculadora-107fab36e653.html"
+        }
+      },
+      {
         "name": "abrir_formulario_relatorio",
         "title": "Relatório do imóvel",
         "description": "Abre um formulário para gerar o relatório do imóvel, para a própria pessoa (quem compra ou investe) ou para o corretor enviar ao cliente (link com preço provável, faixa, vendas registradas, história do prédio e o que há em volta). Use depois de buscar_predio. Preencha o que a pessoa já disse; ela confere, desmarca os capítulos que não quer (todos vêm marcados) e clica em Gerar relatório. Não grava nada sozinho.",
@@ -52,12 +109,12 @@
         },
         "_meta": {
           "ui": {
-            "resourceUri": "ui://fechouporquanto/formulario-c0a18af1e258.html",
+            "resourceUri": "ui://fechouporquanto/formulario-415a8d9f8e98.html",
             "visibility": [
               "model"
             ]
           },
-          "ui/resourceUri": "ui://fechouporquanto/formulario-c0a18af1e258.html"
+          "ui/resourceUri": "ui://fechouporquanto/formulario-415a8d9f8e98.html"
         }
       },
       {
@@ -90,7 +147,7 @@
       {
         "name": "assinar_premium",
         "title": "Assinar o Premium",
-        "description": "Gera o link para a pessoa assinar o Premium do Fechou por Quanto (R$ 50 por mês no cartão, pelo Asaas): 30 relatórios do imóvel por mês e 600 consultas por dia. Use quando a pessoa pedir para assinar ou quando a cota do Básico acabar e ela quiser continuar. O pagamento é feito na página do Asaas; o link vale 1 hora. Não grava nada no cartão.",
+        "description": "Gera o link para a pessoa assinar o Premium do Fechou por Quanto (R$ 50 por mês no cartão, pelo Asaas): 30 relatórios do imóvel e 30 cálculos na calculadora de venda por mês, e 600 consultas por dia. Use quando a pessoa pedir para assinar ou quando a cota do Básico acabar e ela quiser continuar. O pagamento é feito na página do Asaas; o link vale 1 hora. Não grava nada no cartão.",
         "inputSchema": {
           "type": "object",
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -170,6 +227,92 @@
           "readOnlyHint": true,
           "destructiveHint": false,
           "openWorldHint": false
+        }
+      },
+      {
+        "name": "calculadora_buscar_local",
+        "title": "Buscar o lugar na calculadora",
+        "description": "Chamada pela tela da calculadora quando a pessoa digita a rua, escolhe o bairro ou diz o prédio.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "endereco": {
+              "description": "Rua digitada, com ou sem número"
+            },
+            "bairro": {
+              "description": "Bairro escolhido"
+            },
+            "logradouro": {
+              "description": "Rua escolhida"
+            },
+            "predio_id": {
+              "description": "Prédio escolhido"
+            }
+          }
+        },
+        "annotations": {
+          "title": "Buscar o lugar na calculadora",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "_meta": {
+          "ui": {
+            "resourceUri": "ui://fechouporquanto/calculadora-107fab36e653.html",
+            "visibility": [
+              "app"
+            ]
+          },
+          "ui/resourceUri": "ui://fechouporquanto/calculadora-107fab36e653.html"
+        }
+      },
+      {
+        "name": "calcular_venda",
+        "title": "Calcular o preço de venda",
+        "description": "Chamada pela tela da calculadora quando a pessoa clica em Calcular preço. Conta na cota de cálculos do mês.",
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "predio_id": {
+              "description": "Prédio escolhido"
+            },
+            "logradouro": {
+              "description": "Rua escolhida"
+            },
+            "bairro": {
+              "description": "Bairro escolhido"
+            },
+            "unidade": {
+              "description": "Número do apartamento"
+            },
+            "planta_id": {
+              "description": "Planta escolhida"
+            },
+            "area_privativa": {
+              "description": "Área privativa digitada, em m²"
+            },
+            "preco_pedido": {
+              "description": "Preço pedido, em reais"
+            }
+          }
+        },
+        "annotations": {
+          "title": "Calcular o preço de venda",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "_meta": {
+          "ui": {
+            "resourceUri": "ui://fechouporquanto/calculadora-107fab36e653.html",
+            "visibility": [
+              "app"
+            ]
+          },
+          "ui/resourceUri": "ui://fechouporquanto/calculadora-107fab36e653.html"
         }
       },
       {
@@ -551,12 +694,12 @@
         },
         "_meta": {
           "ui": {
-            "resourceUri": "ui://fechouporquanto/formulario-c0a18af1e258.html",
+            "resourceUri": "ui://fechouporquanto/formulario-415a8d9f8e98.html",
             "visibility": [
               "app"
             ]
           },
-          "ui/resourceUri": "ui://fechouporquanto/formulario-c0a18af1e258.html"
+          "ui/resourceUri": "ui://fechouporquanto/formulario-415a8d9f8e98.html"
         }
       },
       {
@@ -610,7 +753,9 @@
       }
     ],
     "recursos": [
-      "ui://fechouporquanto/formulario-c0a18af1e258.html"
+      "ui://fechouporquanto/formulario-415a8d9f8e98.html",
+      "ui://fechouporquanto/formulario-c0a18af1e258.html",
+      "ui://fechouporquanto/calculadora-107fab36e653.html"
     ]
   },
   "conta_sem_formulario": {
@@ -646,7 +791,7 @@
       {
         "name": "assinar_premium",
         "title": "Assinar o Premium",
-        "description": "Gera o link para a pessoa assinar o Premium do Fechou por Quanto (R$ 50 por mês no cartão, pelo Asaas): 30 relatórios do imóvel por mês e 600 consultas por dia. Use quando a pessoa pedir para assinar ou quando a cota do Básico acabar e ela quiser continuar. O pagamento é feito na página do Asaas; o link vale 1 hora. Não grava nada no cartão.",
+        "description": "Gera o link para a pessoa assinar o Premium do Fechou por Quanto (R$ 50 por mês no cartão, pelo Asaas): 30 relatórios do imóvel e 30 cálculos na calculadora de venda por mês, e 600 consultas por dia. Use quando a pessoa pedir para assinar ou quando a cota do Básico acabar e ela quiser continuar. O pagamento é feito na página do Asaas; o link vale 1 hora. Não grava nada no cartão.",
         "inputSchema": {
           "type": "object",
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1091,7 +1236,9 @@
       }
     ],
     "recursos": [
-      "ui://fechouporquanto/formulario-c0a18af1e258.html"
+      "ui://fechouporquanto/formulario-415a8d9f8e98.html",
+      "ui://fechouporquanto/formulario-c0a18af1e258.html",
+      "ui://fechouporquanto/calculadora-107fab36e653.html"
     ]
   },
   "chave_sem_conta": {
@@ -1324,7 +1471,9 @@
       }
     ],
     "recursos": [
-      "ui://fechouporquanto/formulario-c0a18af1e258.html"
+      "ui://fechouporquanto/formulario-415a8d9f8e98.html",
+      "ui://fechouporquanto/formulario-c0a18af1e258.html",
+      "ui://fechouporquanto/calculadora-107fab36e653.html"
     ]
   }
 }

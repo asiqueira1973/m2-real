@@ -70,9 +70,9 @@ const MENSAGEM_CAMPO: Record<string, string> = {
 const UFS = ["AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO", "MA", "MG", "MS", "MT", "PA", "PB", "PE", "PI", "PR", "RJ", "RN", "RO", "RR", "RS", "SC", "SE", "SP", "TO"] as const;
 
 const texto = (v: unknown) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ") : v);
-const opcional = (v: unknown) => (v === null || v === undefined || (typeof v === "string" && v.trim() === "") ? undefined : texto(v));
+export const opcional = (v: unknown) => (v === null || v === undefined || (typeof v === "string" && v.trim() === "") ? undefined : texto(v));
 /** "R$ 1.500.000,00" → 1500000. Recebe: texto ou número. Devolve: número, o valor original (para o zod recusar) ou undefined. */
-function dinheiro(v: unknown): unknown {
+export function dinheiro(v: unknown): unknown {
   const t = opcional(v);
   if (typeof t !== "string") return t;
   const limpo = t.replace(/r\$/i, "").replace(/\s/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".");

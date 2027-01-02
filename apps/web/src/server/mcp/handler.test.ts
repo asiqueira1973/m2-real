@@ -104,15 +104,22 @@ describe("mcpHandler (6.3; 11.22)", () => {
     expect(comUi.map((f) => f.name)).toEqual(expect.arrayContaining(["assinar_premium", "minha_assinatura", "cancelar_assinatura"]));
     expect(comUi.find((f) => f.name === "cancelar_assinatura")!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
     expect(comUi.find((f) => f.name === "salvar_relatorio")!._meta?.ui?.visibility).toEqual(["app"]);
+    // 8.38: a calculadora abre pelo modelo; buscar e calcular são só da tela.
+    expect(comUi.find((f) => f.name === "abrir_calculadora_venda")!._meta?.ui?.visibility).toEqual(["model"]);
+    for (const nome of ["calculadora_buscar_local", "calcular_venda"]) expect(comUi.find((f) => f.name === nome)!._meta?.ui?.visibility, nome).toEqual(["app"]);
     for (const f of comUi) expect(f.annotations, f.name).toMatchObject({ title: f.title, readOnlyHint: expect.any(Boolean), destructiveHint: expect.any(Boolean), openWorldHint: ["assinar_premium", "cancelar_assinatura"].includes(f.name) });
     expect(comUi.find((f) => f.name === "apagar_relatorio")!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
     const recursos = await lerJson(await mcpHandler(pedido("fpq_mcp_valido", { jsonrpc: "2.0", id: 4, method: "resources/list", params: {} })));
     expect(recursos.result.resources[0].uri).toMatch(/^ui:\/\/fechouporquanto\/formulario-[0-9a-f]{12}\.html$/);
+    // 8.38: o endereço que os assistentes já conectados guardaram continua respondendo com o formulário atual.
+    const html = async (uri: string) => (await lerJson(await mcpHandler(pedido("fpq_mcp_valido", { jsonrpc: "2.0", id: 5, method: "resources/read", params: { uri } })))).result.contents[0].text as string;
+    expect(await html("ui://fechouporquanto/formulario-c0a18af1e258.html")).toBe(await html(recursos.result.resources[0].uri));
 
     token = { id: "t", m2_clientes: { bloqueado_em: null }, cliente_id: "c1", ui_cliente: null };
     const semUi = (await nomes()).map((f) => f.name);
     expect(semUi).toEqual(expect.arrayContaining(["registrar_relatorio", "meus_relatorios", "apagar_relatorio"]));
     expect(semUi).not.toContain("abrir_formulario_relatorio");
+    expect(semUi).not.toContain("abrir_calculadora_venda");
 
     token = { id: "t", m2_clientes: { bloqueado_em: null }, cliente_id: null, ui_cliente: "sim" };
     expect((await nomes()).map((f) => f.name)).not.toContain("meus_relatorios");

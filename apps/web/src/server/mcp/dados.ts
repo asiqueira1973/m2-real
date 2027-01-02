@@ -436,3 +436,39 @@ export async function plantSales(db: M2Client, plantaIds: readonly string[], des
   }
   return vendas;
 }
+
+// ---------------------------------------------------------------------------
+// Épico 8.38 (regra 11.34): calculadora de venda só com rua e bairro.
+// ---------------------------------------------------------------------------
+
+/** Ruas com prédios na base pelo nome digitado (m2_buscar_rua). Recebe: cliente, texto e bairro (opcional). Devolve: até 5 ruas. */
+export async function searchStreet(db: M2Client, texto: string, bairroSlug: string | null) {
+  const { data, error } = await db.rpc("m2_buscar_rua", { p_texto: texto, ...(bairroSlug ? { p_bairro_slug: bairroSlug } : {}) });
+  if (error) throw falha("ruas", error);
+  return data ?? [];
+}
+
+/** Prédios de uma rua num bairro, pelo número. Recebe: cliente, logradouro (como no banco) e slug. Devolve: id, número e ano. */
+export async function streetBuildings(db: M2Client, logradouro: string, bairroSlug: string) {
+  return todas<{ id: string; numero: number | null; ano_construcao: number | null }>(
+    (de, ate) => db.from("m2_predios").select("id, numero, ano_construcao, bairro:m2_bairros!inner(slug)").eq("logradouro", logradouro).eq("bairro.slug", bairroSlug).order("numero").order("id").range(de, ate) as never,
+    "prédios da rua",
+  );
+}
+
+/**
+ * Vendas de tamanho parecido na rua ou no bairro. Recebe: cliente, slug, logradouro (nulo: o bairro todo), área, meses e a
+ * faixa da área (fração). Devolve: as vendas com a planta e o endereço do prédio.
+ */
+export async function areaSales(db: M2Client, bairroSlug: string, logradouro: string | null, area: number, meses: number, faixa: number, agora = new Date()) {
+  const desde = monthsBefore(agora, meses);
+  const linhas = await todas<LinhaVenda & { predio: { logradouro: string; numero: number | null } }>(
+    (de, ate) => {
+      const q = db.from("m2_vendas_consolidadas").select(`${CAMPOS_VENDA}, predio:m2_predios!inner(logradouro, numero, bairro:m2_bairros!inner(slug))`)
+        .eq("predio.bairro.slug", bairroSlug).gte("data_transacao", desde).gte("area_privativa", area * (1 - faixa)).lte("area_privativa", area * (1 + faixa));
+      return (logradouro ? q.eq("predio.logradouro", logradouro) : q).order("id").range(de, ate) as never;
+    },
+    "vendas da rua ou do bairro",
+  );
+  return linhas.map((v) => ({ ...toVenda(v), endereco: `${v.predio.logradouro}${v.predio.numero ? `, ${v.predio.numero}` : ""}` }));
+}

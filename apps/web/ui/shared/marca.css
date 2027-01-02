@@ -1,0 +1,20 @@
+/*
+ * Cores do Fechou por Quanto nas telas do chat (épico 8.38; decisão do usuário, 02/01/2027: a paleta do post do
+ * Instagram). Troca as cores do host definidas em form.css; a fonte e o claro/escuro continuam os do assistente.
+ * Claro: fundo quase branco, texto quase preto, cinza quente e azul só no destaque. Escuro: os mesmos papéis invertidos.
+ * O cinza dos textos pequenos é mais escuro que o da manchete do post, para passar no contraste de 4,5:1.
+ */
+:root {
+  --fundo: light-dark(#fdfcfc, #0f0f0f);
+  --fundo-campo: light-dark(#ffffff, #1b1b1a);
+  --texto: light-dark(#0f0f0f, #f7f6f4);
+  --texto-2: light-dark(#6a6965, #a9a7a2);
+  --borda: light-dark(#cfceca, #474643);
+  --destaque: light-dark(#2d6fd9, #7aa8f5);
+  --anel: var(--destaque);
+  --aviso-fundo: light-dark(#f4f2ef, #242322);
+  --aviso-texto: var(--texto);
+  --primario-fundo: var(--texto);
+  --primario-texto: var(--fundo);
+}
+input[type='checkbox'], input[type='radio'] { accent-color: var(--destaque); }

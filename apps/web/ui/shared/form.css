@@ -24,6 +24,11 @@
   --tamanho-pequeno: var(--font-text-sm-size, 13px);
 }
 
+/* O tema que o host manda (data-theme) vence o do sistema. O build troca light-dark() por variáveis que só mudam onde o
+   CSS declara color-scheme; o estilo direto no <html> não basta. */
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
 * { box-sizing: border-box; }
 
 /* O atributo hidden tem que vencer o `display` das classes (.carregar-erro é flex). Sem

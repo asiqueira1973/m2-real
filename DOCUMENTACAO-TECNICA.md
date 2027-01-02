@@ -305,6 +305,14 @@ Desde o 8.26 (regra 11.29), os dados de quem assina o relatório (opcionais desd
 
 RLS ligado, sem política, `revoke all` de anon e authenticated: só o servidor, pelas funções da seção 3. Índices em `(cliente_id, criado_em desc)`, `predio_id` e `planta_id`.
 
+#### `m2_calculos` — cota da calculadora de venda (épico 8.38; regra 11.34)
+| Coluna | Tipo | Significado |
+|---|---|---|
+| `cliente_id` | uuid, fk | Conta que calculou |
+| `criado_em` | timestamptz | Quando; conta na cota do mês de São Paulo |
+
+Nada do imóvel nem do preço é guardado. RLS ligado, sem política, `revoke all` de anon e authenticated. Índice em `(cliente_id, criado_em desc)`.
+
 #### `m2_oauth_clientes` — app que se registrou sozinho (RFC 7591)
 | Coluna | Tipo | Significado |
 |---|---|---|
@@ -543,6 +551,9 @@ Todas com `search_path = ''` e nomes qualificados. "Quem executa": `authenticate
 | `m2_salva_corretor(cliente_id, nome, creci, creci_uf, telefone, quer_premium)` (8.26) | só service_role | `m2_clientes` | nada. `quer_premium_em` guarda a primeira vez que marcou; desmarcar zera |
 | `m2_cota_relatorio(cliente_id, limite_basico, limite_pro)` (8.26; regra 11.29) | só service_role | `m2_clientes`, `m2_relatorios` | `usados` no mês de São Paulo (com os apagados) e `limite` pela categoria; Admin: nulo |
 | `m2_cria_relatorio(cliente_id, codigo, predio_id, planta_id, unidade, publico, preco_pedido, preparado_para, corretor, dados, limite_basico, limite_pro)` (8.26) | só service_role | `m2_clientes` (`for update`), `m2_relatorios` | `permitido`, `usados`, `limite`; grava só dentro da cota. Conta inexistente: erro `conta_inexistente` |
+| `m2_cota_calculo(cliente_id, limite_basico, limite_pro)` (8.38; regra 11.34) | só service_role | `m2_clientes`, `m2_calculos` | `usados` no mês de São Paulo e `limite` pela categoria efetiva; Admin: nulo |
+| `m2_registra_calculo(cliente_id, limite_basico, limite_pro)` (8.38) | só service_role | `m2_clientes` (`for update`), `m2_calculos` | `permitido`, `usados`, `limite`; grava só dentro da cota. Conta inexistente: erro `conta_inexistente` |
+| `m2_buscar_rua(texto, bairro_slug, limiar, limite)` (8.38) | só service_role | `m2_predios`, `m2_bairros` | `logradouro`, `bairro`, `bairro_slug`, `predios`, `similaridade`; com nome igual, só os iguais |
 | `m2_relatorio_por_codigo(codigo)` (8.26) | só service_role | `m2_relatorios` | o relatório não apagado (código, público, unidade, preço pedido, preparado para, corretor, dados, versão, criado em) |
 | `m2_relatorios_do_cliente(cliente_id, limite)` / `m2_apaga_relatorio(cliente_id, codigo)` (8.26) | só service_role | `m2_relatorios` | a lista da conta (com o endereço de `dados`) / verdadeiro se apagou um relatório da própria conta |
 | `m2_ocorrencias_predio(predio_id)` (8.24; regra 11.28) | só service_role | `m2_cargas_vizinhanca`, `m2_ocorrencias_predio`, `m2_predios`, `m2_bairros` | jsonb com `referencia`, `boletins` (o `registros` da carga: ocorrências da janela), as seis contagens do prédio, `bairro`, `predios_bairro` e `mediana_bairro` (mediana de cada grupo entre os prédios do mesmo bairro na carga). Só a carga ativa; sem carga ou com o prédio fora dela: nulo. Medido: 7 ms |
@@ -639,6 +650,7 @@ O MCP usa a **service role** (só em `src/server/`). Toda chamada lê também a 
 | `vendas_predio` | `m2_vendas_consolidadas` + `m2_unidades` |
 | `m2_bairro` | `m2_mediana_bairro()` (`m2_vendas_consolidadas`, `m2_predios`, `m2_bairros`, `m2_plantas`), `m2_bairros`, `m2_cobertura_bairros`; tombados por `m2_cargas_vizinhanca`, `m2_tombamentos_predio` + `m2_predios`, `m2_predios_conferidos`, `m2_anuncios` e `m2_vendas_consolidadas` (8.36) |
 | `comparaveis` | `m2_predios`, `m2_plantas`, `m2_vendas_consolidadas` + `m2_predios` + `m2_unidades` |
+| `abrir_calculadora_venda`, `calculadora_buscar_local`, `calcular_venda` (8.38) | `m2_clientes`, `m2_calculos`; busca por `m2_buscar_rua` e `m2_buscar_predio_por_endereco`; sem prédio, lê `m2_predios` e as vendas da rua ou do bairro e `m2_ipca`; com prédio, as leituras de `avaliar_apartamento`; grava por `m2_registra_calculo` |
 | `abrir_formulario_relatorio`, `salvar_relatorio`, `registrar_relatorio`, `meus_relatorios`, `apagar_relatorio` (8.26) | `m2_tokens_mcp` (`cliente_id`, `ui_cliente`), `m2_clientes`, `m2_plantas`; a foto usa as leituras de `avaliar_apartamento` e `vendas_predio`; grava por `m2_salva_corretor` e `m2_cria_relatorio`; lê e apaga por `m2_relatorios_do_cliente` e `m2_apaga_relatorio` |
 
 ### 4.4 Rotina → tabelas
@@ -1124,6 +1136,14 @@ Junta tudo o que os planos registraram como decisão do usuário, divergência o
 | Contagem pré-calculada | Uma linha por prédio, não uma tabela de boletins | 7 ms por consulta e nenhum boletim guardado; a mediana do bairro sai das mesmas linhas |
 | Celular à parte | Frase separada no texto | A planilha de celulares é outra; o mesmo boletim pode estar nos roubos e furtos |
 
+### 8.38 Calculadora de venda
+| Ponto | O que foi feito | Por quê |
+|---|---|---|
+| Andar | Não muda o preço; a tela pede o número do apartamento, que acha a planta | Medição em 43,7 mil vendas: do quarto mais baixo ao mais alto do prédio, a diferença é de cerca de 1,5% |
+| Cores | Claro e escuro seguem o assistente; as cores são as do post do Instagram | Decisão do usuário (02/01/2027); o MCP Apps deixa a tela ter cores próprias |
+| Endereço antigo do formulário | `ui.ts` responde também em `formulario-c0a18af1e258.html` | Quem conectou antes guardou esse endereço; sem ele, o formulário do relatório quebraria até reconectar |
+| `avaliar_apartamento` | Continua só com o limite da 11.22 | Já existia; a cota da 11.34 limita a tela |
+
 ### 8.35 Prédios conferidos e tombamento
 | Ponto | O que foi feito | Por quê |
 |---|---|---|
@@ -1137,7 +1157,7 @@ Junta tudo o que os planos registraram como decisão do usuário, divergência o
 | Ponto | O que foi feito | Por quê |
 |---|---|---|
 | CRECI | Mostrado como informado ("CRECI informado pelo corretor"), sem conferência | A busca do CRECI-SP tem reCAPTCHA e não há API pública; decisão do usuário (19/12/2026): "vamos acreditar". Validação em lote fica no backlog (28.5), por caminho permitido |
-| Visual do formulário | Tema do assistente, não o do site (o plano dizia off-white, Geist e Inter) | O formulário mora dentro da conversa; a identidade vai no relatório |
+| Visual do formulário | Tema do assistente, não o do site (o plano dizia off-white, Geist e Inter). Desde o 8.38, com as cores da marca (`ui/shared/marca.css`) | O formulário mora dentro da conversa; a identidade vai no relatório |
 | Segredo da prévia | `MCP_PREVIEW_SECRET` opcional, derivado da chave de serviço sem ele | Não exigir variável nova na Vercel |
 | Cota | Apagar não devolve; conta o mês de São Paulo | Senão apagar e gerar de novo furaria a cota |
 | Preço do plano | Não aparece no site | Fica para o 8.27, com a assinatura pelo Asaas |
