@@ -51,12 +51,12 @@
         },
         "_meta": {
           "ui": {
-            "resourceUri": "ui://fechouporquanto/calculadora-107fab36e653.html",
+            "resourceUri": "ui://fechouporquanto/calculadora-057eef6c4179.html",
             "visibility": [
               "model"
             ]
           },
-          "ui/resourceUri": "ui://fechouporquanto/calculadora-107fab36e653.html"
+          "ui/resourceUri": "ui://fechouporquanto/calculadora-057eef6c4179.html"
         }
       },
       {
@@ -259,12 +259,12 @@
         },
         "_meta": {
           "ui": {
-            "resourceUri": "ui://fechouporquanto/calculadora-107fab36e653.html",
+            "resourceUri": "ui://fechouporquanto/calculadora-057eef6c4179.html",
             "visibility": [
               "app"
             ]
           },
-          "ui/resourceUri": "ui://fechouporquanto/calculadora-107fab36e653.html"
+          "ui/resourceUri": "ui://fechouporquanto/calculadora-057eef6c4179.html"
         }
       },
       {
@@ -307,12 +307,12 @@
         },
         "_meta": {
           "ui": {
-            "resourceUri": "ui://fechouporquanto/calculadora-107fab36e653.html",
+            "resourceUri": "ui://fechouporquanto/calculadora-057eef6c4179.html",
             "visibility": [
               "app"
             ]
           },
-          "ui/resourceUri": "ui://fechouporquanto/calculadora-107fab36e653.html"
+          "ui/resourceUri": "ui://fechouporquanto/calculadora-057eef6c4179.html"
         }
       },
       {
@@ -755,6 +755,7 @@
     "recursos": [
       "ui://fechouporquanto/formulario-415a8d9f8e98.html",
       "ui://fechouporquanto/formulario-c0a18af1e258.html",
+      "ui://fechouporquanto/calculadora-057eef6c4179.html",
       "ui://fechouporquanto/calculadora-107fab36e653.html"
     ]
   },
@@ -1238,6 +1239,7 @@
     "recursos": [
       "ui://fechouporquanto/formulario-415a8d9f8e98.html",
       "ui://fechouporquanto/formulario-c0a18af1e258.html",
+      "ui://fechouporquanto/calculadora-057eef6c4179.html",
       "ui://fechouporquanto/calculadora-107fab36e653.html"
     ]
   },
@@ -1473,6 +1475,7 @@
     "recursos": [
       "ui://fechouporquanto/formulario-415a8d9f8e98.html",
       "ui://fechouporquanto/formulario-c0a18af1e258.html",
+      "ui://fechouporquanto/calculadora-057eef6c4179.html",
       "ui://fechouporquanto/calculadora-107fab36e653.html"
     ]
   }

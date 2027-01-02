@@ -761,6 +761,9 @@ export const CALCULO_POR_MES_PRO = 30;
 /** Regra 11.34: vendas registradas que a calculadora mostra embaixo do preço (a avaliação devolve até AVALIACAO_VENDAS_RESPOSTA). */
 export const CALCULADORA_VENDAS_LISTADAS = 5;
 
+/** Regra 11.34: acima desta fração das vendas num prédio só, a calculadora diz qual é, em vez de falar em prédios diferentes. */
+export const CALCULADORA_FRACAO_PREDIO_DOMINANTE = 0.5;
+
 /** Regra 11.34: menor e maior área privativa, em m², que a calculadora aceita digitada (pega erro de digitação, ex.: 72500). */
 export const CALCULADORA_AREA_MIN = 10;
 export const CALCULADORA_AREA_MAX = 2000;

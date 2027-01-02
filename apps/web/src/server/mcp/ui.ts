@@ -34,9 +34,14 @@ export function registrarRecursoDoFormulario(server: McpServer): void {
 /** Calculadora de venda (8.38): HTML e endereço próprios, para uma mudança nela não trocar o do formulário do relatório. */
 export const CALCULADORA_URI = `ui://fechouporquanto/calculadora-${createHash("sha256").update(CALCULADORA_HTML).digest("hex").slice(0, 12)}.html`;
 
-/** Registra o HTML da calculadora como recurso. Recebe: o servidor MCP. Devolve: nada. */
+/** Endereço da primeira versão publicada (02/01/2027). Continua respondendo, com o HTML atual, para quem ainda tem a lista antiga guardada. */
+const CALCULADORA_URI_ANTERIOR = "ui://fechouporquanto/calculadora-107fab36e653.html";
+
+/** Registra o HTML da calculadora como recurso, no endereço atual e no anterior. Recebe: o servidor MCP. Devolve: nada. */
 export function registrarRecursoDaCalculadora(server: McpServer): void {
-  registerAppResource(server, "Fechou por Quanto — calculadora de venda", CALCULADORA_URI, { mimeType: RESOURCE_MIME_TYPE, description: "Fechou por Quanto" }, async () => ({
-    contents: [{ uri: CALCULADORA_URI, mimeType: RESOURCE_MIME_TYPE, text: CALCULADORA_HTML }],
-  }));
+  for (const [nome, uri] of [["Fechou por Quanto — calculadora de venda", CALCULADORA_URI], ["Fechou por Quanto — calculadora de venda (endereço anterior)", CALCULADORA_URI_ANTERIOR]] as const) {
+    registerAppResource(server, nome, uri, { mimeType: RESOURCE_MIME_TYPE, description: "Fechou por Quanto" }, async () => ({
+      contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: CALCULADORA_HTML }],
+    }));
+  }
 }
