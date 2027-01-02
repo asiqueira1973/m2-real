@@ -37,6 +37,8 @@ export type Resultado = {
   confianca: "alta" | "media" | "baixa"; motivo_confianca: string;
   preco_pedido: number | null; diferenca_pedido_pct: number | null; posicao_pedido: "acima_da_faixa" | "abaixo_da_faixa" | "dentro_da_faixa" | null;
   preco_anuncio_sugerido: number | null;
+  /** Sem prédio informado: o prédio que tem mais da metade das vendas da conta, se houver. */
+  predio_dominante: { endereco: string; vendas: number } | null;
   /** O que a pessoa precisa saber da conta (ex.: apartamento não achado, área ainda estimada). */
   notas: string[];
   vendas: VendaCalculadora[]; ipca_referencia: string | null; aviso: string; resumo: string;
@@ -100,6 +102,8 @@ export const COPY_CALCULADORA = {
   mudar: "Mudar os dados",
   informarPredio: "Informar o prédio",
   geral: "Estimativa geral, com prédios de idades e padrões diferentes. Com o prédio, a conta fica mais precisa.",
+  dominante: (p: { endereco: string; vendas: number }, total: number) =>
+    `${p.vendas === total ? `As ${total}` : `${p.vendas} das ${total}`} vendas são do mesmo prédio: ${p.endereco}. Se o seu for outro, informe o prédio para uma conta mais precisa.`,
   nova: "Calcular outro",
   restam: (c: Cota) => {
     if (c.limite === null) return null;

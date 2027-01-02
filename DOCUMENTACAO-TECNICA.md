@@ -918,7 +918,7 @@ No MCP, `ficha_predio` e `avaliar_apartamento` chamam `m2_ocorrencias_predio`. O
 
 **Pagamentos para as notas.** `src/server/assinatura/pagamentos.ts`: `pagamentosDoMes` lê `GET /payments?paymentDate[ge]&paymentDate[le]` (100 por página, até 50 páginas), fica só com as cobranças cujo `subscription` está em `m2_assinaturas.asaas_assinatura_id` (lidas em lotes de 500, abaixo do max_rows) e busca `GET /customers/{id}` uma vez por pagador. Situação: `CONFIRMED`, `RECEIVED` e `RECEIVED_IN_CASH` somam; estorno e contestação aparecem e não somam. `csvDosPagamentos` faz o CSV (";", vírgula decimal, BOM). Tela `/painel/pagamentos` (admin, menu Operação), com mês por `?mes=AAAA-MM`.
 
-**Contrato do MCP.** `src/server/mcp/contrato.test.ts` fotografa instruções, `tools/list` e `resources/list` em três situações (conta com formulário, conta sem formulário, chave sem conta), com o Premium aberto e a URL de produção fixos, em `src/server/mcp/__contrato__/mcp.json`. Mudou a foto, mudou o que o assistente guardou ao conectar: o PR diz "Precisa reconectar o MCP" (CLAUDE.md).
+**Contrato do MCP.** `src/server/mcp/contrato.test.ts` fotografa instruções, `tools/list` e `resources/list` em três situações (conta com formulário, conta sem formulário, chave sem conta), com o Premium aberto e a URL de produção fixos, em `src/server/mcp/__contrato__/mcp.json`. Mudou a foto, mudou o que o assistente guarda: o PR diz "Muda o contrato do MCP" (CLAUDE.md). O Claude recarrega a lista sozinho, sem reconectar (testado em 02/01/2027); ChatGPT e Muse ainda não foram testados.
 
 **Configuração.** Na Vercel: `ASAAS_API_KEY`, `ASAAS_WEBHOOK_TOKEN`, `ASAAS_AMBIENTE` e, no teste, `ASAAS_EMAILS_TESTE`. No Asaas: webhook para `https://fechouporquanto.com.br/api/asaas/webhook` com o mesmo token e os eventos de checkout, assinatura e cobrança.
 
@@ -1141,7 +1141,7 @@ Junta tudo o que os planos registraram como decisão do usuário, divergência o
 |---|---|---|
 | Andar | Não muda o preço; a tela pede o número do apartamento, que acha a planta | Medição em 43,7 mil vendas: do quarto mais baixo ao mais alto do prédio, a diferença é de cerca de 1,5% |
 | Cores | Claro e escuro seguem o assistente; as cores são as do post do Instagram | Decisão do usuário (02/01/2027); o MCP Apps deixa a tela ter cores próprias |
-| Endereço antigo do formulário | `ui.ts` responde também em `formulario-c0a18af1e258.html` | Quem conectou antes guardou esse endereço; sem ele, o formulário do relatório quebraria até reconectar |
+| Endereço antigo do formulário | `ui.ts` responde também em `formulario-c0a18af1e258.html` | Quem conectou antes guardou esse endereço; sem ele, o formulário do relatório poderia quebrar enquanto o assistente não recarregasse a lista |
 | `avaliar_apartamento` | Continua só com o limite da 11.22 | Já existia; a cota da 11.34 limita a tela |
 
 ### 8.35 Prédios conferidos e tombamento

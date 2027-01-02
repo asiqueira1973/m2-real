@@ -32,3 +32,5 @@ button.largo { width: 100%; }
 .fim button { flex: 1 1 160px; }
 button.secundario { border: 1px solid var(--borda); background: transparent; color: var(--texto); }
 .campo { min-width: 0; }
+/* O formulário do relatório limita os campos numéricos; aqui todos têm a mesma largura. */
+.campo input { max-width: none; }

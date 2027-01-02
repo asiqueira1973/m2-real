@@ -114,6 +114,8 @@ describe("mcpHandler (6.3; 11.22)", () => {
     // 8.38: o endereço que os assistentes já conectados guardaram continua respondendo com o formulário atual.
     const html = async (uri: string) => (await lerJson(await mcpHandler(pedido("fpq_mcp_valido", { jsonrpc: "2.0", id: 5, method: "resources/read", params: { uri } })))).result.contents[0].text as string;
     expect(await html("ui://fechouporquanto/formulario-c0a18af1e258.html")).toBe(await html(recursos.result.resources[0].uri));
+    const calculadora = (recursos.result.resources as { uri: string }[]).find((x) => x.uri.includes("/calculadora-") && !x.uri.includes("107fab36e653"))!;
+    expect(await html("ui://fechouporquanto/calculadora-107fab36e653.html")).toBe(await html(calculadora.uri));
 
     token = { id: "t", m2_clientes: { bloqueado_em: null }, cliente_id: "c1", ui_cliente: null };
     const semUi = (await nomes()).map((f) => f.name);

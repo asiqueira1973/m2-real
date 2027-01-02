@@ -186,7 +186,7 @@ function telaResultado(): HTMLElement[] {
     ...(r.preco_anuncio_sugerido === null ? [] : [el("p", { className: "linha" }, t.anuncio(r.preco_anuncio_sugerido))]),
     el("p", { className: "linha" }, `${reais(r.m2_privativo)}/m², com ${area(r.area_privativa)} de área privativa (${r.selo_area}).`),
     el("p", { className: "linha" }, el("strong", {}, `${t.confianca[r.confianca]}.`), ` ${r.motivo_confianca}`),
-    ...(geralSemPredio ? [el("p", { className: "linha" }, t.geral)] : []),
+    ...(geralSemPredio ? [el("p", { className: "linha" }, r.predio_dominante ? t.dominante(r.predio_dominante, r.n_vendas) : t.geral)] : []),
     ...(r.notas.length ? [el("div", { className: "avisos notas" }, ...r.notas.map((n) => el("p", {}, n)))] : []),
     ...(r.vendas.length ? [
       el("p", { className: "secao" }, t.vendas[r.nivel]),

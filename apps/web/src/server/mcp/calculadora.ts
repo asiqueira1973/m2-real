@@ -6,7 +6,7 @@
  */
 import type { M2Client } from "@m2-real/db";
 import {
-  AVALIACAO_MESES, AVALIACAO_MIN_VENDAS_BAIRRO, CALCULADORA_AREA_MAX, CALCULADORA_AREA_MIN, CALCULADORA_VENDAS_LISTADAS, CALCULO_POR_MES_BASICO, CALCULO_POR_MES_PRO,
+  AVALIACAO_MESES, AVALIACAO_MIN_VENDAS_BAIRRO, CALCULADORA_AREA_MAX, CALCULADORA_AREA_MIN, CALCULADORA_FRACAO_PREDIO_DOMINANTE, CALCULADORA_VENDAS_LISTADAS, CALCULO_POR_MES_BASICO, CALCULO_POR_MES_PRO,
   MCP_COMPARAVEIS_FAIXA_AREA, MCP_ENDERECO_MAX, MCP_ENDERECO_MIN, PREMIUM_PRECO_MENSAL,
 } from "@m2-real/ingestao/regras";
 import { BAIRROS_COBERTOS } from "@m2-real/ingestao/bairros";
@@ -219,7 +219,19 @@ export async function abrirCalculadora(db: M2Client, clienteId: string, args: z.
   };
 }
 
+/**
+ * Prédio com mais da metade das vendas da conta (11.34): a tela diz qual é, porque a estimativa da rua vira quase a dele.
+ * Recebe: as vendas, com endereço. Devolve: o endereço e quantas são; nulo se estão espalhadas ou se o endereço não tem número.
+ */
+function predioDominante(vendas: readonly { endereco?: string }[]): Resultado["predio_dominante"] {
+  const porEndereco = new Map<string, number>();
+  for (const { endereco } of vendas) if (endereco && /, \d/.test(endereco)) porEndereco.set(endereco, (porEndereco.get(endereco) ?? 0) + 1);
+  const maior = [...porEndereco].find(([, n]) => n > vendas.length * CALCULADORA_FRACAO_PREDIO_DOMINANTE);
+  return maior ? { endereco: titleCase(maior[0]), vendas: maior[1] } : null;
+}
+
 type RespostaAvaliacao = {
+  predio_dominante?: Resultado["predio_dominante"];
   mensagem?: string; endereco: string; bairro: string | null; nome?: string | null; planta?: { area_privativa: number; origem: string };
   avaliacao?: Pick<Resultado, "preco_provavel" | "faixa_min" | "faixa_max" | "area_privativa" | "selo_area" | "m2_privativo" | "nivel" | "n_vendas" | "motivo_confianca" | "preco_anuncio_sugerido">
     & { preco_pedido?: number; diferenca_pedido_pct?: number; posicao_pedido?: string; confianca: string };
@@ -247,7 +259,7 @@ async function avaliarPorLugar(db: M2Client, d: { bairro: { slug: string; nome: 
   const corrigidas = withInflation(vendas, ipca);
   const avaliacao = appraise({ vendas: corrigidas, nivel, area: d.area, seloPlanta: "informada", precoPedido: d.preco_pedido ?? null, margem: null });
   return {
-    ...lugar, notas, avaliacao, ipca_referencia: ipcaReference(ipca), aviso: MENSAGENS_MCP.avisoAvaliacao,
+    ...lugar, notas, avaliacao, predio_dominante: predioDominante(vendas), ipca_referencia: ipcaReference(ipca), aviso: MENSAGENS_MCP.avisoAvaliacao,
     vendas_base: [...corrigidas].sort((a, b) => b.data.localeCompare(a.data)).map((v) => ({ ...v, endereco: titleCase(v.endereco) })),
     resumo_whatsapp: whatsappSummary({ nome: null, ...lugar, avaliacao, nivel }),
   };
@@ -299,7 +311,7 @@ export async function calcularVenda(db: M2Client, clienteId: string, d: z.output
       area_privativa: a.area_privativa, selo_area: a.selo_area, m2_privativo: a.m2_privativo,
       nivel: a.nivel, n_vendas: a.n_vendas, confianca: a.confianca as Resultado["confianca"], motivo_confianca: a.motivo_confianca,
       preco_pedido: a.preco_pedido ?? null, diferenca_pedido_pct: a.diferenca_pedido_pct ?? null, posicao_pedido: (a.posicao_pedido ?? null) as Resultado["posicao_pedido"],
-      preco_anuncio_sugerido: a.preco_anuncio_sugerido, notas: r.notas,
+      preco_anuncio_sugerido: a.preco_anuncio_sugerido, predio_dominante: r.predio_dominante ?? null, notas: r.notas,
       vendas: (r.vendas_base ?? []).slice(0, CALCULADORA_VENDAS_LISTADAS).map((v) => ({
         data: v.data, ...(v.endereco ? { endereco: v.endereco } : {}), valor_total: v.valor_total, area_privativa: v.area_privativa, selo_area: v.selo_area, m2_privativo_corrigido: v.m2_privativo_corrigido,
       })),

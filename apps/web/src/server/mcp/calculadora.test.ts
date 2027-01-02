@@ -128,6 +128,18 @@ describe("calcularVenda (11.34)", () => {
     expect(r.cota.usados).toBe(1);
     expect(f.registros()).toBe(1);
   });
+  // Teste do usuário em produção (02/01/2027): 4 das 5 vendas listadas eram do mesmo prédio e a tela dizia "prédios de idades e padrões diferentes".
+  it("mais da metade das vendas num prédio só: diz qual; espalhadas ou em rua sem número, não", async () => {
+    const em = (...enderecos: string[]) => enderecos.map((endereco, i) => ({ ...venda(i), endereco }));
+    const dominante = async (v: object[]) => {
+      dados.areaSales.mockResolvedValue(v);
+      return (await calcularVenda(fakeDb().db, "c", calculo({ logradouro: "ALAMEDA JAUAPERI", bairro: "moema", area_privativa: 100 }), ctx)).resultado.predio_dominante;
+    };
+    const [a, b, c] = ["ALAMEDA JAUAPERI, 755", "ALAMEDA JAUAPERI, 887", "ALAMEDA JAUAPERI, 10"] as const;
+    expect(await dominante(em(a, a, a, b, a, a, b))).toEqual({ endereco: "Alameda Jauaperi, 755", vendas: 5 });
+    expect(await dominante(em(a, a, a, b, b, c))).toBeNull();
+    expect(await dominante(em(...Array<string>(6).fill("ALAMEDA JAUAPERI")))).toBeNull();
+  });
   it("poucas vendas na rua: usa o bairro e diz; poucas no bairro: sem preço e sem contar", async () => {
     dados.areaSales.mockImplementation(async (_db, _b, r) => vendas(r ? AVALIACAO_MIN_VENDAS_BAIRRO - 1 : 20));
     const r = await calcularVenda(fakeDb().db, "c", calculo({ logradouro: "ALAMEDA JAUAPERI", bairro: "moema", area_privativa: 100 }), ctx);
